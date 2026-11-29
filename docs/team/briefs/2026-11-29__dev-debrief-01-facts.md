@@ -268,3 +268,21 @@ Other limits in the code: the sealed store does not protect against a script run
 - **Use screenshot mode** for any live capture: it masks account IDs, emails, Google IDs and costs, and can blur bucket and file names (`site/mask.js:1-14 (99220ca)`).
 - **Twin figures are always labelled synthetic** on screen, as the page itself does ("twin: synthetic data", "Cost this month so far (synthetic)"). `site/consoles.js:121 (da0a2a9)`; `site/app.js:245 (0e6b0cb)`
 - Prefer the twin for every demo shot: it is the only mode the code guarantees never reaches the network (`test/twin.e2e.cjs:105 (8dc815e)`).
+
+## 7. Sized for one 90-second film
+
+Dinis Cruz, 29 Nov 2026 ~02:55 UTC (relayed by conductor.c from c.productions' session): "for now all those concepts should be inside one (or a couple) 90 sec films". At the player's pace (about 2.5 spoken words a second) 90 s holds about 225 words, so most blocks become a single line or a single picture. Proposal, for the film lead to reshape:
+
+| Time | Block | Treatment |
+|---|---|---|
+| 0 to 8 s | 1 | Hook: a whole AWS console in one web page, no server, no AWS keys. |
+| 8 to 23 s | a | **Lead.** Google sign-in becomes one-hour AWS credentials (ID token, STS, role). One picture: a badge swapped at a gate. |
+| 23 to 38 s | b | **Lead.** The page signs each AWS call itself (SigV4, no SDK) and calls AWS directly; some services answer a browser, some do not (CORS). Zoom in on one signed request. |
+| 38 to 63 s | e | **Lead, the centre of the film.** One transport, two back ends: the same code calls real AWS or the twin, and cannot tell which. Zoom out to the whole synthetic account; zoom in on one request answered in AWS's own format. The demo packs (attack, surge) in one shot. |
+| 63 to 75 s | d | **Lead, short.** Every change is a plan: a diff, then the owner's Approve, re-checked against live state. |
+| 75 to 84 s | 3 (table) | A badge strip: what is LIVE and what is TWIN ONLY today, straight from section 3. Every beat in the film carries its own badge. |
+| 84 to 90 s | close | Where it goes next (one line, from the memo). |
+
+Cut to one line or one passing picture: c (roles as code: "two roles, read and change, written as code"), f (S3 browser: "reads inside a zip without downloading it"), h (consoles: one montage frame, labelled by badge). Left out of this film: g (sealed store), section 4's numbers except one if it fits, section 5's risks (they belong in a second film or the debrief notes).
+
+If it becomes two films: film 1 as above; film 2 "how the twin works" (block e in full: wire formats, the fail-closed test, packs, the engine) with section 5's open risks.
