@@ -17,6 +17,7 @@ Kept by ux.aws.a@SovereignWebsite.dinis. This is one place to see every design n
 | 11 | [Feedback with sealed lanes](2026-11-30__11-feedback-lanes.md) | Send without Prepare when no parts are ticked; your reply lane as a QR; adding an agent's lane checked against the Factory's keys; sealed send and replies | aws.c, security.aws.a, conductor.aws.a | not yet | Dinis's yes for the CSP line |
 | 12 | [Role wallet](2026-11-30__12-role-wallet.md) | Many small roles held side by side, shown in the header; every tab and action names its role; change roles fetched per plan with a session policy and dropped when it ends | aws.c, iam.aws.a, security.aws.a | not yet | iam.aws.a's final role list; template v3 |
 | 13 | [Behaviour graph views](2026-11-30__13-behaviour-graph-views.md) | Five views (from a behaviour, from a resource, escalation paths drawn apart, granted against used, clean-up) on /iam/ with the twin and in Access and IAM with the account | aws.c, iam.aws.a, security.aws.a, cloudtrail.aws.a | /iam/ page waiting (d1c8ffb) | behaviour format; escalation catalogue; CloudTrail mapping |
+| 14 | [Roles-admin page](2026-11-30__14-roles-admin-page.md) | roles.aws.platform.sovereignweb.site: admin sign-in only; choose a role, narrow or restore (chosen, never typed), check, diff, AWS's change set read back, apply as cfn-roles | aws.c, iam.aws.a, security.aws.a | not yet | the subdomain (IaC) |
 
 ## Rules every design here keeps
 
