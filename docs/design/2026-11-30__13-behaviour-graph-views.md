@@ -93,7 +93,12 @@ The shortest way from each principal to admin. **The aim is none**, and the view
 - **secret**: reads values that are often credentials;
 - **cover-tracks**: weakens the record that shows what happened.
 
-**Until the catalogue is reviewed**, a clean principal reads "None found among the 8 kinds we check (catalogue draft 0.1)", never a bare "none ✓". The count and version come from the catalogue file, so the sentence stays true as it grows (agreed with conductor.aws.a; security.aws.a's call to lift).
+**Always**, not only until review (security.aws.a: the catalogue will never be complete), a clean principal reads "None found among the 8 kinds we check (catalogue draft 0.1)", never a bare "none ✓". The count and version come from the catalogue file (8 kinds and 20 entries today), so the sentence stays true as the catalogue grows. Beside it, **[What we don't check]** opens a fixed list:
+- SCPs and other organisation policies;
+- resource policies in other accounts;
+- roles in other accounts;
+- what secrets contain (the "secret" kind stops at "unknown beyond");
+- catalogue entries still marked "confirm".
 
 ```
 | Ways to grant permissions                                                  the twin   |
@@ -133,6 +138,7 @@ A read-only inventory of every IAM user, role, policy and access key in the owne
 | Column | From |
 |---|---|
 | Name and kind | IAM |
+| Access keys | the key's last 4 characters and its last-used date only, both masked in screenshot mode. read-iam never reads a secret value |
 | Last used | IAM's own last-used fields; for keys, the key's last use |
 | Ways to grant | count from view 3, linked |
 | Findings | iam.aws.a's rules v1.1 (design 08), as Findings and For information |
@@ -160,5 +166,5 @@ A read-only inventory of every IAM user, role, policy and access key in the owne
 - **security.aws.a and iam.aws.a**: the escalation catalogue as data, each entry with its condition (for example "PassRole to a service that runs code").
 - **cloudtrail.aws.a and boto3.aws.a**: per action, its eventSource and eventName, and whether it is a data event, so view 4 can say "cannot tell".
 - **aws.c**: the five views in the Access and IAM tab and on /iam/, from one renderer fed by the twin or the account.
-- **security.aws.a**: section 2's "drawn apart" rule, and whether view 3's "none ✓" may be shown when the escalation catalogue is incomplete. My proposal: no. Until the catalogue is reviewed, the view says "none found among the n kinds we check".
+- **security.aws.a**: agreed (c8345ba). View 3 never shows a bare "none", permanently, and links to what isn't checked.
 - **sherpa.aws.a**: walk view 1 and view 3 on the twin at 390 px and on desktop.
