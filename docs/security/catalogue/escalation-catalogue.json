@@ -1,6 +1,6 @@
 {
  "name": "AWS escalation catalogue",
- "version": "0.5-draft",
+ "version": "0.6-draft",
  "author": "security.aws.a@SovereignWebsite.dinis",
  "date": "2026-11-30",
  "for": "conductor.aws.a's brief docs/team/specs/2026-11-30__aws-behaviour-policies.md (a48bcea), item 4; with iam.aws.a",
@@ -715,10 +715,9 @@
  ],
  "merged_from": "iam.aws.a's docs/iam/behaviours/escalation.json at 15d5802 (19 entries). Every action in it is here; its two entries not already covered are added below. This file is the one source the graph and check_behaviours.py read.",
  "placement": {
-  "secret": "only in look-sensitive and admin roles (got on a press, never stored)",
-  "every other kind": "only in roles-admin, cfn-roles and (from v3.2) stack-update, which are admin-tier on the admin identity and client; in a behaviour, only in the admin step of a behaviour marked escalation",
-  "accepted exception": "roles-admin's cloudformation:GetTemplate on stack sws-aws-platform (read-a-secret) is admin-level and allowed: it reads only that stack's template, which holds RolePolicy resources only",
-  "stack-update (v3.2)": "may hold change-what-runs and cfn-macro-or-custom-resource by its CreateChangeSet; acts through its own service role (see security.aws.a's review of cb9f509), never with its own credentials",
-  "browser identities (Dinis, 30 Nov)": "No browser identity holds any grant edge. roles-admin and cfn-roles move to the console. A roles-narrow role may hold attach-managed-policy only in its not_an_edge_when form, and never detach-a-deny."
+  "secret": "only in look-sensitive roles (got on a press, never stored); none in console-only roles is drawn for the browser",
+  "every other kind": "no browser identity holds any. roles-admin, cfn-roles, stack-update and cfn-stack are console-only (Dinis, 30 Nov) and are drawn as console principals, not browser ones",
+  "roles-narrow": "may hold attach-managed-policy only in its not_an_edge_when form: iam:PolicyARN equal to one of the console-made lockdown packs, each proven Deny-only and immutable from the browser. It must never hold detach-a-deny",
+  "test": "no path from any browser identity (daily, change) to any grant edge"
  }
 }
