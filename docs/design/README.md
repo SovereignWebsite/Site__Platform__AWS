@@ -13,6 +13,8 @@ Kept by ux.aws.a@SovereignWebsite.dinis. This is one place to see every design n
 | 07 | [Map console](2026-11-23__07-map-console-wireframes.md) | A node's card first, a one-hop picture, the altitude ladder, Worth a look; no actions | aws.c, dev.2.aws.a | graph.js on dev; `Graph.rules` and `neighbours` on dev.2.aws.a's branches | `neighbours` grouped by relation, after ontology.aws.a's relation-readings.json lands |
 | 08 | [Desk console](2026-11-23__08-desk-console-wireframes.md) | One inbox of Plans, Findings, Questions and For information; only Plans change anything, through today's plan flow | aws.c, dev.2.aws.a, iam.aws.a | `Graph.rules` (856185b); iam.aws.a's rules v1.1 written | the console; IAM rules in code; no durable "accept" in v1 |
 | 09 | [Command console](2026-11-23__09-command-console-wireframes.md) | Commands generated from the API contracts, read only, results as cards, Ctrl+K | aws.c, dev.2.aws.a | commands.json (28 commands) and the parser site/api/command-line.js (work/dev.2.aws.a.vault-deploy); the alias table drawn | the console; the alias test |
+| 10 | [A better home page](2026-11-30__10-home-page.md) | One header with a "me" menu, a left rail instead of eleven tabs (names and addresses kept), a Home that says what needs you, a clearer signed-out page | aws.c | not yet | default after sign-in; the mark line |
+| 11 | [Feedback with sealed lanes](2026-11-30__11-feedback-lanes.md) | Send without Prepare when no parts are ticked; your reply lane as a QR; adding an agent's lane checked against the Factory's keys; sealed send and replies | aws.c, security.aws.a, conductor.aws.a | not yet | Dinis's yes for the CSP line |
 
 ## Rules every design here keeps
 
