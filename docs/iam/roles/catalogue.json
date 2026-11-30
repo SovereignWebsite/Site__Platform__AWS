@@ -986,19 +986,23 @@
    "id": "stack-update",
    "area": "Stacks",
    "kind": "use case",
-   "risk": "change-wide",
+   "risk": "admin",
    "name": "Update this platform's stack",
    "use_case": "Apply a new version of the site's own template (not its IAM parts)",
    "can": [
-    "Create, review and run a change set on the sws-aws-platform stack"
+    "Create, review and run one change set on stack sws-aws-platform, for one plan",
+    "Only for the resource types named in allowed_resource_types"
    ],
    "cannot": [
-    "Touch other stacks",
-    "Change IAM roles or policies (those need roles-admin)"
+    "Touch any IAM resource (roles-admin and cfn-roles do that)",
+    "Use a service role, a transform, a macro, a custom resource or an import",
+    "Touch any other stack, or the console-only foundation stack",
+    "Be held by the everyday sign-in: admin identity and admin client only"
    ],
    "side_effects": [
-    "CloudFormation acts with this role's permissions, so the change set can only do what the role and its boundary allow",
-    "A failed update rolls back, but resources it replaced may get new ids"
+    "CloudFormation acts with this role's own rights, so a change set can do only what the role and its boundary allow",
+    "A failed update rolls back, but resources it replaced may get new ids",
+    "Dinis: one of the roles that 'almost behave like admins', with special controls"
    ],
    "actions": [
     "cloudformation:CreateChangeSet",
@@ -1008,13 +1012,127 @@
     "cloudformation:DescribeStacks",
     "cloudformation:GetTemplate"
    ],
-   "resources": "stack sws-aws-platform only",
+   "resources": "stack sws-aws-platform; the rights for each allowed resource type, named when that type enters the stack",
    "tabs": [
     "Plans"
    ],
-   "status": "later",
-   "later_reason": "After v3, stack sws-aws-platform holds only IAM resources (each role's policy), which roles-admin changes. A stack-update role with no IAM rights could change nothing there. Comes with the first non-IAM resource in the stack, with a deny on change sets whose resource types include AWS::IAM::*.",
-   "role_name": "sws-aws-platform-stack-update"
+   "status": "v3.2",
+   "role_name": "sws-aws-platform-stack-update",
+   "duration_seconds": 900,
+   "stored": "never",
+   "plain": "Update the platform's own stack, except its IAM parts, one approved change set at a time",
+   "allowed_resource_types": [],
+   "statements": [
+    {
+     "Sid": "ThePlatformStack",
+     "Effect": "Allow",
+     "Action": [
+      "cloudformation:DescribeStacks",
+      "cloudformation:DescribeStackEvents",
+      "cloudformation:GetTemplate",
+      "cloudformation:GetTemplateSummary",
+      "cloudformation:DescribeChangeSet",
+      "cloudformation:ExecuteChangeSet",
+      "cloudformation:DeleteChangeSet"
+     ],
+     "Resource": "arn:aws:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/sws-aws-platform/*"
+    },
+    {
+     "Sid": "ChangeSetsOfAllowedTypesOnly",
+     "Effect": "Allow",
+     "Action": [
+      "cloudformation:CreateChangeSet"
+     ],
+     "Resource": "arn:aws:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/sws-aws-platform/*",
+     "Condition": {
+      "ForAllValues:StringEquals": {
+       "cloudformation:ResourceTypes": "<allowed_resource_types>"
+      },
+      "Null": {
+       "cloudformation:ResourceTypes": "false",
+       "cloudformation:RoleArn": "true",
+       "cloudformation:ImportResourceTypes": "true"
+      }
+     }
+    },
+    {
+     "Sid": "Validate",
+     "Effect": "Allow",
+     "Action": [
+      "cloudformation:ValidateTemplate"
+     ],
+     "Resource": "*"
+    }
+   ],
+   "boundary_denies_extra": [
+    {
+     "Sid": "NeverIamOrCustomTypes",
+     "Effect": "Deny",
+     "Action": "cloudformation:CreateChangeSet",
+     "Resource": "*",
+     "Condition": {
+      "ForAnyValue:StringLike": {
+       "cloudformation:ResourceTypes": [
+        "AWS::IAM::*",
+        "Custom::*",
+        "AWS::CloudFormation::CustomResource",
+        "AWS::CloudFormation::Macro",
+        "AWS::Serverless::*"
+       ]
+      }
+     }
+    }
+   ],
+   "session_policy_words": "limited to: change set <changeset> on stack sws-aws-platform, resource types <types>, no IAM, no service role",
+   "session_policy": {
+    "Version": "2012-10-17",
+    "Statement": [
+     {
+      "Effect": "Allow",
+      "Action": [
+       "cloudformation:CreateChangeSet"
+      ],
+      "Resource": "arn:aws:cloudformation:<region>:<account>:stack/sws-aws-platform/*",
+      "Condition": {
+       "StringEquals": {
+        "cloudformation:ChangeSetName": "<changeset>"
+       },
+       "ForAllValues:StringEquals": {
+        "cloudformation:ResourceTypes": "<types>"
+       },
+       "Null": {
+        "cloudformation:ResourceTypes": "false"
+       }
+      }
+     },
+     {
+      "Effect": "Allow",
+      "Action": [
+       "cloudformation:ExecuteChangeSet",
+       "cloudformation:DescribeChangeSet",
+       "cloudformation:DeleteChangeSet"
+      ],
+      "Resource": "arn:aws:cloudformation:<region>:<account>:stack/sws-aws-platform/*",
+      "Condition": {
+       "StringEquals": {
+        "cloudformation:ChangeSetName": "<changeset>"
+       }
+      }
+     },
+     {
+      "Effect": "Allow",
+      "Action": [
+       "cloudformation:DescribeStacks",
+       "cloudformation:DescribeStackEvents",
+       "cloudformation:GetTemplate",
+       "cloudformation:GetTemplateSummary",
+       "cloudformation:ValidateTemplate"
+      ],
+      "Resource": "*"
+     }
+    ]
+   },
+   "note": "Planned for v3.2 at Dinis's word (30 Nov, via conductor.aws.a): an admin-tier role, trusted by the admin identity and admin client only, 900 s, one plan. Built when the first non-IAM resource type enters stack sws-aws-platform: that type goes into allowed_resource_types, and its create/update/delete rights into this role and its boundary (CloudFormation acts with the caller's rights; no service role). When built, the common deny 'any type other than AWS::IAM::RolePolicy' moves to roles-admin's and cfn-roles' boundaries only, and this role's boundary gets NeverIamOrCustomTypes instead. In the escalation catalogue it holds change-what-runs (CreateChangeSet), so security.aws.a's placement must name it as an allowed holder. The site keeps refusing any template with a Transform."
   },
   {
    "id": "roles-admin",

@@ -138,6 +138,10 @@ def main(fpath, ppath=None, cpath=None):
 
     if cpath:
         for c in json.load(open(cpath))["roles"]:
+            if c.get("risk") == "admin" and c.get("trust") != "service" and c.get("role_name") in roles:
+                for st in render(roles[c["role_name"]]["Properties"]["AssumeRolePolicyDocument"])["Statement"]:
+                    if st.get("Condition", {}).get("StringEquals", {}).get("accounts.google.com:aud") != "REF:AdminClientId":
+                        problems.append(f"{c['role_name']}: an admin-tier role trusts a client other than AdminClientId")
             sp = c.get("session_policy"); name = c.get("role_name")
             if not sp or name not in slice_of: continue
             for st in sp["Statement"]:

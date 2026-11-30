@@ -12,15 +12,20 @@
    "AllowedPattern": "^[0-9A-Za-z-]+\\.apps\\.googleusercontent\\.com$",
    "Description": "A second OAuth client ID, used only on the roles-admin page"
   },
-  "GoogleSub": {
+  "DailySub": {
    "Type": "String",
    "AllowedPattern": "^[0-9]{5,40}$",
-   "Description": "The owner's Google subject (not a secret)"
+   "Description": "Google subject of the 'daily' identity (not a secret): The identity Dinis signs in with every day: reads only, sensitive reads on a press."
+  },
+  "ChangeSub": {
+   "Type": "String",
+   "AllowedPattern": "^[0-9]{5,40}$",
+   "Description": "Google subject of the 'change' identity (not a secret): Used to approve a change plan. Holds the reads too, so one sign-in runs a whole plan (read, change, read back)."
   },
   "AdminSub": {
    "Type": "String",
    "AllowedPattern": "^[0-9]{5,40}$",
-   "Description": "The Google subject allowed to hold roles-admin: the owner's, or a second identity kept for this alone"
+   "Description": "Google subject of the 'admin' identity (not a secret): Used rarely, on the roles-admin page and its own client only: roles-admin and stack-update, plus the two reads their plans need."
   }
  },
  "Rules": {
@@ -42,6 +47,44 @@
       ]
      },
      "AssertDescription": "roles-admin needs its own OAuth client"
+    }
+   ]
+  },
+  "AdminIdentityIsSeparate": {
+   "Assertions": [
+    {
+     "Assert": {
+      "Fn::Not": [
+       {
+        "Fn::Equals": [
+         {
+          "Ref": "AdminSub"
+         },
+         {
+          "Ref": "DailySub"
+         }
+        ]
+       }
+      ]
+     },
+     "AssertDescription": "the admin identity must not be the DailySub identity"
+    },
+    {
+     "Assert": {
+      "Fn::Not": [
+       {
+        "Fn::Equals": [
+         {
+          "Ref": "AdminSub"
+         },
+         {
+          "Ref": "ChangeSub"
+         }
+        ]
+       }
+      ]
+     },
+     "AssertDescription": "the admin identity must not be the ChangeSub identity"
     }
    ]
   }
@@ -192,9 +235,14 @@
          "accounts.google.com:aud": {
           "Ref": "GoogleClientId"
          },
-         "accounts.google.com:sub": {
-          "Ref": "GoogleSub"
-         }
+         "accounts.google.com:sub": [
+          {
+           "Ref": "DailySub"
+          },
+          {
+           "Ref": "ChangeSub"
+          }
+         ]
         }
        }
       }
@@ -364,9 +412,14 @@
          "accounts.google.com:aud": {
           "Ref": "GoogleClientId"
          },
-         "accounts.google.com:sub": {
-          "Ref": "GoogleSub"
-         }
+         "accounts.google.com:sub": [
+          {
+           "Ref": "DailySub"
+          },
+          {
+           "Ref": "ChangeSub"
+          }
+         ]
         }
        }
       }
@@ -516,9 +569,14 @@
          "accounts.google.com:aud": {
           "Ref": "GoogleClientId"
          },
-         "accounts.google.com:sub": {
-          "Ref": "GoogleSub"
-         }
+         "accounts.google.com:sub": [
+          {
+           "Ref": "DailySub"
+          },
+          {
+           "Ref": "ChangeSub"
+          }
+         ]
         }
        }
       }
@@ -669,9 +727,14 @@
          "accounts.google.com:aud": {
           "Ref": "GoogleClientId"
          },
-         "accounts.google.com:sub": {
-          "Ref": "GoogleSub"
-         }
+         "accounts.google.com:sub": [
+          {
+           "Ref": "DailySub"
+          },
+          {
+           "Ref": "ChangeSub"
+          }
+         ]
         }
        }
       }
@@ -823,9 +886,14 @@
          "accounts.google.com:aud": {
           "Ref": "GoogleClientId"
          },
-         "accounts.google.com:sub": {
-          "Ref": "GoogleSub"
-         }
+         "accounts.google.com:sub": [
+          {
+           "Ref": "DailySub"
+          },
+          {
+           "Ref": "ChangeSub"
+          }
+         ]
         }
        }
       }
@@ -977,9 +1045,14 @@
          "accounts.google.com:aud": {
           "Ref": "GoogleClientId"
          },
-         "accounts.google.com:sub": {
-          "Ref": "GoogleSub"
-         }
+         "accounts.google.com:sub": [
+          {
+           "Ref": "DailySub"
+          },
+          {
+           "Ref": "ChangeSub"
+          }
+         ]
         }
        }
       }
@@ -1132,11 +1205,33 @@
        "Condition": {
         "StringEquals": {
          "accounts.google.com:aud": {
-          "Ref": "GoogleClientId"
+          "Ref": "AdminClientId"
          },
          "accounts.google.com:sub": {
-          "Ref": "GoogleSub"
+          "Ref": "AdminSub"
          }
+        }
+       }
+      },
+      {
+       "Effect": "Allow",
+       "Principal": {
+        "Federated": "accounts.google.com"
+       },
+       "Action": "sts:AssumeRoleWithWebIdentity",
+       "Condition": {
+        "StringEquals": {
+         "accounts.google.com:aud": {
+          "Ref": "GoogleClientId"
+         },
+         "accounts.google.com:sub": [
+          {
+           "Ref": "DailySub"
+          },
+          {
+           "Ref": "ChangeSub"
+          }
+         ]
         }
        }
       }
@@ -1292,11 +1387,33 @@
        "Condition": {
         "StringEquals": {
          "accounts.google.com:aud": {
-          "Ref": "GoogleClientId"
+          "Ref": "AdminClientId"
          },
          "accounts.google.com:sub": {
-          "Ref": "GoogleSub"
+          "Ref": "AdminSub"
          }
+        }
+       }
+      },
+      {
+       "Effect": "Allow",
+       "Principal": {
+        "Federated": "accounts.google.com"
+       },
+       "Action": "sts:AssumeRoleWithWebIdentity",
+       "Condition": {
+        "StringEquals": {
+         "accounts.google.com:aud": {
+          "Ref": "GoogleClientId"
+         },
+         "accounts.google.com:sub": [
+          {
+           "Ref": "DailySub"
+          },
+          {
+           "Ref": "ChangeSub"
+          }
+         ]
         }
        }
       }
@@ -1446,9 +1563,14 @@
          "accounts.google.com:aud": {
           "Ref": "GoogleClientId"
          },
-         "accounts.google.com:sub": {
-          "Ref": "GoogleSub"
-         }
+         "accounts.google.com:sub": [
+          {
+           "Ref": "DailySub"
+          },
+          {
+           "Ref": "ChangeSub"
+          }
+         ]
         }
        }
       }
@@ -1599,9 +1721,14 @@
          "accounts.google.com:aud": {
           "Ref": "GoogleClientId"
          },
-         "accounts.google.com:sub": {
-          "Ref": "GoogleSub"
-         }
+         "accounts.google.com:sub": [
+          {
+           "Ref": "DailySub"
+          },
+          {
+           "Ref": "ChangeSub"
+          }
+         ]
         }
        }
       }
@@ -1780,7 +1907,7 @@
           "Ref": "GoogleClientId"
          },
          "accounts.google.com:sub": {
-          "Ref": "GoogleSub"
+          "Ref": "ChangeSub"
          }
         }
        }
@@ -1945,7 +2072,7 @@
           "Ref": "GoogleClientId"
          },
          "accounts.google.com:sub": {
-          "Ref": "GoogleSub"
+          "Ref": "ChangeSub"
          }
         }
        }
@@ -2118,7 +2245,7 @@
           "Ref": "GoogleClientId"
          },
          "accounts.google.com:sub": {
-          "Ref": "GoogleSub"
+          "Ref": "ChangeSub"
          }
         }
        }

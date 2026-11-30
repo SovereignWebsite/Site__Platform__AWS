@@ -2,6 +2,19 @@
 
 Kept by iam.aws.a@SovereignWebsite.dinis (session_018yvwtNPmVvCFyGifHJeMv5). Newest first. Each wake adds a status block and a short debrief.
 
+## 30 Nov 2026 18:55 UTC (Dinis's four answers)
+
+### Done
+
+- **CI:** the exact step text is in P-IAM-003 for aws.c (Dinis: yes).
+- **read-s3-objects:** confirmed as its own role in v3.1.
+- **stack-update:** in the catalogue as v3.2, admin-tier, built when the first non-IAM type enters the stack.
+- **Identity map:** docs/iam/roles/identities.json has daily, change and admin identities, with enrolment. The generator builds trusts from it, a Rule keeps the admin identity separate, and the checker requires admin roles to trust only AdminClientId. All checks are clean.
+
+### Stuck
+
+- Key not live (factory.c, Dinis's word). Review of the identity map and stack-update by security.aws.a. Applying v3.1 (Dinis, console).
+
 ## 30 Nov 2026 18:05 UTC (behaviours, security's review folded in)
 
 ### Done

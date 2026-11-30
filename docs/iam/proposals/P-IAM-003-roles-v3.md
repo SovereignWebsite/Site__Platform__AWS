@@ -203,3 +203,40 @@ There are now 15 roles. sws-aws-platform-cfn-roles is in the catalogue as a serv
 - cfn-roles keeps aws:SourceAccount and aws:SourceArn for the test stack.
 - If the test shows CloudFormation does not send them for a stack's service role, drop them without asking again. The cross-account confused deputy is already closed: PassRole works only within the account, and only roles-admin may pass cfn-roles.
 - Record the result either way, in this file and in the catalogue's cfn-roles note.
+
+## Dinis's answers, 30 Nov (relayed by conductor.aws.a, 18:41 UTC), and what follows
+
+1. **CI boundary check: yes.** "yes, I think we should add a boundary check on GitHub." aws.c keeps .github/**. The step, exactly:
+   ```
+   - name: IAM boundary check (P-IAM-003)
+     run: |
+       pip install cfn-lint==1.61.0
+       python3 -I docs/iam/roles/build_v3.py
+       git diff --exit-code docs/iam/roles/foundation.json docs/iam/roles/platform.json
+       python3 -I docs/iam/check_boundary_v3.py docs/iam/roles/foundation.json docs/iam/roles/platform.json docs/iam/roles/catalogue.json
+   ```
+   The `git diff` line fails if the committed templates differ from what the catalogue and identity map generate. check_behaviours.py joins once security.aws.a's escalation catalogue is on dev, with `--escalation docs/security/catalogue/escalation-catalogue.json`.
+2. **"reading S3 objects should be its own role":** it already is. read-s3-objects is in v3.1: look-sensitive, 900 s, one bucket per session by session policy, never stored. No change.
+3. **stack-update, an admin-tier role** ("roles that almost behave like admins ... special controls"). It is in the catalogue as status `v3.2`:
+   - trusted by the admin identity and admin client only;
+   - 900 s, one plan;
+   - change sets only on sws-aws-platform;
+   - no IAM, custom-resource, macro or Serverless types, no service role, no import.
+
+   It is built when the first non-IAM resource type enters the stack. Today the stack holds only RolePolicy resources, so allowed_resource_types is empty. When it is built, the common deny "any type other than AWS::IAM::RolePolicy" moves to roles-admin's and cfn-roles' boundaries only. In the escalation catalogue it holds change-what-runs, so security.aws.a's placement must name it as a holder.
+4. **Identities:** docs/iam/roles/identities.json, which build_v3.py now reads. Three identities, each a sub parameter of the console-only foundation stack; no sub is written in this repository.
+
+   | Identity | Client | Tiers (roles) |
+   |---|---|---|
+   | daily (DailySub) | everyday | look, look-sensitive |
+   | change (ChangeSub) | everyday | look, look-sensitive, change, change-wide. It holds the reads, so one sign-in runs a whole plan |
+   | admin (AdminSub) | admin | admin (roles-admin, and stack-update once built), plus read-iam and read-stacks for its own plans |
+
+   A Rule refuses AdminSub equal to DailySub or ChangeSub. DailySub and ChangeSub may be equal until Dinis moves to separate identities: that move is a parameter change, not a new template. The checker fails any admin-tier role trusted by a client other than AdminClientId (tested).
+
+   **Enrolment** of a new person or agent with its own Google identity:
+   - one more entry in identities.json, with a new parameter and its tiers or an explicit role list (example, not built: agent-billing, read-billing only);
+   - build_v3.py adds the sub to exactly those roles' trust;
+   - Dinis applies the foundation stack in the console.
+
+   A grant is never wider than the owner's own behaviour, and never an admin-tier role.
