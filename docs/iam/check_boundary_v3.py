@@ -86,7 +86,7 @@ def main(tpath, cpath=None):
                 continue
             if NARROW_WRITES & set(acts):
                 got = sorted(lst((st.get("Condition") or {}).get("ArnEquals", {}).get("iam:PolicyARN", [])))
-                pb = (st.get("Condition") or {}).get("StringLike", {}).get("iam:PermissionsBoundary", "")
+                pb = (st.get("Condition") or {}).get("ArnLike", {}).get("iam:PermissionsBoundary", "")
                 everyday = {f"arn:aws:iam::{ACCOUNT}:role/{n}" for n in roles if not n.endswith("-roles-narrow")}
                 targets = set(lst(st.get("Resource", [])))
                 if narrow and not targets <= everyday:
@@ -107,7 +107,7 @@ def main(tpath, cpath=None):
             if not any(st["Effect"] == "Deny" and (st.get("Condition") or {}).get("Null", {}).get("iam:PolicyARN") == "true" for st in doc["Statement"]):
                 problems.append(f"{ref}: does not deny Attach/Detach without an iam:PolicyARN")
             if not any(st["Effect"] == "Deny" and (st.get("Condition") or {}).get("Null", {}).get("iam:PermissionsBoundary") == "true" for st in doc["Statement"]) \
-               or not any(st["Effect"] == "Deny" and "StringNotLike" in (st.get("Condition") or {}) for st in doc["Statement"]):
+               or not any(st["Effect"] == "Deny" and "ArnNotLike" in (st.get("Condition") or {}) for st in doc["Statement"]):
                 problems.append(f"{ref}: does not deny attaching to a role without a platform boundary")
         for st in render(p["AssumeRolePolicyDocument"])["Statement"]:
             c = st.get("Condition") or {}

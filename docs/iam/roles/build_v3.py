@@ -51,7 +51,7 @@ def denies_for(role_id, pack_arns):
         out.append({"Sid": "NeverWithoutAPolicyArn", "Effect": "Deny", "Action": ["iam:AttachRolePolicy"],
                     "Resource": "*", "Condition": {"Null": {"iam:PolicyARN": "true"}}})
         out.append({"Sid": "OnlyBoundedRoles", "Effect": "Deny", "Action": ["iam:AttachRolePolicy"], "Resource": "*",
-                    "Condition": {"StringNotLike": {"iam:PermissionsBoundary": f"arn:aws:iam::{A}:policy/sws-aws-platform-boundary-*"}}})
+                    "Condition": {"ArnNotLike": {"iam:PermissionsBoundary": f"arn:aws:iam::{A}:policy/sws-aws-platform-boundary-*"}}})
         out.append({"Sid": "NeverUnboundedRoles", "Effect": "Deny", "Action": ["iam:AttachRolePolicy"], "Resource": "*",
                     "Condition": {"Null": {"iam:PermissionsBoundary": "true"}}})
     return out

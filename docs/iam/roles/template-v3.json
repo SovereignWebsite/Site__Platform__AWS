@@ -2180,7 +2180,7 @@
           }
          ]
         },
-        "StringLike": {
+        "ArnLike": {
          "iam:PermissionsBoundary": {
           "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:policy/sws-aws-platform-boundary-*"
          }
@@ -2296,7 +2296,7 @@
        ],
        "Resource": "*",
        "Condition": {
-        "StringNotLike": {
+        "ArnNotLike": {
          "iam:PermissionsBoundary": {
           "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:policy/sws-aws-platform-boundary-*"
          }
@@ -2436,7 +2436,7 @@
           }
          ]
         },
-        "StringLike": {
+        "ArnLike": {
          "iam:PermissionsBoundary": {
           "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:policy/sws-aws-platform-boundary-*"
          }

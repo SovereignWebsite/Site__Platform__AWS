@@ -334,3 +334,5 @@ The checker covers each condition. Three more injected faults are caught: roles-
 - **Quota:** 20 managed policies per role by default, raisable to 25 (IAM quotas page). Not 10. Corrected in the catalogue.
 - **A rule:** a role Dinis makes by hand in the console never carries a policy named `sws-aws-platform-boundary-*`. roles-narrow's targets are named by ARN too, so such a role is out of reach twice over.
 - R-029 goes to Low once template-v3 is applied and the old change role is gone (security.aws.a).
+
+**boto3.aws.a, note 24 addendum (b1c698f):** `iam:PolicyARN` and `iam:PermissionsBoundary` on AttachRolePolicy are confirmed on the live Service Authorization Reference. Both are ARN-type, so roles-narrow's conditions now use `ArnLike` and `ArnNotLike` on the boundary key (they used StringLike before). security.aws.a's last two open items on the console-only revision are closed.
