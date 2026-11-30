@@ -1,0 +1,75 @@
+diff --git a/site/twin.js b/site/twin.js
+index ff28386..38d7bf8 100644
+--- a/site/twin.js
++++ b/site/twin.js
+@@ -501,6 +501,15 @@
+     var A = form.get("Action");
+     if (A === "AssumeRoleWithWebIdentity") {
+       var role = (form.get("RoleArn") || "").split(":role/")[1] || "", exp = new Date(Date.now() + 3600e3).toISOString();
++      // An inline session policy (Policy): at most 2,048 characters from \u0009, \u000A, \u000D, \u0020-\u00FF (STS API reference,
++      // AssumeRoleWithWebIdentity), else ValidationError; JSON that does not parse is MalformedPolicyDocument. Both 400. Codes and
++      // limits are documented; the message wording is the twin's own (boto3.aws.a note 22). The twin grants no narrower session.
++      var pol = form.get("Policy");
++      if (pol !== null) {
++        if (pol.length < 1 || pol.length > 2048) return xmlErr("ValidationError", "Value at 'policy' failed to satisfy constraint: Member must have length between 1 and 2048", 400);
++        if (!/^[\u0009\u000A\u000D\u0020-\u00FF]+$/.test(pol)) return xmlErr("ValidationError", "Value at 'policy' failed to satisfy constraint: Member must satisfy regular expression pattern: [\\u0009\\u000A\\u000D\\u0020-\\u00FF]+", 400);
++        try { JSON.parse(pol); } catch (x) { return xmlErr("MalformedPolicyDocument", "The policy document is not valid JSON.", 400); }
++      }
+       if (!/^sws-aws-platform-(read|change)$/.test(role)) return xmlErr("AccessDenied", "Not authorized to perform sts:AssumeRoleWithWebIdentity", 403);
+       return xml("<AssumeRoleWithWebIdentityResponse><AssumeRoleWithWebIdentityResult><Credentials><AccessKeyId>ASIATWIN" + (role === "sws-aws-platform-change" ? "CHANGE" : "READ") + "</AccessKeyId><SecretAccessKey>twin-secret</SecretAccessKey><SessionToken>twin-session-token</SessionToken><Expiration>" + exp + "</Expiration></Credentials><AssumedRoleUser><Arn>arn:aws:sts::" + ACCOUNT + ":assumed-role/" + role + "/sws-aws-platform</Arn></AssumedRoleUser></AssumeRoleWithWebIdentityResult></AssumeRoleWithWebIdentityResponse>");
+     }
+diff --git a/test/twin/sts-session-policy.test.mjs b/test/twin/sts-session-policy.test.mjs
+new file mode 100644
+index 0000000..a347bbf
+--- /dev/null
++++ b/test/twin/sts-session-policy.test.mjs
+@@ -0,0 +1,49 @@
++// The twin's STS checks an inline session policy (Policy) on AssumeRoleWithWebIdentity as the STS API reference documents:
++// at most 2,048 characters from \u0009, \u000A, \u000D,  -ÿ, else ValidationError (400); JSON that does not parse is
++// MalformedPolicyDocument (400). Wording of the messages is the twin's own. Checked by boto3.aws.a (docs/boto3 note 22).
++// Node 22, no network. Run: node test/twin/sts-session-policy.test.mjs
++import { readFileSync } from "node:fs";
++import vm from "node:vm";
++
++const store = {};
++const ctx = {
++  TextEncoder, TextDecoder, Uint8Array, Uint32Array, DataView, ArrayBuffer, Blob, Response, Headers, URL, URLSearchParams,
++  CompressionStream, DecompressionStream, Promise, Error, TypeError, JSON, Date, Math, Number, String, RegExp, Object, Array,
++  setTimeout, crypto: globalThis.crypto, console, btoa, atob, encodeURIComponent, decodeURIComponent,
++  location: { search: "?twin", origin: "https://example.test" },
++  localStorage: { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = String(v); }, removeItem: (k) => { delete store[k]; } },
++  fetch: () => { throw new Error("a request left the page"); }
++};
++ctx.window = ctx; ctx.globalThis = ctx;
++vm.createContext(ctx);
++for (const f of ["sigv4.js", "twin.js", "transport.js"]) vm.runInContext(readFileSync(new URL("../../site/" + f, import.meta.url), "utf8"), ctx, { filename: f });
++const A = ctx.AwsTwin.account;
++let failures = 0, passed = 0;
++const ok = (c, m) => { if (c) passed++; else { failures++; console.error("FAIL", m); } };
++const code = (t) => (/<Code>([^<]*)<\/Code>/.exec(t) || [])[1];
++
++const assume = async (extra) => {
++  const r = await ctx.AwsTransport.fetch("https://sts.amazonaws.com/", { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" },
++    body: new URLSearchParams(Object.assign({ Action: "AssumeRoleWithWebIdentity", RoleArn: "arn:aws:iam::" + A + ":role/sws-aws-platform-read", RoleSessionName: "t", WebIdentityToken: "twin", Version: "2011-06-15" }, extra)).toString() });
++  return { status: r.status, text: await r.text() };
++};
++const policy = (pad) => JSON.stringify({ Version: "2012-10-17", Statement: [{ Effect: "Allow", Action: "s3:GetObject", Resource: "*", Sid: "x".repeat(pad) }] });
++const base = policy(0).length;
++
++let r = await assume({});
++ok(r.status === 200 && /<AccessKeyId>/.test(r.text), "no Policy: credentials");
++r = await assume({ Policy: policy(2048 - base) });
++ok(policy(2048 - base).length === 2048 && r.status === 200 && /<AccessKeyId>/.test(r.text), "Policy of exactly 2,048 characters: credentials");
++r = await assume({ Policy: policy(2049 - base) });
++ok(r.status === 400 && code(r.text) === "ValidationError", "Policy of 2,049 characters: ValidationError 400, got " + r.status + " " + code(r.text));
++r = await assume({ Policy: "" });
++ok(r.status === 400 && code(r.text) === "ValidationError", "empty Policy: ValidationError 400");
++r = await assume({ Policy: JSON.stringify({ Version: "2012-10-17", Statement: [{ Effect: "Allow", Action: "s3:GetObject", Resource: "arn:aws:s3:::Ā" }] }) });
++ok(r.status === 400 && code(r.text) === "ValidationError", "character above \\u00FF: ValidationError 400");
++r = await assume({ Policy: "{\n\t\"Version\": \"2012-10-17\",\r\n\"Statement\": []}" });
++ok(r.status === 200, "tab, linefeed and carriage return allowed");
++r = await assume({ Policy: "{not json" });
++ok(r.status === 400 && code(r.text) === "MalformedPolicyDocument", "unparsable Policy: MalformedPolicyDocument 400");
++
++if (failures) { console.error(failures + " failed, " + passed + " passed"); process.exit(1); }
++console.log("OK (twin STS session policy: " + passed + " checks; 2,048 limit, character set, malformed JSON)");
