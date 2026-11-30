@@ -48,12 +48,15 @@
     return Object.keys(a).sort();
   }
   function eventSource(e) { return (e.raw && e.raw.eventSource) || null; }
+  // Names are compared without case (AWS's own Cost Explorer example writes GetCostandUsage) and without Lambda's
+  // version suffix (GetFunctionConfiguration20150331v2), as boto3.aws.a advises (note 23).
+  function bare(n) { return String(n || "").replace(/20[0-9]{6}(v[0-9]+)?$/, "").toLowerCase(); }
 
   // Granted against used, per role. map is action-events.json; opts.dataEvents: true only when the trail read had
   // data event selectors for the resources in question. Each action gets one status:
   //   used     a successful event of this action by this role (refused attempts are counted apart);
   //   unused   none, and the action is a management event, so absence over the window is evidence;
-  //   unknown  none, and the action is a data event that this trail did not record (or its logging is unsure);
+  //   unknown  none, and the action is a data event that this trail did not record, or its event is unsure;
   //   inferred a permission with no event of its own (iam:PassRole), judged from the events that pass a role.
   function grantedVsUsed(catalogue, map, events, opts) {
     opts = opts || {};
@@ -68,12 +71,14 @@
           row.status = row.used ? "used" : "inferred"; row.why = row.used ? "passed a role in a CloudFormation call" : "no call passed a role; " + (m.note || "");
           return row;
         }
+        var names = m.eventNames.map(bare);
         mine.forEach(function (e) {
-          if (eventSource(e) === m.eventSource && m.eventNames.indexOf(e.action) >= 0) { if (e.failed) row.refused++; else row.used++; }
+          if (eventSource(e) === m.eventSource && names.indexOf(bare(e.action)) >= 0) { if (e.failed) row.refused++; else row.used++; }
         });
-        var unsure = /not in Event history|first point for boto3/.test(m.note || "") || (m.kind === "data" && !opts.dataEvents);
+        // m.unsure: the event's name, source or logging is not confirmed, so its absence is no evidence.
+        var unsure = !!m.unsure || (m.kind === "data" && !opts.dataEvents);
         row.status = row.used ? "used" : unsure ? "unknown" : "unused";
-        if (row.status === "unknown") row.why = m.kind === "data" ? "a data event; this trail did not record data events" : "whether this read is logged is not confirmed";
+        if (row.status === "unknown") row.why = m.kind === "data" ? "a data event; this trail did not record data events" : m.unsure;
         return row;
       });
       return { role: r.id, role_name: r.role_name, risk: r.risk, sessions: mine.length, actions: rows,

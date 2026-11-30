@@ -82,4 +82,22 @@ check(g["roles-admin"].actions.find((x) => x.action === "iam:PassRole").status, 
 const noPass = U.grantedVsUsed(CAT, MAP, events.filter((e) => e.action !== "CreateChangeSet")).find((r) => r.role === "roles-admin");
 check(noPass.actions.find((x) => x.action === "iam:PassRole").status, "inferred", "PassRole without such a call is inferred unused, never plain unused");
 check(noPass.unused, ["cloudformation:CreateChangeSet"], "PassRole is never listed as removable on its own");
+
+// boto3.aws.a's checks (note 23): names compared without case or Lambda's suffix; unsure events never unused
+const CAT2 = { roles: [
+  { id: "read-cost", risk: "look", role_name: "sws-aws-platform-read-cost", actions: ["ce:GetCostAndUsage", "ce:GetCostForecast"] },
+  { id: "read-lambda", risk: "look", role_name: "sws-aws-platform-read-lambda", actions: ["lambda:GetFunctionConfiguration", "lambda:ListFunctions"] },
+  { id: "s3-browse", risk: "look", role_name: "sws-aws-platform-s3-browse", actions: ["cloudformation:GetResource", "s3:ListTagsForResource", "s3:GetLifecycleConfiguration"] }
+] };
+const ev2 = R.read({ Records: [
+  rec({ eventSource: "ce.amazonaws.com", eventName: "GetCostandUsage", readOnly: true, userIdentity: who("sws-aws-platform-read-cost", "read") }),
+  rec({ eventSource: "lambda.amazonaws.com", eventName: "GetFunctionConfiguration20150331v2", readOnly: true, userIdentity: who("sws-aws-platform-read-lambda", "read") })
+] }).events;
+const g2 = Object.fromEntries(U.grantedVsUsed(CAT2, MAP, ev2).map((r) => [r.role, r]));
+check(g2["read-cost"].actions.map((x) => x.status), ["used", "unused"], "GetCostandUsage counts as ce:GetCostAndUsage");
+check(g2["read-lambda"].actions.map((x) => x.status), ["used", "unused"], "a suffixed Lambda name counts");
+check(g2["s3-browse"].actions.map((x) => x.status), ["unknown", "unused", "unknown"], "unconfirmed Cloud Control and S3 Control events are unknown, a confirmed S3 read is unused");
+check([MAP.actions["s3:GetAccelerateConfiguration"].eventNames, MAP.actions["s3:GetLifecycleConfiguration"].eventNames, MAP.actions["budgets:ViewBudget"].eventNames.length],
+  [["GetAccelerateConfiguration"], ["GetBucketLifecycle"], 6], "boto3.aws.a's three corrections");
+check(Object.values(MAP.actions).filter((m) => !m.check_source).length, 0, "every action carries boto3.aws.a's check");
 console.log("ok ct-usage: " + Object.keys(MAP.actions).length + " actions mapped (" + Object.values(MAP.actions).filter((m) => m.kind === "data").length + " data events, 1 never an event), " + cases + " cases");

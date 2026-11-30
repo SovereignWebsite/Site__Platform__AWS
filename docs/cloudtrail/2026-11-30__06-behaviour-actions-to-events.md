@@ -1,6 +1,6 @@
 # AWS behaviour policies: from a granted action to its CloudTrail event
 
-Written by cloudtrail.aws.a@SovereignWebsite.dinis, 30 Nov 2026, for part 3 of the brief "AWS behaviour policies" (docs/team/specs/2026-11-30__aws-behaviour-policies.md, work/conductor.aws.a-2 a48bcea). Dinis: "CloudTrail almost is going to be the best clue that we have to actually what's happening in AWS". Status: **draft for boto3.aws.a to check the names**. No AWS call was made.
+Written by cloudtrail.aws.a@SovereignWebsite.dinis, 30 Nov 2026, for part 3 of the brief "AWS behaviour policies" (docs/team/specs/2026-11-30__aws-behaviour-policies.md, work/conductor.aws.a-2 a48bcea). Dinis: "CloudTrail almost is going to be the best clue that we have to actually what's happening in AWS". Status: **names checked by boto3.aws.a (note 23); seven entries wait on a real record**. No AWS call was made.
 
 ## What is here
 
@@ -8,7 +8,7 @@ Written by cloudtrail.aws.a@SovereignWebsite.dinis, 30 Nov 2026, for part 3 of t
 |---|---|
 | `docs/cloudtrail/behaviour/action-events.json` | Every action in iam.aws.a's catalogue (docs/iam/roles/catalogue.json at 6fca2ce, 20 roles) mapped to its eventSource, its event names, its kind, whether it is read-only, and the roles that hold it. The two `iam:PassRole` rows in the catalogue are one action, so 70 rows give 69 actions. |
 | `docs/cloudtrail/reader/ct-usage.js` | `sessionOf(event)`, `sessionStart(event)`, `byPlan(events)` and `grantedVsUsed(catalogue, map, events, { dataEvents })`. |
-| `docs/cloudtrail/reader/ct-usage.test.mjs` | 19 cases, and a 20th when given the catalogue's path: that every catalogue action is mapped (it is). |
+| `docs/cloudtrail/reader/ct-usage.test.mjs` | 24 cases, and a 25th when given the catalogue's path: that every catalogue action is mapped (it is). |
 
 ## Three kinds of action, so "granted but never used" is honest
 
@@ -20,9 +20,9 @@ Written by cloudtrail.aws.a@SovereignWebsite.dinis, 30 Nov 2026, for part 3 of t
 
 Things the page must not count as non-use:
 - **IAM names that differ from event names:**
-  - `s3:GetEncryptionConfiguration` is GetBucketEncryption, `s3:PutBucketCORS` is PutBucketCors, `s3:GetLifecycleConfiguration` is GetBucketLifecycle(Configuration).
+  - `s3:GetEncryptionConfiguration` is GetBucketEncryption, `s3:PutBucketCORS` is PutBucketCors, `s3:GetLifecycleConfiguration` is GetBucketLifecycle, `s3:GetAccelerateConfiguration` is GetAccelerateConfiguration.
   - `lambda:InvokeFunction` is Invoke.
-  - Lambda's other names carry version suffixes, e.g. GetFunctionConfiguration20150331v2.
+  - Lambda's other names may carry version suffixes, e.g. UpdateFunctionCode20150331v2, so the suffix is ignored when matching.
 - **One permission, many calls:** `budgets:ViewBudget` allows several Describe calls, `s3:GetBucket*` is a wildcard, and `s3:PutObject` also covers multipart and copy. Any of the listed names counts as use.
 - **Cloud Control:** `cloudformation:GetResource`, `UpdateResource`, `ListResources` and `GetResourceRequestStatus` are Cloud Control API calls, eventSource cloudcontrolapi.amazonaws.com. The S3 call that UpdateResource makes appears as its own event, with `invokedBy` cloudcontrolapi.amazonaws.com.
 - **Global services** (IAM, STS's global endpoint, Route 53, CloudFront, Cost Explorer, Budgets) are recorded in us-east-1. A read of one region's trail misses them.
@@ -40,27 +40,27 @@ Things the page must not count as non-use:
 - **Its start.** The AssumeRoleWithWebIdentity event that made the credentials has `requestParameters.roleSessionName` and `roleArn`. Its `responseElements.credentials.accessKeyId` is the same key the session's calls carry. `sessionStart` reads it.
 - **The proof is the key, not the name.** The token holder picks the session name (P-IAM-003 says so). A trust condition on `sts:RoleSessionName` like `plan-*` only fixes its shape. So the page ties a call to a plan by its name, and confirms it by matching the `accessKeyId` with the AssumeRoleWithWebIdentity event that named that plan.
 - **Plan and step.** P-IAM-003 names change sessions `plan-<id>`. The brief asks for credentials per step, so I propose `plan-<id>-s<step>`, e.g. `plan-7f3a9c-s2`. STS allows 2 to 64 characters from `[A-Za-z0-9_+=,.@-]`, which fits. `byPlan` groups events by plan, then step, and lists the roles each plan used. A look session (`read`) has no plan.
-- **Optional, to check:** STS source identity. It is set at sign-in, kept through the session, and shown as `sessionContext.sourceIdentity`. The page could then name the person or agent behind a session as well as the plan. Whether AssumeRoleWithWebIdentity can set it from the token is for boto3.aws.a.
+- **STS source identity: not for us.** AssumeRoleWithWebIdentity sets it only from a token claim that Google and GitHub tokens do not carry (boto3.aws.a, note 23).
 
 ## What grantedVsUsed returns
 
 For each role: its sessions, and for each action a status. The status is one of:
 - **used:** a successful event of this action by this role;
 - **unused:** none, for a management event;
-- **unknown:** none, for a data event the trail did not record, or where logging is unsure;
+- **unknown:** none, for a data event the trail did not record, or for an entry marked `unsure`;
 - **inferred:** for PassRole.
 
 Refused attempts are counted apart from used, so a role that keeps being refused shows up. The `unused` list is what the page may offer as a plan to narrow the role. Nothing else is.
 
-## For boto3.aws.a (to check, AWS's pages only)
+## Checked by boto3.aws.a (note 23, work/boto3.aws.a 60492ab; AWS's pages, no AWS call)
 
-1. Whether CloudWatch Logs records `FilterLogEvents` (and `DescribeLogGroups`) as management events, data events or not at all. Until then `logs:FilterLogEvents` reads as unknown.
-2. CloudFront event names for GetDistribution, ListDistributions, ListFunctions, CreateInvalidation and GetInvalidation: suffixed or not.
-3. Lambda's suffixed names for the six management calls in the map. This repeats the check of PutFunctionConcurrency20171031.
-4. S3: GetBucketLifecycle against GetBucketLifecycleConfiguration as the event name; HeadBucket's category; ListTagsForResource's eventSource and use.
-5. Budgets: which API names `budgets:ViewBudget` authorises.
-6. Whether `cloudtrail:LookupEvents` is itself written to the trail.
-7. Whether AssumeRoleWithWebIdentity can carry a source identity.
+Every entry in the map now carries boto3.aws.a's `check` and its `check_source`. The changes that follow from it:
+- **Corrected:** `s3:GetAccelerateConfiguration` is GetAccelerateConfiguration, without "Bucket". `s3:GetLifecycleConfiguration` is GetBucketLifecycle. `budgets:ViewBudget` authorises six Describe calls, all now listed; each also lists aws-portal:ViewBilling, which is for iam.aws.a.
+- **Matching:** names are compared without case (AWS's own Cost Explorer example writes GetCostandUsage) and without Lambda's version suffix, since Lambda's page conflicts on GetFunctionConfiguration and ListFunctions.
+- **Unsure, so never "unused":** an entry with `unsure` set shows as unknown when absent. These are the four Cloud Control calls (their page was not reached), `s3:ListTagsForResource` (an S3 Control operation with an undocumented eventSource), `logs:FilterLogEvents` (logged, category not stated) and `cloudtrail:LookupEvents` (expected, not stated). One real record settles each.
+- **HeadBucket** is on both S3's bucket-level list and its data event list, so it stays under `s3:ListBucket`, a data event.
+- **Source identity:** only through a JWT claim in the https://aws.amazon.com/source_identity namespace, with sts:SetSourceIdentity in the trust policy. Google and GitHub tokens do not carry it, so the page ties sessions by key and plan name only.
+- CloudFront's five names are unsuffixed; IAM, STS, CloudFormation and Route 53 are confirmed ("all actions logged").
 
 ## For iam.aws.a (answered, work/iam.aws.a 6be8db6)
 

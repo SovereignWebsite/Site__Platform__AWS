@@ -12,19 +12,23 @@
     "budgets:ViewBudget": {
       "eventSource": "budgets.amazonaws.com",
       "eventNames": [
-        "DescribeBudgets",
         "DescribeBudget",
-        "DescribeBudgetPerformanceHistory"
+        "DescribeBudgets",
+        "DescribeBudgetPerformanceHistory",
+        "DescribeBudgetNotificationsForAccount",
+        "DescribeNotificationsForBudget",
+        "DescribeSubscribersForNotification"
       ],
       "kind": "management",
       "readOnly": true,
       "logged_by_default": true,
-      "check": "to check",
+      "check": "corrected",
       "region": "us-east-1 (global service)",
-      "note": "A permission, not one API: it allows several Describe calls, so any of them counts as use.",
+      "note": "A permission, not one API: it allows six Describe calls, and any of them counts as use. Each of those calls also lists aws-portal:ViewBilling (for iam.aws.a).",
       "roles": [
         "read-billing"
-      ]
+      ],
+      "check_source": "boto3.aws.a note 23 (work/boto3.aws.a 60492ab): Service Authorization Reference, Budgets, 'API operations' table: budgets:ViewBudget authorises DescribeBudget, DescribeBudgets, DescribeBudgetPerformanceHistory, DescribeBudgetNotificationsForAccount, DescribeNotificationsForBudget, DescribeSubscribersForNotification; each row also lists aws-portal:ViewBilling. eventSource budgets.amazonaws.com per EventBridge events reference (Budgets via CloudTrail). Management vs data and region not stated for Budgets."
     },
     "ce:GetCostAndUsage": {
       "eventSource": "ce.amazonaws.com",
@@ -34,11 +38,13 @@
       "kind": "management",
       "readOnly": true,
       "logged_by_default": true,
-      "check": "to check",
+      "check": "confirmed with caveat",
       "region": "us-east-1 (global service)",
       "roles": [
         "read-billing"
-      ]
+      ],
+      "check_source": "boto3.aws.a note 23 (work/boto3.aws.a 60492ab): Cost Management UG logging-with-cloudtrail.html: Cost Explorer actions are logged; its example is eventSource ce.amazonaws.com, eventName 'GetCostandUsage' (lower-case 'and'), awsRegion us-east-1. Match event names case-insensitively.",
+      "note": "AWS's own example spells it GetCostandUsage, so names are matched without regard to case."
     },
     "ce:GetCostForecast": {
       "eventSource": "ce.amazonaws.com",
@@ -48,11 +54,13 @@
       "kind": "management",
       "readOnly": true,
       "logged_by_default": true,
-      "check": "to check",
+      "check": "confirmed with caveat",
       "region": "us-east-1 (global service)",
       "roles": [
         "read-billing"
-      ]
+      ],
+      "check_source": "boto3.aws.a note 23 (work/boto3.aws.a 60492ab): Cost Management UG logging-with-cloudtrail.html: Cost Explorer actions are logged; its example is eventSource ce.amazonaws.com, eventName 'GetCostandUsage' (lower-case 'and'), awsRegion us-east-1. Match event names case-insensitively.",
+      "note": "AWS's own example spells it GetCostandUsage, so names are matched without regard to case."
     },
     "ce:GetDimensionValues": {
       "eventSource": "ce.amazonaws.com",
@@ -62,11 +70,13 @@
       "kind": "management",
       "readOnly": true,
       "logged_by_default": true,
-      "check": "to check",
+      "check": "confirmed with caveat",
       "region": "us-east-1 (global service)",
       "roles": [
         "read-billing"
-      ]
+      ],
+      "check_source": "boto3.aws.a note 23 (work/boto3.aws.a 60492ab): Cost Management UG logging-with-cloudtrail.html: Cost Explorer actions are logged; its example is eventSource ce.amazonaws.com, eventName 'GetCostandUsage' (lower-case 'and'), awsRegion us-east-1. Match event names case-insensitively.",
+      "note": "AWS's own example spells it GetCostandUsage, so names are matched without regard to case."
     },
     "cloudformation:CreateChangeSet": {
       "eventSource": "cloudformation.amazonaws.com",
@@ -76,11 +86,12 @@
       "kind": "management",
       "readOnly": false,
       "logged_by_default": true,
-      "check": "to check",
+      "check": "confirmed",
       "roles": [
         "roles-admin",
         "stack-update"
-      ]
+      ],
+      "check_source": "boto3.aws.a note 23 (work/boto3.aws.a 60492ab): CloudFormation UG cfn-api-logging-cloudtrail.html: 'All CloudFormation actions are logged by CloudTrail'"
     },
     "cloudformation:DeleteChangeSet": {
       "eventSource": "cloudformation.amazonaws.com",
@@ -90,11 +101,12 @@
       "kind": "management",
       "readOnly": false,
       "logged_by_default": true,
-      "check": "to check",
+      "check": "confirmed",
       "roles": [
         "roles-admin",
         "stack-update"
-      ]
+      ],
+      "check_source": "boto3.aws.a note 23 (work/boto3.aws.a 60492ab): CloudFormation UG cfn-api-logging-cloudtrail.html: 'All CloudFormation actions are logged by CloudTrail'"
     },
     "cloudformation:DescribeChangeSet": {
       "eventSource": "cloudformation.amazonaws.com",
@@ -104,11 +116,12 @@
       "kind": "management",
       "readOnly": true,
       "logged_by_default": true,
-      "check": "to check",
+      "check": "confirmed",
       "roles": [
         "roles-admin",
         "stack-update"
-      ]
+      ],
+      "check_source": "boto3.aws.a note 23 (work/boto3.aws.a 60492ab): CloudFormation UG cfn-api-logging-cloudtrail.html: 'All CloudFormation actions are logged by CloudTrail'"
     },
     "cloudformation:DescribeStackEvents": {
       "eventSource": "cloudformation.amazonaws.com",
@@ -118,11 +131,12 @@
       "kind": "management",
       "readOnly": true,
       "logged_by_default": true,
-      "check": "to check",
+      "check": "confirmed",
       "roles": [
         "read-stacks",
         "roles-admin"
-      ]
+      ],
+      "check_source": "boto3.aws.a note 23 (work/boto3.aws.a 60492ab): CloudFormation UG cfn-api-logging-cloudtrail.html: 'All CloudFormation actions are logged by CloudTrail'"
     },
     "cloudformation:DescribeStacks": {
       "eventSource": "cloudformation.amazonaws.com",
@@ -132,12 +146,13 @@
       "kind": "management",
       "readOnly": true,
       "logged_by_default": true,
-      "check": "to check",
+      "check": "confirmed",
       "roles": [
         "read-stacks",
         "roles-admin",
         "stack-update"
-      ]
+      ],
+      "check_source": "boto3.aws.a note 23 (work/boto3.aws.a 60492ab): CloudFormation UG cfn-api-logging-cloudtrail.html: 'All CloudFormation actions are logged by CloudTrail'"
     },
     "cloudformation:ExecuteChangeSet": {
       "eventSource": "cloudformation.amazonaws.com",
@@ -147,11 +162,12 @@
       "kind": "management",
       "readOnly": false,
       "logged_by_default": true,
-      "check": "to check",
+      "check": "confirmed",
       "roles": [
         "roles-admin",
         "stack-update"
-      ]
+      ],
+      "check_source": "boto3.aws.a note 23 (work/boto3.aws.a 60492ab): CloudFormation UG cfn-api-logging-cloudtrail.html: 'All CloudFormation actions are logged by CloudTrail'"
     },
     "cloudformation:GetResource": {
       "eventSource": "cloudcontrolapi.amazonaws.com",
@@ -161,12 +177,14 @@
       "kind": "management",
       "readOnly": true,
       "logged_by_default": true,
-      "check": "to check",
+      "check": "not checked",
       "note": "Cloud Control API: IAM prefix cloudformation, eventSource cloudcontrolapi. Its own calls to the service (S3 here) appear as separate events with invokedBy cloudcontrolapi.amazonaws.com. Those calls run with the caller's role, so they count as that role's use of the S3 actions (s3:GetBucket*, s3:ListTagsForResource and the configuration reads).",
       "roles": [
         "read-s3-list",
         "s3-set-cors"
-      ]
+      ],
+      "check_source": "boto3.aws.a note 23 (work/boto3.aws.a 60492ab): Cloud Control API's CloudTrail page not found by boto3.aws.a; name is the API operation name, eventSource unconfirmed",
+      "unsure": "Cloud Control's CloudTrail page was not reached, so its eventSource and names are unconfirmed."
     },
     "cloudformation:GetResourceRequestStatus": {
       "eventSource": "cloudcontrolapi.amazonaws.com",
@@ -176,10 +194,12 @@
       "kind": "management",
       "readOnly": true,
       "logged_by_default": true,
-      "check": "to check",
+      "check": "not checked",
       "roles": [
         "s3-set-cors"
-      ]
+      ],
+      "check_source": "boto3.aws.a note 23 (work/boto3.aws.a 60492ab): Cloud Control API's CloudTrail page not found by boto3.aws.a; name is the API operation name, eventSource unconfirmed",
+      "unsure": "Cloud Control's CloudTrail page was not reached, so its eventSource and names are unconfirmed."
     },
     "cloudformation:GetTemplate": {
       "eventSource": "cloudformation.amazonaws.com",
@@ -189,11 +209,12 @@
       "kind": "management",
       "readOnly": true,
       "logged_by_default": true,
-      "check": "to check",
+      "check": "confirmed",
       "roles": [
         "roles-admin",
         "stack-update"
-      ]
+      ],
+      "check_source": "boto3.aws.a note 23 (work/boto3.aws.a 60492ab): CloudFormation UG cfn-api-logging-cloudtrail.html: 'All CloudFormation actions are logged by CloudTrail'"
     },
     "cloudformation:GetTemplateSummary": {
       "eventSource": "cloudformation.amazonaws.com",
@@ -203,10 +224,11 @@
       "kind": "management",
       "readOnly": true,
       "logged_by_default": true,
-      "check": "to check",
+      "check": "confirmed",
       "roles": [
         "roles-admin"
-      ]
+      ],
+      "check_source": "boto3.aws.a note 23 (work/boto3.aws.a 60492ab): CloudFormation UG cfn-api-logging-cloudtrail.html: 'All CloudFormation actions are logged by CloudTrail'"
     },
     "cloudformation:ListExports": {
       "eventSource": "cloudformation.amazonaws.com",
@@ -216,10 +238,11 @@
       "kind": "management",
       "readOnly": true,
       "logged_by_default": true,
-      "check": "to check",
+      "check": "confirmed",
       "roles": [
         "read-stacks"
-      ]
+      ],
+      "check_source": "boto3.aws.a note 23 (work/boto3.aws.a 60492ab): CloudFormation UG cfn-api-logging-cloudtrail.html: 'All CloudFormation actions are logged by CloudTrail'"
     },
     "cloudformation:ListImports": {
       "eventSource": "cloudformation.amazonaws.com",
@@ -229,10 +252,11 @@
       "kind": "management",
       "readOnly": true,
       "logged_by_default": true,
-      "check": "to check",
+      "check": "confirmed",
       "roles": [
         "read-stacks"
-      ]
+      ],
+      "check_source": "boto3.aws.a note 23 (work/boto3.aws.a 60492ab): CloudFormation UG cfn-api-logging-cloudtrail.html: 'All CloudFormation actions are logged by CloudTrail'"
     },
     "cloudformation:ListResources": {
       "eventSource": "cloudcontrolapi.amazonaws.com",
@@ -242,10 +266,12 @@
       "kind": "management",
       "readOnly": true,
       "logged_by_default": true,
-      "check": "to check",
+      "check": "not checked",
       "roles": [
         "read-s3-list"
-      ]
+      ],
+      "check_source": "boto3.aws.a note 23 (work/boto3.aws.a 60492ab): Cloud Control API's CloudTrail page not found by boto3.aws.a; name is the API operation name, eventSource unconfirmed",
+      "unsure": "Cloud Control's CloudTrail page was not reached, so its eventSource and names are unconfirmed."
     },
     "cloudformation:ListStackResources": {
       "eventSource": "cloudformation.amazonaws.com",
@@ -255,10 +281,11 @@
       "kind": "management",
       "readOnly": true,
       "logged_by_default": true,
-      "check": "to check",
+      "check": "confirmed",
       "roles": [
         "read-stacks"
-      ]
+      ],
+      "check_source": "boto3.aws.a note 23 (work/boto3.aws.a 60492ab): CloudFormation UG cfn-api-logging-cloudtrail.html: 'All CloudFormation actions are logged by CloudTrail'"
     },
     "cloudformation:ListStacks": {
       "eventSource": "cloudformation.amazonaws.com",
@@ -268,10 +295,11 @@
       "kind": "management",
       "readOnly": true,
       "logged_by_default": true,
-      "check": "to check",
+      "check": "confirmed",
       "roles": [
         "read-stacks"
-      ]
+      ],
+      "check_source": "boto3.aws.a note 23 (work/boto3.aws.a 60492ab): CloudFormation UG cfn-api-logging-cloudtrail.html: 'All CloudFormation actions are logged by CloudTrail'"
     },
     "cloudformation:UpdateResource": {
       "eventSource": "cloudcontrolapi.amazonaws.com",
@@ -281,11 +309,13 @@
       "kind": "management",
       "readOnly": false,
       "logged_by_default": true,
-      "check": "to check",
+      "check": "not checked",
       "note": "Also produces the S3 call it makes (PutBucketCors) as its own event.",
       "roles": [
         "s3-set-cors"
-      ]
+      ],
+      "check_source": "boto3.aws.a note 23 (work/boto3.aws.a 60492ab): Cloud Control API's CloudTrail page not found by boto3.aws.a; name is the API operation name, eventSource unconfirmed",
+      "unsure": "Cloud Control's CloudTrail page was not reached, so its eventSource and names are unconfirmed."
     },
     "cloudformation:ValidateTemplate": {
       "eventSource": "cloudformation.amazonaws.com",
@@ -295,10 +325,11 @@
       "kind": "management",
       "readOnly": true,
       "logged_by_default": true,
-      "check": "to check",
+      "check": "confirmed",
       "roles": [
         "roles-admin"
-      ]
+      ],
+      "check_source": "boto3.aws.a note 23 (work/boto3.aws.a 60492ab): CloudFormation UG cfn-api-logging-cloudtrail.html: 'All CloudFormation actions are logged by CloudTrail'"
     },
     "cloudfront:CreateInvalidation": {
       "eventSource": "cloudfront.amazonaws.com",
@@ -308,12 +339,13 @@
       "kind": "management",
       "readOnly": false,
       "logged_by_default": true,
-      "check": "to check",
+      "check": "confirmed (unsuffixed, by the page's example)",
       "region": "us-east-1 (global service)",
       "note": "CloudFront event names may carry an API version suffix; UpdateDistribution was confirmed unsuffixed (boto3.aws.a note 17).",
       "roles": [
         "cloudfront-invalidate"
-      ]
+      ],
+      "check_source": "boto3.aws.a note 23 (work/boto3.aws.a 60492ab): CloudFront DG logging_using_cloudtrail.html: 'Amazon CloudFront logs all CloudFront control plane operations as management events'; its current example has eventName 'UpdateDistribution' with no suffix; older records may carry a version suffix, so match by prefix to be safe"
     },
     "cloudfront:GetDistribution": {
       "eventSource": "cloudfront.amazonaws.com",
@@ -323,12 +355,13 @@
       "kind": "management",
       "readOnly": true,
       "logged_by_default": true,
-      "check": "to check",
+      "check": "confirmed (unsuffixed, by the page's example)",
       "region": "us-east-1 (global service)",
       "note": "CloudFront event names may carry an API version suffix; UpdateDistribution was confirmed unsuffixed (boto3.aws.a note 17).",
       "roles": [
         "read-cloudfront"
-      ]
+      ],
+      "check_source": "boto3.aws.a note 23 (work/boto3.aws.a 60492ab): CloudFront DG logging_using_cloudtrail.html: 'Amazon CloudFront logs all CloudFront control plane operations as management events'; its current example has eventName 'UpdateDistribution' with no suffix; older records may carry a version suffix, so match by prefix to be safe"
     },
     "cloudfront:GetInvalidation": {
       "eventSource": "cloudfront.amazonaws.com",
@@ -338,12 +371,13 @@
       "kind": "management",
       "readOnly": true,
       "logged_by_default": true,
-      "check": "to check",
+      "check": "confirmed (unsuffixed, by the page's example)",
       "region": "us-east-1 (global service)",
       "note": "CloudFront event names may carry an API version suffix; UpdateDistribution was confirmed unsuffixed (boto3.aws.a note 17).",
       "roles": [
         "cloudfront-invalidate"
-      ]
+      ],
+      "check_source": "boto3.aws.a note 23 (work/boto3.aws.a 60492ab): CloudFront DG logging_using_cloudtrail.html: 'Amazon CloudFront logs all CloudFront control plane operations as management events'; its current example has eventName 'UpdateDistribution' with no suffix; older records may carry a version suffix, so match by prefix to be safe"
     },
     "cloudfront:ListDistributions": {
       "eventSource": "cloudfront.amazonaws.com",
@@ -353,12 +387,13 @@
       "kind": "management",
       "readOnly": true,
       "logged_by_default": true,
-      "check": "to check",
+      "check": "confirmed (unsuffixed, by the page's example)",
       "region": "us-east-1 (global service)",
       "note": "CloudFront event names may carry an API version suffix; UpdateDistribution was confirmed unsuffixed (boto3.aws.a note 17).",
       "roles": [
         "read-cloudfront"
-      ]
+      ],
+      "check_source": "boto3.aws.a note 23 (work/boto3.aws.a 60492ab): CloudFront DG logging_using_cloudtrail.html: 'Amazon CloudFront logs all CloudFront control plane operations as management events'; its current example has eventName 'UpdateDistribution' with no suffix; older records may carry a version suffix, so match by prefix to be safe"
     },
     "cloudfront:ListFunctions": {
       "eventSource": "cloudfront.amazonaws.com",
@@ -368,12 +403,13 @@
       "kind": "management",
       "readOnly": true,
       "logged_by_default": true,
-      "check": "to check",
+      "check": "confirmed (unsuffixed, by the page's example)",
       "region": "us-east-1 (global service)",
       "note": "CloudFront event names may carry an API version suffix; UpdateDistribution was confirmed unsuffixed (boto3.aws.a note 17).",
       "roles": [
         "read-cloudfront"
-      ]
+      ],
+      "check_source": "boto3.aws.a note 23 (work/boto3.aws.a 60492ab): CloudFront DG logging_using_cloudtrail.html: 'Amazon CloudFront logs all CloudFront control plane operations as management events'; its current example has eventName 'UpdateDistribution' with no suffix; older records may carry a version suffix, so match by prefix to be safe"
     },
     "cloudtrail:LookupEvents": {
       "eventSource": "cloudtrail.amazonaws.com",
@@ -383,11 +419,13 @@
       "kind": "management",
       "readOnly": true,
       "logged_by_default": true,
-      "check": "to check",
+      "check": "not confirmed by a page",
       "note": "The Activity tab reading the trail shows up in the trail itself.",
       "roles": [
         "read-activity"
-      ]
+      ],
+      "check_source": "boto3.aws.a note 23 (work/boto3.aws.a 60492ab): No CloudTrail page found that says LookupEvents is itself logged. Expected as a read-only management event, as every other API call; one look in Event history settles it.",
+      "unsure": "Expected to be logged as a read-only management event, but no page says so. One look in Event history settles it."
     },
     "iam:DeleteRolePolicy": {
       "eventSource": "iam.amazonaws.com",
@@ -397,11 +435,12 @@
       "kind": "management",
       "readOnly": false,
       "logged_by_default": true,
-      "check": "to check",
+      "check": "confirmed",
       "region": "us-east-1 (global service)",
       "roles": [
         "cfn-roles"
-      ]
+      ],
+      "check_source": "boto3.aws.a note 23 (work/boto3.aws.a 60492ab): IAM UG cloudtrail-integration.html: 'All IAM and AWS STS actions are logged by CloudTrail'; examples show awsRegion us-east-1"
     },
     "iam:GetOpenIDConnectProvider": {
       "eventSource": "iam.amazonaws.com",
@@ -411,11 +450,12 @@
       "kind": "management",
       "readOnly": true,
       "logged_by_default": true,
-      "check": "to check",
+      "check": "confirmed",
       "region": "us-east-1 (global service)",
       "roles": [
         "read-iam"
-      ]
+      ],
+      "check_source": "boto3.aws.a note 23 (work/boto3.aws.a 60492ab): IAM UG cloudtrail-integration.html: 'All IAM and AWS STS actions are logged by CloudTrail'; examples show awsRegion us-east-1"
     },
     "iam:GetPolicy": {
       "eventSource": "iam.amazonaws.com",
@@ -425,11 +465,12 @@
       "kind": "management",
       "readOnly": true,
       "logged_by_default": true,
-      "check": "to check",
+      "check": "confirmed",
       "region": "us-east-1 (global service)",
       "roles": [
         "read-iam"
-      ]
+      ],
+      "check_source": "boto3.aws.a note 23 (work/boto3.aws.a 60492ab): IAM UG cloudtrail-integration.html: 'All IAM and AWS STS actions are logged by CloudTrail'; examples show awsRegion us-east-1"
     },
     "iam:GetPolicyVersion": {
       "eventSource": "iam.amazonaws.com",
@@ -439,11 +480,12 @@
       "kind": "management",
       "readOnly": true,
       "logged_by_default": true,
-      "check": "to check",
+      "check": "confirmed",
       "region": "us-east-1 (global service)",
       "roles": [
         "read-iam"
-      ]
+      ],
+      "check_source": "boto3.aws.a note 23 (work/boto3.aws.a 60492ab): IAM UG cloudtrail-integration.html: 'All IAM and AWS STS actions are logged by CloudTrail'; examples show awsRegion us-east-1"
     },
     "iam:GetRole": {
       "eventSource": "iam.amazonaws.com",
@@ -453,11 +495,12 @@
       "kind": "management",
       "readOnly": true,
       "logged_by_default": true,
-      "check": "to check",
+      "check": "confirmed",
       "region": "us-east-1 (global service)",
       "roles": [
         "read-iam"
-      ]
+      ],
+      "check_source": "boto3.aws.a note 23 (work/boto3.aws.a 60492ab): IAM UG cloudtrail-integration.html: 'All IAM and AWS STS actions are logged by CloudTrail'; examples show awsRegion us-east-1"
     },
     "iam:GetRolePolicy": {
       "eventSource": "iam.amazonaws.com",
@@ -467,12 +510,13 @@
       "kind": "management",
       "readOnly": true,
       "logged_by_default": true,
-      "check": "to check",
+      "check": "confirmed",
       "region": "us-east-1 (global service)",
       "roles": [
         "cfn-roles",
         "read-iam"
-      ]
+      ],
+      "check_source": "boto3.aws.a note 23 (work/boto3.aws.a 60492ab): IAM UG cloudtrail-integration.html: 'All IAM and AWS STS actions are logged by CloudTrail'; examples show awsRegion us-east-1"
     },
     "iam:ListAttachedRolePolicies": {
       "eventSource": "iam.amazonaws.com",
@@ -482,11 +526,12 @@
       "kind": "management",
       "readOnly": true,
       "logged_by_default": true,
-      "check": "to check",
+      "check": "confirmed",
       "region": "us-east-1 (global service)",
       "roles": [
         "read-iam"
-      ]
+      ],
+      "check_source": "boto3.aws.a note 23 (work/boto3.aws.a 60492ab): IAM UG cloudtrail-integration.html: 'All IAM and AWS STS actions are logged by CloudTrail'; examples show awsRegion us-east-1"
     },
     "iam:ListOpenIDConnectProviders": {
       "eventSource": "iam.amazonaws.com",
@@ -496,11 +541,12 @@
       "kind": "management",
       "readOnly": true,
       "logged_by_default": true,
-      "check": "to check",
+      "check": "confirmed",
       "region": "us-east-1 (global service)",
       "roles": [
         "read-iam"
-      ]
+      ],
+      "check_source": "boto3.aws.a note 23 (work/boto3.aws.a 60492ab): IAM UG cloudtrail-integration.html: 'All IAM and AWS STS actions are logged by CloudTrail'; examples show awsRegion us-east-1"
     },
     "iam:ListRolePolicies": {
       "eventSource": "iam.amazonaws.com",
@@ -510,11 +556,12 @@
       "kind": "management",
       "readOnly": true,
       "logged_by_default": true,
-      "check": "to check",
+      "check": "confirmed",
       "region": "us-east-1 (global service)",
       "roles": [
         "read-iam"
-      ]
+      ],
+      "check_source": "boto3.aws.a note 23 (work/boto3.aws.a 60492ab): IAM UG cloudtrail-integration.html: 'All IAM and AWS STS actions are logged by CloudTrail'; examples show awsRegion us-east-1"
     },
     "iam:ListRoles": {
       "eventSource": "iam.amazonaws.com",
@@ -524,11 +571,12 @@
       "kind": "management",
       "readOnly": true,
       "logged_by_default": true,
-      "check": "to check",
+      "check": "confirmed",
       "region": "us-east-1 (global service)",
       "roles": [
         "read-iam"
-      ]
+      ],
+      "check_source": "boto3.aws.a note 23 (work/boto3.aws.a 60492ab): IAM UG cloudtrail-integration.html: 'All IAM and AWS STS actions are logged by CloudTrail'; examples show awsRegion us-east-1"
     },
     "iam:PassRole": {
       "eventSource": null,
@@ -536,12 +584,13 @@
       "kind": "not-an-event",
       "readOnly": false,
       "logged_by_default": false,
-      "check": "confirmed by the IAM model: PassRole is checked inside another call",
+      "check": "agree",
       "region": "us-east-1 (global service)",
       "note": "Never its own event. Use is seen as a call that passes a role: CloudFormation CreateChangeSet, CreateStack or UpdateStack with requestParameters.roleARN naming the passed role. Granted-but-unused is judged from those.",
       "roles": [
         "roles-admin"
-      ]
+      ],
+      "check_source": "boto3.aws.a note 23 (work/boto3.aws.a 60492ab): no PassRole event in IAM's list; it is a permission checked inside another call"
     },
     "iam:PutRolePolicy": {
       "eventSource": "iam.amazonaws.com",
@@ -551,25 +600,29 @@
       "kind": "management",
       "readOnly": false,
       "logged_by_default": true,
-      "check": "to check",
+      "check": "confirmed",
       "region": "us-east-1 (global service)",
       "roles": [
         "cfn-roles"
-      ]
+      ],
+      "check_source": "boto3.aws.a note 23 (work/boto3.aws.a 60492ab): IAM UG cloudtrail-integration.html: 'All IAM and AWS STS actions are logged by CloudTrail'; examples show awsRegion us-east-1"
     },
     "lambda:GetFunctionConfiguration": {
       "eventSource": "lambda.amazonaws.com",
       "eventNames": [
+        "GetFunctionConfiguration",
         "GetFunctionConfiguration20150331v2"
       ],
       "kind": "management",
       "readOnly": true,
       "logged_by_default": true,
-      "check": "to check",
+      "check": "conflicting on the page",
       "roles": [
         "lambda-deploy",
         "read-lambda"
-      ]
+      ],
+      "check_source": "boto3.aws.a note 23 (work/boto3.aws.a 60492ab): Lambda DG logging-using-cloudtrail.html, 'Lambda management events': the list, which 'specifies when the event name differs', gives GetFunctionConfiguration with no suffix; but the same note says 'GetFunction action appears as GetFunction20150331v2' while the list shows GetFunction plain. Match eventName by prefix 'GetFunctionConfiguration'.",
+      "note": "Lambda's page conflicts on the suffix; both forms are listed, and names are matched without the version suffix."
     },
     "lambda:InvokeFunction": {
       "eventSource": "lambda.amazonaws.com",
@@ -579,24 +632,28 @@
       "kind": "data",
       "readOnly": false,
       "logged_by_default": false,
-      "check": "to check",
+      "check": "confirmed",
       "note": "A data event: logged only if the trail has a data event selector for AWS::Lambda::Function.",
       "roles": [
         "lambda-invoke"
-      ]
+      ],
+      "check_source": "boto3.aws.a note 23 (work/boto3.aws.a 60492ab): Lambda DG logging-using-cloudtrail.html, 'Lambda management events', data events: resources.type AWS::Lambda::Function, 'Data APIs logged to CloudTrail': Invoke; not logged by default"
     },
     "lambda:ListFunctions": {
       "eventSource": "lambda.amazonaws.com",
       "eventNames": [
+        "ListFunctions",
         "ListFunctions20150331"
       ],
       "kind": "management",
       "readOnly": true,
       "logged_by_default": true,
-      "check": "to check",
+      "check": "conflicting on the page",
       "roles": [
         "read-lambda"
-      ]
+      ],
+      "check_source": "boto3.aws.a note 23 (work/boto3.aws.a 60492ab): Lambda DG logging-using-cloudtrail.html, 'Lambda management events': the list, which 'specifies when the event name differs', gives ListFunctions with no suffix; but the same note says 'GetFunction action appears as GetFunction20150331v2' while the list shows GetFunction plain. Match eventName by prefix 'ListFunctions'.",
+      "note": "Lambda's page conflicts on the suffix; both forms are listed, and names are matched without the version suffix."
     },
     "lambda:PublishVersion": {
       "eventSource": "lambda.amazonaws.com",
@@ -606,10 +663,11 @@
       "kind": "management",
       "readOnly": false,
       "logged_by_default": true,
-      "check": "to check",
+      "check": "confirmed",
       "roles": [
         "lambda-deploy"
-      ]
+      ],
+      "check_source": "boto3.aws.a note 23 (work/boto3.aws.a 60492ab): Lambda DG logging-using-cloudtrail.html, 'Lambda management events': 'PublishVersion (event name: PublishVersion20150331)'"
     },
     "lambda:UpdateAlias": {
       "eventSource": "lambda.amazonaws.com",
@@ -619,10 +677,11 @@
       "kind": "management",
       "readOnly": false,
       "logged_by_default": true,
-      "check": "to check",
+      "check": "confirmed",
       "roles": [
         "lambda-deploy"
-      ]
+      ],
+      "check_source": "boto3.aws.a note 23 (work/boto3.aws.a 60492ab): Lambda DG logging-using-cloudtrail.html, 'Lambda management events': 'UpdateAlias (event name: UpdateAlias20150331)'"
     },
     "lambda:UpdateFunctionCode": {
       "eventSource": "lambda.amazonaws.com",
@@ -632,10 +691,11 @@
       "kind": "management",
       "readOnly": false,
       "logged_by_default": true,
-      "check": "to check",
+      "check": "confirmed",
       "roles": [
         "lambda-deploy"
-      ]
+      ],
+      "check_source": "boto3.aws.a note 23 (work/boto3.aws.a 60492ab): Lambda DG logging-using-cloudtrail.html, 'Lambda management events': 'UpdateFunctionCode (event name: UpdateFunctionCode20150331v2)'"
     },
     "lambda:UpdateFunctionConfiguration": {
       "eventSource": "lambda.amazonaws.com",
@@ -645,10 +705,11 @@
       "kind": "management",
       "readOnly": false,
       "logged_by_default": true,
-      "check": "to check",
+      "check": "confirmed",
       "roles": [
         "lambda-deploy"
-      ]
+      ],
+      "check_source": "boto3.aws.a note 23 (work/boto3.aws.a 60492ab): Lambda DG logging-using-cloudtrail.html, 'Lambda management events': 'UpdateFunctionConfiguration (event name: UpdateFunctionConfiguration20150331v2)'; Environment omitted from the record"
     },
     "logs:DescribeLogGroups": {
       "eventSource": "logs.amazonaws.com",
@@ -658,10 +719,11 @@
       "kind": "management",
       "readOnly": true,
       "logged_by_default": true,
-      "check": "to check",
+      "check": "confirmed (logged)",
       "roles": [
         "read-logs"
-      ]
+      ],
+      "check_source": "boto3.aws.a note 23 (work/boto3.aws.a 60492ab): CloudWatch Logs UG logging_cw_api_calls_cwl.html lists both under 'CloudWatch Logs supports logging the following actions as events'; the page does not call them data events, and CloudTrail's data event table has only AWS::Logs::LogGroupAuthorization and AWS::Logs::ScheduledQuery for Logs, with no API list there"
     },
     "logs:FilterLogEvents": {
       "eventSource": "logs.amazonaws.com",
@@ -671,11 +733,13 @@
       "kind": "management",
       "readOnly": true,
       "logged_by_default": true,
-      "check": "to check",
-      "note": "Whether CloudWatch Logs records this read as a management event, a data event or not at all is the first point for boto3.aws.a; until then treat its absence as unknown, not as unused.",
+      "check": "logged; category not stated",
+      "note": "The Logs page lists FilterLogEvents and DescribeLogGroups as logged. CloudTrail's data event table has only LogGroupAuthorization and ScheduledQuery for Logs, so management is likely, but it is not stated.",
       "roles": [
         "read-logs"
-      ]
+      ],
+      "check_source": "boto3.aws.a note 23 (work/boto3.aws.a 60492ab): CloudWatch Logs UG logging_cw_api_calls_cwl.html lists both under 'CloudWatch Logs supports logging the following actions as events'; the page does not call them data events, and CloudTrail's data event table has only AWS::Logs::LogGroupAuthorization and AWS::Logs::ScheduledQuery for Logs, with no API list there. So: logged, category to see in one real record (managementEvent / eventCategory).",
+      "unsure": "Logged, but neither page says whether as a management or a data event. Read the category off one real record."
     },
     "route53:ChangeResourceRecordSets": {
       "eventSource": "route53.amazonaws.com",
@@ -685,11 +749,12 @@
       "kind": "management",
       "readOnly": false,
       "logged_by_default": true,
-      "check": "to check",
+      "check": "confirmed",
       "region": "us-east-1 (global service)",
       "roles": [
         "dns-edit-records"
-      ]
+      ],
+      "check_source": "boto3.aws.a note 23 (work/boto3.aws.a 60492ab): Route 53 DG logging-using-cloudtrail.html: 'All Route 53 actions are logged by CloudTrail'"
     },
     "route53:CreateHostedZone": {
       "eventSource": "route53.amazonaws.com",
@@ -699,11 +764,12 @@
       "kind": "management",
       "readOnly": false,
       "logged_by_default": true,
-      "check": "to check",
+      "check": "confirmed",
       "region": "us-east-1 (global service)",
       "roles": [
         "dns-create-zone"
-      ]
+      ],
+      "check_source": "boto3.aws.a note 23 (work/boto3.aws.a 60492ab): Route 53 DG logging-using-cloudtrail.html: 'All Route 53 actions are logged by CloudTrail'"
     },
     "route53:GetChange": {
       "eventSource": "route53.amazonaws.com",
@@ -713,12 +779,13 @@
       "kind": "management",
       "readOnly": true,
       "logged_by_default": true,
-      "check": "to check",
+      "check": "confirmed",
       "region": "us-east-1 (global service)",
       "roles": [
         "dns-create-zone",
         "dns-edit-records"
-      ]
+      ],
+      "check_source": "boto3.aws.a note 23 (work/boto3.aws.a 60492ab): Route 53 DG logging-using-cloudtrail.html: 'All Route 53 actions are logged by CloudTrail'"
     },
     "route53:GetHostedZone": {
       "eventSource": "route53.amazonaws.com",
@@ -728,11 +795,12 @@
       "kind": "management",
       "readOnly": true,
       "logged_by_default": true,
-      "check": "to check",
+      "check": "confirmed",
       "region": "us-east-1 (global service)",
       "roles": [
         "read-dns"
-      ]
+      ],
+      "check_source": "boto3.aws.a note 23 (work/boto3.aws.a 60492ab): Route 53 DG logging-using-cloudtrail.html: 'All Route 53 actions are logged by CloudTrail'"
     },
     "route53:ListHostedZones": {
       "eventSource": "route53.amazonaws.com",
@@ -742,11 +810,12 @@
       "kind": "management",
       "readOnly": true,
       "logged_by_default": true,
-      "check": "to check",
+      "check": "confirmed",
       "region": "us-east-1 (global service)",
       "roles": [
         "read-dns"
-      ]
+      ],
+      "check_source": "boto3.aws.a note 23 (work/boto3.aws.a 60492ab): Route 53 DG logging-using-cloudtrail.html: 'All Route 53 actions are logged by CloudTrail'"
     },
     "route53:ListResourceRecordSets": {
       "eventSource": "route53.amazonaws.com",
@@ -756,27 +825,29 @@
       "kind": "management",
       "readOnly": true,
       "logged_by_default": true,
-      "check": "to check",
+      "check": "confirmed",
       "region": "us-east-1 (global service)",
       "roles": [
         "dns-edit-records",
         "read-dns"
-      ]
+      ],
+      "check_source": "boto3.aws.a note 23 (work/boto3.aws.a 60492ab): Route 53 DG logging-using-cloudtrail.html: 'All Route 53 actions are logged by CloudTrail'"
     },
     "s3:GetAccelerateConfiguration": {
       "eventSource": "s3.amazonaws.com",
       "eventNames": [
-        "GetBucketAccelerateConfiguration"
+        "GetAccelerateConfiguration"
       ],
       "kind": "management",
       "readOnly": true,
       "logged_by_default": true,
-      "check": "to check",
-      "note": "IAM and event names differ.",
+      "check": "corrected",
+      "note": "The event is GetAccelerateConfiguration, without \"Bucket\".",
       "roles": [
         "read-s3-list",
         "s3-set-cors"
-      ]
+      ],
+      "check_source": "boto3.aws.a note 23 (work/boto3.aws.a 60492ab): S3 UG cloudtrail-logging-s3-info.html, bucket-level event names: the event name is 'GetAccelerateConfiguration', not GetBucketAccelerateConfiguration"
     },
     "s3:GetAnalyticsConfiguration": {
       "eventSource": "s3.amazonaws.com",
@@ -787,11 +858,13 @@
       "kind": "management",
       "readOnly": true,
       "logged_by_default": true,
-      "check": "to check",
+      "check": "partly confirmed",
       "roles": [
         "read-s3-list",
         "s3-set-cors"
-      ]
+      ],
+      "check_source": "boto3.aws.a note 23 (work/boto3.aws.a 60492ab): S3 UG cloudtrail-logging-s3-info.html, bucket-level event names: the Get...Configuration name is listed; the ListBucket...Configurations names are not on S3's list",
+      "note": "The Get name is on S3's list; the ListBucket...Configurations name is not, and is kept in case it appears."
     },
     "s3:GetBucket*": {
       "eventSource": "s3.amazonaws.com",
@@ -814,12 +887,13 @@
       "kind": "management",
       "readOnly": true,
       "logged_by_default": true,
-      "check": "to check",
+      "check": "confirmed",
       "note": "A wildcard: any of these events counts as use. The list is the common bucket reads, not every name the wildcard covers.",
       "roles": [
         "read-s3-list",
         "s3-set-cors"
-      ]
+      ],
+      "check_source": "boto3.aws.a note 23 (work/boto3.aws.a 60492ab): S3 UG cloudtrail-logging-s3-info.html: all 14 names in the entry are on the bucket-level list"
     },
     "s3:GetEncryptionConfiguration": {
       "eventSource": "s3.amazonaws.com",
@@ -829,11 +903,12 @@
       "kind": "management",
       "readOnly": true,
       "logged_by_default": true,
-      "check": "to check",
+      "check": "confirmed",
       "roles": [
         "read-s3-list",
         "s3-set-cors"
-      ]
+      ],
+      "check_source": "boto3.aws.a note 23 (work/boto3.aws.a 60492ab): S3 UG cloudtrail-logging-s3-info.html, bucket-level event names: GetBucketEncryption"
     },
     "s3:GetIntelligentTieringConfiguration": {
       "eventSource": "s3.amazonaws.com",
@@ -844,11 +919,13 @@
       "kind": "management",
       "readOnly": true,
       "logged_by_default": true,
-      "check": "to check",
+      "check": "partly confirmed",
       "roles": [
         "read-s3-list",
         "s3-set-cors"
-      ]
+      ],
+      "check_source": "boto3.aws.a note 23 (work/boto3.aws.a 60492ab): S3 UG cloudtrail-logging-s3-info.html, bucket-level event names: the Get...Configuration name is listed; the ListBucket...Configurations names are not on S3's list",
+      "note": "The Get name is on S3's list; the ListBucket...Configurations name is not, and is kept in case it appears."
     },
     "s3:GetInventoryConfiguration": {
       "eventSource": "s3.amazonaws.com",
@@ -859,27 +936,29 @@
       "kind": "management",
       "readOnly": true,
       "logged_by_default": true,
-      "check": "to check",
+      "check": "partly confirmed",
       "roles": [
         "read-s3-list",
         "s3-set-cors"
-      ]
+      ],
+      "check_source": "boto3.aws.a note 23 (work/boto3.aws.a 60492ab): S3 UG cloudtrail-logging-s3-info.html, bucket-level event names: the Get...Configuration name is listed; the ListBucket...Configurations names are not on S3's list",
+      "note": "The Get name is on S3's list; the ListBucket...Configurations name is not, and is kept in case it appears."
     },
     "s3:GetLifecycleConfiguration": {
       "eventSource": "s3.amazonaws.com",
       "eventNames": [
-        "GetBucketLifecycle",
-        "GetBucketLifecycleConfiguration"
+        "GetBucketLifecycle"
       ],
       "kind": "management",
       "readOnly": true,
       "logged_by_default": true,
-      "check": "to check",
-      "note": "Which of the two names CloudTrail writes is to check.",
+      "check": "corrected",
+      "note": "The event is GetBucketLifecycle (as PutBucketLifecycleConfiguration is PutBucketLifecycle).",
       "roles": [
         "read-s3-list",
         "s3-set-cors"
-      ]
+      ],
+      "check_source": "boto3.aws.a note 23 (work/boto3.aws.a 60492ab): S3 UG cloudtrail-logging-s3-info.html, bucket-level event names: 'GetBucketLifecycle' is listed, GetBucketLifecycleConfiguration is not; the page: 'PutBucketLifecycleConfiguration is PutBucketLifecycle'"
     },
     "s3:GetMetricsConfiguration": {
       "eventSource": "s3.amazonaws.com",
@@ -890,11 +969,13 @@
       "kind": "management",
       "readOnly": true,
       "logged_by_default": true,
-      "check": "to check",
+      "check": "partly confirmed",
       "roles": [
         "read-s3-list",
         "s3-set-cors"
-      ]
+      ],
+      "check_source": "boto3.aws.a note 23 (work/boto3.aws.a 60492ab): S3 UG cloudtrail-logging-s3-info.html, bucket-level event names: the Get...Configuration name is listed; the ListBucket...Configurations names are not on S3's list",
+      "note": "The Get name is on S3's list; the ListBucket...Configurations name is not, and is kept in case it appears."
     },
     "s3:GetObject": {
       "eventSource": "s3.amazonaws.com",
@@ -904,11 +985,12 @@
       "kind": "data",
       "readOnly": true,
       "logged_by_default": false,
-      "check": "to check",
+      "check": "confirmed",
       "note": "Data event (AWS::S3::Object): logged only with a data event selector.",
       "roles": [
         "read-s3-objects"
-      ]
+      ],
+      "check_source": "boto3.aws.a note 23 (work/boto3.aws.a 60492ab): S3 page, data events, AWS::S3::Object: GetObject"
     },
     "s3:GetReplicationConfiguration": {
       "eventSource": "s3.amazonaws.com",
@@ -918,11 +1000,12 @@
       "kind": "management",
       "readOnly": true,
       "logged_by_default": true,
-      "check": "to check",
+      "check": "confirmed",
       "roles": [
         "read-s3-list",
         "s3-set-cors"
-      ]
+      ],
+      "check_source": "boto3.aws.a note 23 (work/boto3.aws.a 60492ab): S3 UG cloudtrail-logging-s3-info.html, bucket-level event names: GetBucketReplication"
     },
     "s3:ListAllMyBuckets": {
       "eventSource": "s3.amazonaws.com",
@@ -932,10 +1015,11 @@
       "kind": "management",
       "readOnly": true,
       "logged_by_default": true,
-      "check": "to check",
+      "check": "confirmed",
       "roles": [
         "read-s3-list"
-      ]
+      ],
+      "check_source": "boto3.aws.a note 23 (work/boto3.aws.a 60492ab): S3 UG cloudtrail-logging-s3-info.html, bucket-level event names: ListBuckets"
     },
     "s3:ListBucket": {
       "eventSource": "s3.amazonaws.com",
@@ -948,12 +1032,13 @@
       "kind": "data",
       "readOnly": true,
       "logged_by_default": false,
-      "check": "to check",
-      "note": "Listing objects is a data event; HeadBucket's category is to check.",
+      "check": "HeadBucket is in both lists",
+      "note": "Listing objects is a data event. HeadBucket is on both S3's bucket-level list and its data event list (\"supported as an Amazon S3 data event\"), so without data events it may or may not be seen.",
       "roles": [
         "read-s3-list",
         "s3-set-cors"
-      ]
+      ],
+      "check_source": "boto3.aws.a note 23 (work/boto3.aws.a 60492ab): S3 UG cloudtrail-logging-s3-info.html, bucket-level event names: HeadBucket is in the bucket-level list AND in the AWS::S3::Object data API list, with the note 'The HeadBucket API is supported as an Amazon S3 data event in CloudTrail.' ListObjects, ListObjectsV2, ListObjectVersions are data events. Watch for HeadBucket in both categories until a record shows which."
     },
     "s3:ListTagsForResource": {
       "eventSource": "s3.amazonaws.com",
@@ -963,12 +1048,14 @@
       "kind": "management",
       "readOnly": true,
       "logged_by_default": true,
-      "check": "to check",
-      "note": "Kept by iam.aws.a (6be8db6): Cloud Control's AWS::S3::Bucket read handler calls it with the caller's credentials, so it appears as this role's event with invokedBy cloudcontrolapi.amazonaws.com, and grantedVsUsed counts it. Its eventSource and exact name are still for boto3.aws.a to check.",
+      "check": "unconfirmed",
+      "note": "Kept by iam.aws.a (6be8db6): Cloud Control's AWS::S3::Bucket read handler calls it with the caller's credentials, so it appears as this role's event with invokedBy cloudcontrolapi.amazonaws.com, and grantedVsUsed counts it. Its eventSource and exact name are still for boto3.aws.a to check. Its eventSource is not documented (S3 Control); until a real record shows it, absence is unknown.",
       "roles": [
         "read-s3-list",
         "s3-set-cors"
-      ]
+      ],
+      "check_source": "boto3.aws.a note 23 (work/boto3.aws.a 60492ab): Not on S3's CloudTrail page. botocore s3control: ListTagsForResource is an S3 Control operation (GET /v20180820/tags/{resourceArn}) and now supports general purpose buckets; s3:ListTagsForResource is the permission. eventSource not documented; a real record is needed.",
+      "unsure": "An S3 Control operation whose eventSource is not documented; read it off one real record."
     },
     "s3:PutBucketCORS": {
       "eventSource": "s3.amazonaws.com",
@@ -978,11 +1065,12 @@
       "kind": "management",
       "readOnly": false,
       "logged_by_default": true,
-      "check": "to check",
+      "check": "confirmed",
       "note": "IAM name PutBucketCORS, event name PutBucketCors.",
       "roles": [
         "s3-set-cors"
-      ]
+      ],
+      "check_source": "boto3.aws.a note 23 (work/boto3.aws.a 60492ab): S3 UG cloudtrail-logging-s3-info.html, bucket-level event names: PutBucketCors"
     },
     "s3:PutObject": {
       "eventSource": "s3.amazonaws.com",
@@ -996,11 +1084,13 @@
       "kind": "data",
       "readOnly": false,
       "logged_by_default": false,
-      "check": "to check",
+      "check": "confirmed",
       "note": "Data event (AWS::S3::Object). Multipart and copy calls are authorised as s3:PutObject too.",
       "roles": [
         "s3-publish"
-      ]
+      ],
+      "check_source": "boto3.aws.a note 23 (work/boto3.aws.a 60492ab): S3 page, data events, AWS::S3::Object: PutObject, CopyObject, CreateMultipartUpload, UploadPart, CompleteMultipartUpload"
     }
-  }
+  },
+  "matching": "Event names are matched without regard to case and without Lambda's version suffix (e.g. 20150331v2), as boto3.aws.a advises (note 23). An action with \"unsure\" set is never shown as unused: until its event is confirmed, absence is unknown."
 }
