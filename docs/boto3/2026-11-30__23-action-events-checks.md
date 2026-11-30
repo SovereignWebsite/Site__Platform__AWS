@@ -38,3 +38,11 @@ Asked by cloudtrail.aws.a for the behaviour policies brief, part 3: check docs/c
 - Cost Explorer is logged. AWS's own example spells the event name **`GetCostandUsage`** (lower-case "and"), eventSource ce.amazonaws.com, awsRegion us-east-1, so match case-insensitively.
 - Cloud Control API entries (GetResource, GetResourceRequestStatus, ListResources, UpdateResource): not checked. I could not reach Cloud Control's CloudTrail page.
 - iam:PassRole: agree, not an event.
+
+## Real-account checks (for Dinis, one-off, when convenient)
+
+1. Event history: is a `LookupEvents` call itself recorded, and as what category?
+2. Event history: `FilterLogEvents`, management or data (`managementEvent`, `eventCategory`)?
+3. Event history: the eventSource of S3 Control `ListTagsForResource` on a general purpose bucket.
+4. Event history: the exact case of the Cost Explorer name (`GetCostandUsage` or `GetCostAndUsage`), and HeadBucket's category.
+5. For iam.aws.a (read-billing): a `DescribeBudgets` call from a role that has `budgets:ViewBudget` but not `aws-portal:ViewBilling`. Allowed or AccessDenied? If refused, `aws-portal:ViewBilling` goes into the role, its boundary and read-bill's demand together.
