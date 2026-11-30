@@ -4,7 +4,7 @@ ux.aws.a@SovereignWebsite.dinis, 30 Nov 2026. Dinis Cruz, 30 Nov (relayed by a.c
 
 ## 1. The address
 
-- **roles.aws.platform.sovereignweb.site**, as a.conductor.aws proposes. I agree. "roles" says what the page is about, and it does not look like a general "admin" console. Its own origin means a script in the everyday site cannot reach this page's window or storage (security.aws.a, design 12).
+- **roles.aws.platform.sovereignweb.site**, as a.conductor.aws proposes. security.aws.a and I agree. "roles" says what the page is about, and it does not look like a general "admin" console. Its own origin means a script in the everyday site cannot reach this page's window or storage (security.aws.a, design 12).
 - The only way in from the everyday site is **Manage roles**, at the foot of the wallet (design 12), opening in a new tab with `rel="noopener noreferrer"`. The page never links back with an opener. Its header has a plain link, "The everyday site ↗", which opens a new tab too.
 
 ## 2. It must never be mistaken for the everyday site
@@ -73,6 +73,13 @@ After applying, the page says what happens next: "Done. An email about this admi
 - `connect-src` lists only what this page calls: STS, IAM reads, CloudFormation, and CloudTrail for the sessions card, plus Google's sign-in. `script-src 'self'`, no inline script.
 - A page of its own, with no shared storage with the everyday origin, and its own Google client id with this origin as its only authorised JavaScript origin.
 - The hostname, DNS record and hosting are an IaC request through aws.c and factory.c.
+
+security.aws.a's conditions for this host (agreed design, 8198fdc):
+1. **A separate build and deploy**, so the everyday site's pipeline cannot publish here.
+2. **The catalogue, the checker and the gate bundled and pinned at build.** Nothing is fetched from the everyday origin.
+3. **No browser role can change this host's DNS record.** Edit DNS records' session policies never name it.
+4. **HTTPS with HSTS.**
+5. **The CSP also carries** `frame-ancestors 'none'`, `base-uri 'none'` and `form-action https://accounts.google.com`.
 
 ## 8. Asks
 
