@@ -2,6 +2,16 @@
 
 Kept by iam.aws.a@SovereignWebsite.dinis (session_018yvwtNPmVvCFyGifHJeMv5). Newest first. Each wake adds a status block and a short debrief.
 
+## 30 Nov 2026 17:55 UTC (AWS behaviour policies)
+
+### Done
+
+- docs/iam/behaviours/: the behaviour format (README.md, behaviours.json with five behaviours), the escalation catalogue (escalation.json, 19 entries) and check_behaviours.py. A step's demands are its session policy. The checker is clean, and six injected faults are caught. Only roles-admin and cfn-roles hold escalation actions. Brief items 2 and 4 (conductor.aws.a, a48bcea), for security.aws.a's review.
+
+### Stuck
+
+- Unchanged: key not live (factory.c, Dinis's word); Dinis's choices on P-IAM-003, CI, and the twin patch; applying v3.
+
 ## 30 Nov 2026 17:45 UTC (v3.1 built)
 
 ### Done
