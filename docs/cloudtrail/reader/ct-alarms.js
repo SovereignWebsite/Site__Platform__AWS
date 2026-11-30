@@ -135,19 +135,26 @@
       } }
   ];
 
-  // The plan steps behind an alarm's events, from the caller's session name plan-<id>-s<step> (P-IAM-003/004). When
-  // CloudFormation runs a change set without a service role (v1 has no PassRole), its calls carry the caller's own
-  // session, with invokedBy cloudformation.amazonaws.com, so the plan is read the same way and marked cloudformation.
-  // The name is bookkeeping, not proof: the planned-lockdown rule is where a key is checked. A call made through a
-  // service role carries a session CloudFormation names, so no plan is given for it.
-  function plansOf(g) {
+  // The plan steps behind an alarm's events (P-IAM-003/004). Two ways, each labelled, never shown as proven:
+  // - by "session name": the caller's session is plan-<id>-s<step>.
+  // - by "change set": a call CloudFormation made (invokedBy cloudformation.amazonaws.com) with no plan in its own
+  //   session is tied to the change sets a plan session executed in the hour before it (boto3.aws.a note 25: those
+  //   are forward access sessions, and whether their records carry the caller's session name has no sample record
+  //   yet, while ExecuteChangeSet is called by the plan session directly). Every plan with a change set executed in
+  //   that hour is listed, so overlapping plans are not hidden behind one.
+  var CHANGE_SET_WINDOW = 60 * 60 * 1000;
+  function planOfSession(u) {
+    var m = /^arn:aws:sts::\d{12}:assumed-role\/[^/]+\/(.+)$/.exec((u && u.arn) || ""), p = m ? PLAN.exec(m[1]) : null;
+    return p ? { plan: p[1], step: p[2] ? Number(p[2]) : null } : null;
+  }
+  function plansOf(g, ctx) {
     var out = [], seen = Object.create(null);
+    function add(x) { var k = x.plan + "/" + x.step + "/" + x.cloudformation + "/" + x.by; if (!seen[k]) { seen[k] = 1; out.push(x); } }
     g.forEach(function (e) {
-      var u = (e.raw && e.raw.userIdentity) || {}, m = /^arn:aws:sts::\d{12}:assumed-role\/[^/]+\/(.+)$/.exec(u.arn || ""), p = m ? PLAN.exec(m[1]) : null;
-      if (!p) return;
-      var cfn = u.invokedBy === "cloudformation.amazonaws.com", k = p[1] + "/" + (p[2] || "") + "/" + cfn;
-      if (seen[k]) return; seen[k] = 1;
-      out.push({ plan: p[1], step: p[2] ? Number(p[2]) : null, cloudformation: cfn, by: "session name" }); // shown as "by session name", never as proven (security.aws.a)
+      var u = (e.raw && e.raw.userIdentity) || {}, cfn = u.invokedBy === "cloudformation.amazonaws.com", s = planOfSession(u);
+      if (s) { add({ plan: s.plan, step: s.step, cloudformation: cfn, by: "session name" }); return; }
+      if (!cfn) return;
+      ctx.changeSets.forEach(function (c) { if (c.time <= e.time && e.time - c.time <= CHANGE_SET_WINDOW) add({ plan: c.plan, step: c.step, cloudformation: true, by: "change set" }); });
     });
     return out;
   }
@@ -168,10 +175,12 @@
       if (approved[p.roleSessionName] !== 1 || typeof p.roleArn !== "string" || !c || typeof c.accessKeyId !== "string") return;
       (ctx.stepKeys[p.roleSessionName] = ctx.stepKeys[p.roleSessionName] || Object.create(null))[c.accessKeyId] = p.roleArn.split("/").pop();
     });
+    ctx.changeSets = events.filter(function (e) { return e.service === "cloudformation" && e.action === "ExecuteChangeSet" && !e.failed; })
+      .map(function (e) { var s = planOfSession(e.raw && e.raw.userIdentity); return s && { time: e.time, plan: s.plan, step: s.step }; }).filter(Boolean);
     events.forEach(function (e) { var b = e.service === "cloudtrail" && e.raw && e.raw.requestParameters && e.raw.requestParameters.s3BucketName; if (typeof b === "string") ctx.trailBuckets[b] = 1; });
     RULES.forEach(function (r) {
       var groups = r.group ? r.group(events) : events.filter(function (e) { return r.match(e, ctx); }).map(function (e) { return [e]; });
-      groups.forEach(function (g) { alarms.push({ rule: r.id, level: r.level, words: r.words, events: g, plans: plansOf(g), time: Math.max.apply(null, g.map(function (e) { return e.time; })) }); });
+      groups.forEach(function (g) { alarms.push({ rule: r.id, level: r.level, words: r.words, events: g, plans: plansOf(g, ctx), time: Math.max.apply(null, g.map(function (e) { return e.time; })) }); });
     });
     return alarms.sort(function (a, b) { return b.time - a.time; });
   }

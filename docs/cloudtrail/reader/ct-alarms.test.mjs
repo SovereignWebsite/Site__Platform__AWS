@@ -140,6 +140,16 @@ eq(ids([...quiet, rec({ eventName: "CreatePolicy", requestParameters: { policyNa
 eq(ids([...quiet, rec({ eventName: "CreatePolicy", requestParameters: { policyName: "someone-elses-policy" } })]), [], "another team's policy, not by the admin: quiet");
 eq(ids([...quiet, byAdmin("CreateRole", { roleName: "sws-aws-platform-x" }, true, { errorCode: "AccessDenied" })]).includes("iam-trust-or-permissions"), false, "a refused create does not fire the change rule");
 eq(alarms([...quiet, rec({ eventName: "PutRolePolicy", requestParameters: { roleName: "sws-aws-platform-change", policyName: "p" } })])[0].plans, [], "no plan session: no plan");
+// boto3.aws.a note 25: CloudFormation's calls may not carry the caller's session name; tie them to the change set
+const asCfnOnly = { type: "AssumedRole", arn: "arn:aws:sts::" + A + ":assumed-role/" + ADMIN + "/AWSCloudFormation", accessKeyId: "ASIAFAS", invokedBy: "cloudformation.amazonaws.com",
+  sessionContext: { sessionIssuer: { type: "Role", userName: ADMIN, arn: "arn:aws:iam::" + A + ":role/" + ADMIN } } };
+const exec = (session, t) => rec({ eventSource: "cloudformation.amazonaws.com", eventName: "ExecuteChangeSet", eventTime: t, userIdentity: asAdmin(session, false), requestParameters: { stackName: "sws-aws-platform", changeSetName: "c" } });
+const fasCreate = (t) => rec({ eventName: "CreateRole", eventTime: t, userIdentity: asCfnOnly, sourceIPAddress: "cloudformation.amazonaws.com", requestParameters: { roleName: "sws-aws-platform-read-dns" } });
+const iamOnly = (recs) => alarms(recs).find((a) => a.rule === "iam-trust-or-permissions");
+eq(iamOnly([...quiet, exec("plan-a1b2c3-s2", "2026-11-22T11:00:00Z"), fasCreate("2026-11-22T11:02:00Z")]).plans, [{ plan: "a1b2c3", step: 2, cloudformation: true, by: "change set" }], "a CloudFormation call with no plan in its session: tied to the change set before it");
+eq(iamOnly([...quiet, exec("plan-a1b2c3-s2", "2026-11-22T09:00:00Z"), fasCreate("2026-11-22T11:02:00Z")]).plans, [], "a change set more than an hour before: no tie");
+eq(iamOnly([...quiet, exec("plan-a1b2c3-s2", "2026-11-22T11:00:00Z"), exec("plan-d4e5f6-s1", "2026-11-22T11:01:00Z"), fasCreate("2026-11-22T11:02:00Z")]).plans.map((p) => p.plan).sort(), ["a1b2c3", "d4e5f6"], "two plans' change sets in the hour: both listed");
+eq(iamOnly([...quiet, fasCreate("2026-11-22T10:58:00Z"), exec("plan-a1b2c3-s2", "2026-11-22T11:00:00Z")]).plans, [], "a change set after the call: no tie");
 
 const story = [...quiet,
   rec({ eventSource: "cloudformation.amazonaws.com", awsRegion: "eu-west-2", eventName: "CreateChangeSet", eventTime: "2026-11-22T12:00:00Z", sourceIPAddress: "198.51.100.66", requestParameters: { stackName: "sws-aws-platform", changeSetName: "x" } }),
@@ -150,4 +160,4 @@ eq(got.map((a) => a.rule), ["iam-trust-or-permissions", "hub-stack-change-applie
 if (got.some((a) => !a.words || !a.events.length || !a.level)) fail("alarm without words, events or level");
 eq(got[2].events[0].action, "CreateChangeSet", "new-network names the first call from that network");
 eq(AL.rules.length, 11, "eleven rules listed");
-console.log("ok ct-alarms: 11 rules, 93 cases (21 for R-021, 23 for the templates bucket, 11 for planned lockdowns, 18 for v1's admin), R-008 story gives 3 alarms newest first");
+console.log("ok ct-alarms: 11 rules, 97 cases (21 for R-021, 23 for the templates bucket, 11 for planned lockdowns, 22 for v1's admin), R-008 story gives 3 alarms newest first");

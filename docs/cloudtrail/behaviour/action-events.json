@@ -451,14 +451,13 @@
       "kind": "management",
       "readOnly": false,
       "logged_by_default": true,
-      "check": "logging confirmed for all IAM actions (note 23); this name not yet checked by boto3.aws.a",
+      "check": "confirmed",
       "region": "us-east-1 (global service)",
       "roles": [
         "admin"
       ],
       "note": "Added for P-IAM-004 (web-only v1, work/iam.aws.a 3fe8095): sws-aws-platform-admin creates roles and writes boundaries through CloudFormation. ct-alarms raises iam-trust-or-permissions (high) on every one, and names the plan step when the caller's session is plan-<id>-s<step>.",
-      "check_source": "boto3.aws.a note 23 (work/boto3.aws.a 60492ab): IAM UG cloudtrail-integration.html: 'All IAM and AWS STS actions are logged by CloudTrail'; examples show awsRegion us-east-1",
-      "unsure": "The event name is expected to be the API name, but boto3.aws.a has not checked it yet."
+      "check_source": "boto3.aws.a note 25 addendum (work/boto3.aws.a f190795): own row in the Service Authorization Reference IAM API operations table; IAM UG: 'All IAM and AWS STS actions are logged by CloudTrail'; AWS's AMS rule uses DeleteRole, DeletePolicy and CreatePolicyVersion by name. iam.amazonaws.com, us-east-1."
     },
     "iam:CreatePolicyVersion": {
       "eventSource": "iam.amazonaws.com",
@@ -468,14 +467,13 @@
       "kind": "management",
       "readOnly": false,
       "logged_by_default": true,
-      "check": "logging confirmed for all IAM actions (note 23); this name not yet checked by boto3.aws.a",
+      "check": "confirmed",
       "region": "us-east-1 (global service)",
       "roles": [
         "admin"
       ],
       "note": "Added for P-IAM-004 (web-only v1, work/iam.aws.a 3fe8095): sws-aws-platform-admin creates roles and writes boundaries through CloudFormation. ct-alarms raises iam-trust-or-permissions (high) on every one, and names the plan step when the caller's session is plan-<id>-s<step>.",
-      "check_source": "boto3.aws.a note 23 (work/boto3.aws.a 60492ab): IAM UG cloudtrail-integration.html: 'All IAM and AWS STS actions are logged by CloudTrail'; examples show awsRegion us-east-1",
-      "unsure": "The event name is expected to be the API name, but boto3.aws.a has not checked it yet."
+      "check_source": "boto3.aws.a note 25 addendum (work/boto3.aws.a f190795): own row in the Service Authorization Reference IAM API operations table; IAM UG: 'All IAM and AWS STS actions are logged by CloudTrail'; AWS's AMS rule uses DeleteRole, DeletePolicy and CreatePolicyVersion by name. iam.amazonaws.com, us-east-1."
     },
     "iam:CreateRole": {
       "eventSource": "iam.amazonaws.com",
@@ -485,14 +483,13 @@
       "kind": "management",
       "readOnly": false,
       "logged_by_default": true,
-      "check": "logging confirmed for all IAM actions (note 23); this name not yet checked by boto3.aws.a",
+      "check": "confirmed",
       "region": "us-east-1 (global service)",
       "roles": [
         "admin"
       ],
       "note": "Added for P-IAM-004 (web-only v1, work/iam.aws.a 3fe8095): sws-aws-platform-admin creates roles and writes boundaries through CloudFormation. ct-alarms raises iam-trust-or-permissions (high) on every one, and names the plan step when the caller's session is plan-<id>-s<step>.",
-      "check_source": "boto3.aws.a note 23 (work/boto3.aws.a 60492ab): IAM UG cloudtrail-integration.html: 'All IAM and AWS STS actions are logged by CloudTrail'; examples show awsRegion us-east-1",
-      "unsure": "The event name is expected to be the API name, but boto3.aws.a has not checked it yet."
+      "check_source": "boto3.aws.a note 25 addendum (work/boto3.aws.a f190795): own row in the Service Authorization Reference IAM API operations table; IAM UG: 'All IAM and AWS STS actions are logged by CloudTrail'; AWS's AMS rule uses DeleteRole, DeletePolicy and CreatePolicyVersion by name. iam.amazonaws.com, us-east-1."
     },
     "iam:DeletePolicy": {
       "eventSource": "iam.amazonaws.com",
@@ -502,14 +499,13 @@
       "kind": "management",
       "readOnly": false,
       "logged_by_default": true,
-      "check": "logging confirmed for all IAM actions (note 23); this name not yet checked by boto3.aws.a",
+      "check": "confirmed",
       "region": "us-east-1 (global service)",
       "roles": [
         "admin"
       ],
       "note": "Added for P-IAM-004 (web-only v1, work/iam.aws.a 3fe8095): sws-aws-platform-admin creates roles and writes boundaries through CloudFormation. ct-alarms raises iam-trust-or-permissions (high) on every one, and names the plan step when the caller's session is plan-<id>-s<step>.",
-      "check_source": "boto3.aws.a note 23 (work/boto3.aws.a 60492ab): IAM UG cloudtrail-integration.html: 'All IAM and AWS STS actions are logged by CloudTrail'; examples show awsRegion us-east-1",
-      "unsure": "The event name is expected to be the API name, but boto3.aws.a has not checked it yet."
+      "check_source": "boto3.aws.a note 25 addendum (work/boto3.aws.a f190795): own row in the Service Authorization Reference IAM API operations table; IAM UG: 'All IAM and AWS STS actions are logged by CloudTrail'; AWS's AMS rule uses DeleteRole, DeletePolicy and CreatePolicyVersion by name. iam.amazonaws.com, us-east-1."
     },
     "iam:DeletePolicyVersion": {
       "eventSource": "iam.amazonaws.com",
@@ -519,14 +515,13 @@
       "kind": "management",
       "readOnly": false,
       "logged_by_default": true,
-      "check": "logging confirmed for all IAM actions (note 23); this name not yet checked by boto3.aws.a",
+      "check": "confirmed",
       "region": "us-east-1 (global service)",
       "roles": [
         "admin"
       ],
       "note": "Added for P-IAM-004 (web-only v1, work/iam.aws.a 3fe8095): sws-aws-platform-admin creates roles and writes boundaries through CloudFormation. ct-alarms raises iam-trust-or-permissions (high) on every one, and names the plan step when the caller's session is plan-<id>-s<step>.",
-      "check_source": "boto3.aws.a note 23 (work/boto3.aws.a 60492ab): IAM UG cloudtrail-integration.html: 'All IAM and AWS STS actions are logged by CloudTrail'; examples show awsRegion us-east-1",
-      "unsure": "The event name is expected to be the API name, but boto3.aws.a has not checked it yet."
+      "check_source": "boto3.aws.a note 25 addendum (work/boto3.aws.a f190795): own row in the Service Authorization Reference IAM API operations table; IAM UG: 'All IAM and AWS STS actions are logged by CloudTrail'; AWS's AMS rule uses DeleteRole, DeletePolicy and CreatePolicyVersion by name. iam.amazonaws.com, us-east-1."
     },
     "iam:DeleteRole": {
       "eventSource": "iam.amazonaws.com",
@@ -536,14 +531,13 @@
       "kind": "management",
       "readOnly": false,
       "logged_by_default": true,
-      "check": "logging confirmed for all IAM actions (note 23); this name not yet checked by boto3.aws.a",
+      "check": "confirmed",
       "region": "us-east-1 (global service)",
       "roles": [
         "admin"
       ],
       "note": "Added for P-IAM-004 (web-only v1, work/iam.aws.a 3fe8095): sws-aws-platform-admin creates roles and writes boundaries through CloudFormation. ct-alarms raises iam-trust-or-permissions (high) on every one, and names the plan step when the caller's session is plan-<id>-s<step>.",
-      "check_source": "boto3.aws.a note 23 (work/boto3.aws.a 60492ab): IAM UG cloudtrail-integration.html: 'All IAM and AWS STS actions are logged by CloudTrail'; examples show awsRegion us-east-1",
-      "unsure": "The event name is expected to be the API name, but boto3.aws.a has not checked it yet."
+      "check_source": "boto3.aws.a note 25 addendum (work/boto3.aws.a f190795): own row in the Service Authorization Reference IAM API operations table; IAM UG: 'All IAM and AWS STS actions are logged by CloudTrail'; AWS's AMS rule uses DeleteRole, DeletePolicy and CreatePolicyVersion by name. iam.amazonaws.com, us-east-1."
     },
     "iam:DeleteRolePolicy": {
       "eventSource": "iam.amazonaws.com",
@@ -734,14 +728,13 @@
       "kind": "management",
       "readOnly": false,
       "logged_by_default": true,
-      "check": "logging confirmed for all IAM actions (note 23); this name not yet checked by boto3.aws.a",
+      "check": "confirmed",
       "region": "us-east-1 (global service)",
       "roles": [
         "admin"
       ],
       "note": "Added for P-IAM-004 (web-only v1, work/iam.aws.a 3fe8095): sws-aws-platform-admin creates roles and writes boundaries through CloudFormation. ct-alarms raises iam-trust-or-permissions (high) on every one, and names the plan step when the caller's session is plan-<id>-s<step>.",
-      "check_source": "boto3.aws.a note 23 (work/boto3.aws.a 60492ab): IAM UG cloudtrail-integration.html: 'All IAM and AWS STS actions are logged by CloudTrail'; examples show awsRegion us-east-1",
-      "unsure": "The event name is expected to be the API name, but boto3.aws.a has not checked it yet."
+      "check_source": "boto3.aws.a note 25 addendum (work/boto3.aws.a f190795): own row in the Service Authorization Reference IAM API operations table; IAM UG: 'All IAM and AWS STS actions are logged by CloudTrail'; AWS's AMS rule uses DeleteRole, DeletePolicy and CreatePolicyVersion by name. iam.amazonaws.com, us-east-1."
     },
     "iam:PutRolePolicy": {
       "eventSource": "iam.amazonaws.com",
@@ -766,14 +759,13 @@
       "kind": "management",
       "readOnly": false,
       "logged_by_default": true,
-      "check": "logging confirmed for all IAM actions (note 23); this name not yet checked by boto3.aws.a",
+      "check": "confirmed",
       "region": "us-east-1 (global service)",
       "roles": [
         "admin"
       ],
       "note": "Added for P-IAM-004 (web-only v1, work/iam.aws.a 3fe8095): sws-aws-platform-admin creates roles and writes boundaries through CloudFormation. ct-alarms raises iam-trust-or-permissions (high) on every one, and names the plan step when the caller's session is plan-<id>-s<step>.",
-      "check_source": "boto3.aws.a note 23 (work/boto3.aws.a 60492ab): IAM UG cloudtrail-integration.html: 'All IAM and AWS STS actions are logged by CloudTrail'; examples show awsRegion us-east-1",
-      "unsure": "The event name is expected to be the API name, but boto3.aws.a has not checked it yet."
+      "check_source": "boto3.aws.a note 25 addendum (work/boto3.aws.a f190795): own row in the Service Authorization Reference IAM API operations table; IAM UG: 'All IAM and AWS STS actions are logged by CloudTrail'; AWS's AMS rule uses DeleteRole, DeletePolicy and CreatePolicyVersion by name. iam.amazonaws.com, us-east-1."
     },
     "lambda:GetFunctionConfiguration": {
       "eventSource": "lambda.amazonaws.com",
