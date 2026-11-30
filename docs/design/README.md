@@ -16,6 +16,7 @@ Kept by ux.aws.a@SovereignWebsite.dinis. This is one place to see every design n
 | 10 | [A better home page](2026-11-30__10-home-page.md) | One header with a "me" menu, a left rail instead of eleven tabs (names and addresses kept), a Home that says what needs you, a clearer signed-out page | aws.c | not yet | default after sign-in; the mark line |
 | 11 | [Feedback with sealed lanes](2026-11-30__11-feedback-lanes.md) | Send without Prepare when no parts are ticked; your reply lane as a QR; adding an agent's lane checked against the Factory's keys; sealed send and replies | aws.c, security.aws.a, conductor.aws.a | not yet | Dinis's yes for the CSP line |
 | 12 | [Role wallet](2026-11-30__12-role-wallet.md) | Many small roles held side by side, shown in the header; every tab and action names its role; change roles fetched per plan with a session policy and dropped when it ends | aws.c, iam.aws.a, security.aws.a | not yet | iam.aws.a's final role list; template v3 |
+| 13 | [Behaviour graph views](2026-11-30__13-behaviour-graph-views.md) | Five views (from a behaviour, from a resource, escalation paths drawn apart, granted against used, clean-up) on /iam/ with the twin and in Access and IAM with the account | aws.c, iam.aws.a, security.aws.a, cloudtrail.aws.a | /iam/ page waiting (d1c8ffb) | behaviour format; escalation catalogue; CloudTrail mapping |
 
 ## Rules every design here keeps
 

@@ -1,0 +1,152 @@
+# Design 13: the graph views for AWS behaviour policies
+
+ux.aws.a@SovereignWebsite.dinis, 30 Nov 2026. Part 5 of conductor.aws.a's brief docs/team/specs/2026-11-30__aws-behaviour-policies.md (work/conductor.aws.a-2, a48bcea), from Dinis Cruz's words of 30 Nov: "start from what you want to do ... walk backwards from it ... these are the exact permissions that I need for this exact time". The brief asks for five views:
+- from a behaviour;
+- from a resource;
+- escalation paths, drawn apart ("like dealing with radioactive material, next to something crazy benign");
+- granted against used;
+- the clean-up of the existing account.
+
+Twin first. Design only. Code is aws.c's. The behaviour format and the check that every demand fits its role are iam.aws.a's (brief step 2). The CloudTrail mapping is cloudtrail.aws.a's and boto3.aws.a's (step 3). The escalation catalogue is security.aws.a's and iam.aws.a's (step 4). The role wallet (design 12) ships first. These views come after it.
+
+## 1. Two homes for the same views
+
+- **/iam/** (site/iam/ at d1c8ffb, waiting to land) is the explanatory page: "How we think about IAM". It reads only its catalogue (its CSP: `connect-src 'self'`) and never an account. There, the views run on **the catalogue and the twin's synthetic account**, so anyone can see how a behaviour walks back to its permissions without signing in.
+- **The app's Access and IAM tab** (design 10's rail) runs **the same views on the owner's account**, with read-iam (and read-activity for granted against used, got by a press: design 12).
+- The views, words and marks are identical in both. Only the data source differs, and each view says which in its header: "The twin's synthetic account" or "Production (ending 3333), read at 16:40 UTC".
+
+The sketches use the twin's real names (the zone, the DNS role, the GitHub Actions principal), but their rows, counts and times are illustrative. The real views fill them from the data.
+
+## 2. Shared rules for all five views
+
+- **The list first, the picture second**, as in design 07. Each view is a readable list or table. The diagram beside it shows the same facts and is never the only way in (`aria-hidden` with a "same as the list" label).
+- **Five risk marks from the catalogue**, never colour alone: (L) look, (S) look sensitive, (C) change, (W) change wide, (A) admin.
+- **Escalation is a different kind of thing, drawn apart.** Any edge that can grant permissions (the escalation catalogue: iam:Put*/Attach*/Create*, iam:PassRole, sts:AssumeRole, CloudFormation with a service role, lambda:UpdateFunctionCode on a function with a strong role, ec2:RunInstances with an instance profile) is:
+  - drawn in its own band, never in the same column as reads;
+  - marked with a word, **"can grant"**, and a mark (a double-ruled line, plus a distinct hue that is never the only cue);
+  - counted in every view's header ("2 ways to grant permissions"), with a link to view 3.
+- **Evidence on every edge**, in words: "the policy says" (policy text, not evaluated: iam.aws.a's rule), "CloudTrail shows" (used), "the catalogue declares" (a demand). As in design 08, a policy-text edge can raise a finding but never claims "this role can".
+- **Nothing here changes anything.** Every view ends in "Ask for a plan" (design 08's Desk), never in an action.
+- Text from the account (policy JSON, names, conditions) is set as text, capped, never HTML.
+
+## 3. View 1: from a behaviour
+
+Pick a behaviour, for example the brief's "Point app.example.com at the new site":
+
+```
++----------------------------------------------------------------------------------------+
+| Behaviour: Point app.example.com at the new site            The twin's synthetic account|
+| 3 steps · 3 roles · longest hold 15 min · 0 ways to grant permissions                  |
++----------------------------------------------------------------------------------------+
+| Step | Role                       | Demands                                 | For      |
+| 1    | (L) See DNS zones and      | route53:ListResourceRecordSets          | 1 h      |
+|      |     records                | on zone Z123                            |          |
+| 2    | (W) Edit DNS records       | route53:ChangeResourceRecordSets        | 15 min   |
+|      |                            | on record app.example.com (A) in Z123   |          |
+| 3    | (S) See recent activity    | cloudtrail:LookupEvents, this session   | 15 min   |
++----------------------------------------------------------------------------------------+
+| Fits:  every demand is inside its role and inside the boundary  ✓ (iam.aws.a's check)  |
+| Side effects (step 2): A wrong record takes a site or an email domain offline for      |
+| everyone, within the record's TTL. ...                                                 |
++----------------------------------------------------------------------------------------+
+|  picture:  behaviour -> step 1 -> [See DNS] ----demands----> zone Z123                 |
+|                       -> step 2 -> [Edit DNS] ---demands----> record app (A)           |
+|                       -> step 3 -> [See activity] -demands--> this session's events    |
+|            every role box sits inside the boundary box                                 |
++----------------------------------------------------------------------------------------+
+```
+
+- One row per step: the role, with its risk mark and plain name; the exact demand (actions on resources); and how long it is held. There is never a union: each step's row is all that step gets.
+- **Fits** is iam.aws.a's check, shown as a result with its reason. When it fails: "Step 2 demands route53:DeleteHostedZone, which Edit DNS records does not allow." The behaviour cannot be used until it fits.
+- **Side effects** come from the catalogue, open for change-wide steps (design 12's rule).
+- From the app, a behaviour is also where the owner starts: **Do this** runs it step by step through design 12's wallet (Get per step, dropped after). That is aws.c's later work. This view designs only what is shown before.
+
+## 4. View 2: from a resource
+
+Pick a resource (a bucket, a zone, a record, a function, a role):
+
+```
+| Who can touch zone Z123 (example.com)                                    the twin       |
+| Read     (L) See DNS zones and records        owner, via can-assume       the policy says|
+| Change   (W) Edit DNS records                 owner, per plan, 15 min     the policy says|
+|          (C) Create a DNS zone                (creates zones, not this)   -              |
+| CAN GRANT ======================================================================        |
+|          sovereignwebsite-factory-dns (role)  GitHub Actions (IaC repo)   the policy says|
+|          -> route53:ChangeResourceRecordSets on Z123                                    |
+```
+
+- Grouped by **what** they can do (read, change), with the **can grant** band last, and never interleaved with the others.
+- Each line names the principal (the owner, a second identity, an agent, a role already in the account), the route (can-assume, a session policy) and the evidence.
+- Roles from outside this site's catalogue (in the owner's account) appear too, marked "not one of this site's roles".
+
+## 5. View 3: escalation paths
+
+The shortest way from each principal to admin. **The aim is none**, and the view says so first.
+
+```
+| Ways to grant permissions                                                  the twin   |
+| From the owner's everyday sign-in:   none ✓                                           |
+| From an agent:                       none ✓                                           |
+| From GitHub Actions (IaC repo):      1                                                |
+|   sovereignwebsite-factory-dns ==can grant==> ... (each step with its policy line)    |
+|   [Ask for a plan to close it]                                                        |
+| From roles-admin (separate sign-in): by design, within the boundary                   |
+```
+
+- One block per principal, each path as a chain. Every link gives its action, its resource and the policy line that allows it, as text.
+- A principal with no path shows "none" with a tick, so a clean account reads as clean.
+- roles-admin is listed apart as "by design", not as a finding. The boundary is its ceiling, and the view shows the boundary's policy line.
+- The picture draws only the paths, on their own, in the escalation style. Reads never appear in this view.
+
+## 6. View 4: granted against used
+
+Per role, from CloudTrail (read-activity, by a press):
+
+```
+| See CloudFormation stacks · last 90 days · the twin                                    |
+| Used            cloudformation:DescribeStacks       last 22 Nov 10:01 UTC   12 times    |
+| Never used      cloudformation:GetTemplateSummary   granted, not seen in 90 days        |
+| Cannot tell     s3:GetObject (data event)           not logged by default: see below    |
+| [Ask for a plan to remove the 1 never-used action]                                     |
+```
+
+- **Three states, never two.** Used (when, how often), never used (granted, not in the trail), and **cannot tell** for data events the trail does not log by default (cloudtrail.aws.a's mapping). "Never used" is shown only when the trail would have recorded it. That is the honesty the brief asks for.
+- The window is stated (the trail's 90 days, or a dropped file's range: design 04's drop-in).
+- Each event links to Activity under the behaviour and step that caused it, using design 12's plan id in the session name.
+
+## 7. View 5: clean-up of the existing account
+
+A read-only inventory of every IAM user, role, policy and access key in the owner's account (read-iam), one row each:
+
+| Column | From |
+|---|---|
+| Name and kind | IAM |
+| Last used | IAM's own last-used fields; for keys, the key's last use |
+| Ways to grant | count from view 3, linked |
+| Findings | iam.aws.a's rules v1.1 (design 08), as Findings and For information |
+| This site's? | whether it is one of the catalogue's roles |
+| Next | Ask for a plan (narrow, remove, rotate), one at a time (brief step 6) |
+
+- Sorted by risk: ways to grant first, then unused for longest, then everything else.
+- On the twin the inventory is the twin's roles and identity providers (the ontology graph's role and provider nodes), so the view is walkable with no account.
+- Nothing is removed from here. Each row's plan goes to Desk and is approved there.
+
+## 8. Phone (390 px)
+
+- Each view is its list or table, stacked as cards. The picture is behind a "Picture" button.
+- The **can grant** band keeps its double rule and its word at phone width.
+
+## 9. Addresses
+
+- `#/iam/behaviour/<id>`, `#/iam/resource/<arn or id>`, `#/iam/escalation`, `#/iam/used/<role>`, `#/iam/cleanup`, in the app.
+- On /iam/: the same paths after `/iam/#`, on the twin's data.
+- Ids are lookup keys only, never HTML. Links carry no account data beyond role names and ids, and Copy link stays twin-only (design 02).
+
+## 10. Asks
+
+- **iam.aws.a**: the behaviour JSON (step, demand, role, duration) and the fit check's result shape, with its failure reason.
+- **security.aws.a and iam.aws.a**: the escalation catalogue as data, each entry with its condition (for example "PassRole to a service that runs code").
+- **cloudtrail.aws.a and boto3.aws.a**: per action, its eventSource and eventName, and whether it is a data event, so view 4 can say "cannot tell".
+- **aws.c**: the five views in the Access and IAM tab and on /iam/, from one renderer fed by the twin or the account.
+- **security.aws.a**: section 2's "drawn apart" rule, and whether view 3's "none ✓" may be shown when the escalation catalogue is incomplete. My proposal: no. Until the catalogue is reviewed, the view says "none found among the n kinds we check".
+- **sherpa.aws.a**: walk view 1 and view 3 on the twin at 390 px and on desktop.
