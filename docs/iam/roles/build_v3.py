@@ -33,7 +33,7 @@ COMMON_DENIES = [
                 "organizations:*", "account:*"]},
     {"Sid": "NeverAssumeRoles", "Effect": "Deny", "Action": "sts:AssumeRole*", "Resource": "*"},
     {"Sid": "NeverRolesAdminItself", "Effect": "Deny", "Action": ["iam:PutRolePolicy", "iam:DeleteRolePolicy"],
-     "Resource": f"arn:aws:iam::{A}:role/sws-aws-platform-roles-admin"},
+     "Resource": [f"arn:aws:iam::{A}:role/sws-aws-platform-roles-admin", f"arn:aws:iam::{A}:role/sws-aws-platform-cfn-roles"]},
     {"Sid": "NeverTheFoundationStack", "Effect": "Deny", "Action": "cloudformation:*",
      "Resource": "arn:aws:cloudformation:${AWS::Region}:" + A + ":stack/sws-aws-platform-foundation/*"},
     {"Sid": "NeverChangeSetsWithAServiceRole", "Effect": "Deny", "Action": "cloudformation:CreateChangeSet",
@@ -45,6 +45,35 @@ COMMON_DENIES = [
     {"Sid": "NeverChangeSetsWithoutResourceTypes", "Effect": "Deny", "Action": "cloudformation:CreateChangeSet",
      "Resource": "*", "Condition": {"Null": {"cloudformation:ResourceTypes": "true"}}},
 ]
+
+CFN_ROLE = f"arn:aws:iam::{A}:role/sws-aws-platform-cfn-roles"
+THREE = ["iam:PutRolePolicy", "iam:GetRolePolicy", "iam:DeleteRolePolicy"]
+
+def denies_for(role_id):
+    """The common denies, with roles-admin's one exception: it may pass the service role, to CloudFormation only,
+    and its change sets must name it. cfn-roles also denies everything but its three actions (security.aws.a v3.1)."""
+    out = []
+    for d in COMMON_DENIES:
+        d = json.loads(json.dumps(d))
+        if role_id == "roles-admin" and d["Sid"] == "NeverIdentityOrTheCap":
+            d["Action"] = [a for a in d["Action"] if a != "iam:PassRole"]
+        if role_id == "roles-admin" and d["Sid"] == "NeverChangeSetsWithAServiceRole":
+            out.append({"Sid": "NeverPassAnyOtherRole", "Effect": "Deny", "Action": "iam:PassRole", "NotResource": CFN_ROLE})
+            out.append({"Sid": "OnlyTheServiceRoleInChangeSets", "Effect": "Deny", "Action": "cloudformation:CreateChangeSet",
+                        "Resource": "*", "Condition": {"StringNotEquals": {"cloudformation:RoleArn": CFN_ROLE}}})
+            out.append({"Sid": "NeverChangeSetsWithoutTheServiceRole", "Effect": "Deny", "Action": "cloudformation:CreateChangeSet",
+                        "Resource": "*", "Condition": {"Null": {"cloudformation:RoleArn": "true"}}})
+            continue
+        out.append(d)
+    if role_id == "cfn-roles":
+        out.append({"Sid": "NothingButTheThree", "Effect": "Deny", "NotAction": THREE, "Resource": "*"})
+    return out
+
+def service_trust():
+    return {"Version": "2012-10-17", "Statement": [{
+        "Effect": "Allow", "Principal": {"Service": "cloudformation.amazonaws.com"}, "Action": "sts:AssumeRole",
+        "Condition": {"StringEquals": {"aws:SourceAccount": A},
+                      "ArnLike": {"aws:SourceArn": "arn:aws:cloudformation:${AWS::Region}:" + A + ":stack/sws-aws-platform/*"}}}]}
 
 def trust(admin):
     aud, sub_ = ("AdminClientId", "AdminSub") if admin else ("GoogleClientId", "GoogleSub")
@@ -74,11 +103,11 @@ def main():
         f["Resources"][L + "Boundary"] = {"Type": "AWS::IAM::ManagedPolicy", "Properties": {
             "ManagedPolicyName": r["boundary"],
             "Description": f"The most {r['role_name']} may ever do (P-IAM-003): {r['plain']}",
-            "PolicyDocument": sub({"Version": "2012-10-17", "Statement": r["statements"] + COMMON_DENIES})}}
+            "PolicyDocument": sub({"Version": "2012-10-17", "Statement": r["statements"] + denies_for(r["id"])})}}
         role = {"RoleName": r["role_name"], "PermissionsBoundary": {"Ref": L + "Boundary"},
-                "Description": r["plain"], "MaxSessionDuration": 3600, "AssumeRolePolicyDocument": trust(admin)}
-        if admin:  # roles-admin cannot change itself, so its policy lives here, in the console stack
-            role["Policies"] = [{"PolicyName": "roles-admin", "PolicyDocument": sub({"Version": "2012-10-17", "Statement": r["statements"]})}]
+                "Description": r["plain"], "MaxSessionDuration": 3600, "AssumeRolePolicyDocument": sub(service_trust()) if r.get("trust") == "service" else trust(admin)}
+        if admin or r.get("trust") == "service":  # neither may be changed from the site: policy in the console stack
+            role["Policies"] = [{"PolicyName": r["id"], "PolicyDocument": sub({"Version": "2012-10-17", "Statement": r["statements"]})}]
         else:
             p["Resources"][L + "Policy"] = {"Type": "AWS::IAM::RolePolicy", "Properties": {
                 "RoleName": r["role_name"], "PolicyName": "grant",

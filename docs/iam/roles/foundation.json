@@ -102,9 +102,14 @@
         "iam:PutRolePolicy",
         "iam:DeleteRolePolicy"
        ],
-       "Resource": {
-        "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-roles-admin"
-       }
+       "Resource": [
+        {
+         "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-roles-admin"
+        },
+        {
+         "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-cfn-roles"
+        }
+       ]
       },
       {
        "Sid": "NeverTheFoundationStack",
@@ -269,9 +274,14 @@
         "iam:PutRolePolicy",
         "iam:DeleteRolePolicy"
        ],
-       "Resource": {
-        "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-roles-admin"
-       }
+       "Resource": [
+        {
+         "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-roles-admin"
+        },
+        {
+         "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-cfn-roles"
+        }
+       ]
       },
       {
        "Sid": "NeverTheFoundationStack",
@@ -416,9 +426,14 @@
         "iam:PutRolePolicy",
         "iam:DeleteRolePolicy"
        ],
-       "Resource": {
-        "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-roles-admin"
-       }
+       "Resource": [
+        {
+         "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-roles-admin"
+        },
+        {
+         "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-cfn-roles"
+        }
+       ]
       },
       {
        "Sid": "NeverTheFoundationStack",
@@ -564,9 +579,14 @@
         "iam:PutRolePolicy",
         "iam:DeleteRolePolicy"
        ],
-       "Resource": {
-        "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-roles-admin"
-       }
+       "Resource": [
+        {
+         "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-roles-admin"
+        },
+        {
+         "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-cfn-roles"
+        }
+       ]
       },
       {
        "Sid": "NeverTheFoundationStack",
@@ -713,9 +733,14 @@
         "iam:PutRolePolicy",
         "iam:DeleteRolePolicy"
        ],
-       "Resource": {
-        "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-roles-admin"
-       }
+       "Resource": [
+        {
+         "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-roles-admin"
+        },
+        {
+         "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-cfn-roles"
+        }
+       ]
       },
       {
        "Sid": "NeverTheFoundationStack",
@@ -862,9 +887,14 @@
         "iam:PutRolePolicy",
         "iam:DeleteRolePolicy"
        ],
-       "Resource": {
-        "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-roles-admin"
-       }
+       "Resource": [
+        {
+         "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-roles-admin"
+        },
+        {
+         "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-cfn-roles"
+        }
+       ]
       },
       {
        "Sid": "NeverTheFoundationStack",
@@ -1014,9 +1044,14 @@
         "iam:PutRolePolicy",
         "iam:DeleteRolePolicy"
        ],
-       "Resource": {
-        "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-roles-admin"
-       }
+       "Resource": [
+        {
+         "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-roles-admin"
+        },
+        {
+         "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-cfn-roles"
+        }
+       ]
       },
       {
        "Sid": "NeverTheFoundationStack",
@@ -1169,9 +1204,14 @@
         "iam:PutRolePolicy",
         "iam:DeleteRolePolicy"
        ],
-       "Resource": {
-        "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-roles-admin"
-       }
+       "Resource": [
+        {
+         "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-roles-admin"
+        },
+        {
+         "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-cfn-roles"
+        }
+       ]
       },
       {
        "Sid": "NeverTheFoundationStack",
@@ -1316,9 +1356,14 @@
         "iam:PutRolePolicy",
         "iam:DeleteRolePolicy"
        ],
-       "Resource": {
-        "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-roles-admin"
-       }
+       "Resource": [
+        {
+         "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-roles-admin"
+        },
+        {
+         "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-cfn-roles"
+        }
+       ]
       },
       {
        "Sid": "NeverTheFoundationStack",
@@ -1464,9 +1509,14 @@
         "iam:PutRolePolicy",
         "iam:DeleteRolePolicy"
        ],
-       "Resource": {
-        "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-roles-admin"
-       }
+       "Resource": [
+        {
+         "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-roles-admin"
+        },
+        {
+         "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-cfn-roles"
+        }
+       ]
       },
       {
        "Sid": "NeverTheFoundationStack",
@@ -1639,9 +1689,14 @@
         "iam:PutRolePolicy",
         "iam:DeleteRolePolicy"
        ],
-       "Resource": {
-        "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-roles-admin"
-       }
+       "Resource": [
+        {
+         "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-roles-admin"
+        },
+        {
+         "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-cfn-roles"
+        }
+       ]
       },
       {
        "Sid": "NeverTheFoundationStack",
@@ -1799,9 +1854,14 @@
         "iam:PutRolePolicy",
         "iam:DeleteRolePolicy"
        ],
-       "Resource": {
-        "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-roles-admin"
-       }
+       "Resource": [
+        {
+         "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-roles-admin"
+        },
+        {
+         "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-cfn-roles"
+        }
+       ]
       },
       {
        "Sid": "NeverTheFoundationStack",
@@ -1967,9 +2027,14 @@
         "iam:PutRolePolicy",
         "iam:DeleteRolePolicy"
        ],
-       "Resource": {
-        "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-roles-admin"
-       }
+       "Resource": [
+        {
+         "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-roles-admin"
+        },
+        {
+         "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-cfn-roles"
+        }
+       ]
       },
       {
        "Sid": "NeverTheFoundationStack",
@@ -2087,7 +2152,7 @@
        }
       },
       {
-       "Sid": "ChangeSetsOfRolePoliciesOnly",
+       "Sid": "ChangeSetsOfRolePoliciesAsTheServiceRole",
        "Effect": "Allow",
        "Action": [
         "cloudformation:CreateChangeSet"
@@ -2103,6 +2168,11 @@
         },
         "Null": {
          "cloudformation:ResourceTypes": "false"
+        },
+        "StringEquals": {
+         "cloudformation:RoleArn": {
+          "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-cfn-roles"
+         }
         }
        }
       },
@@ -2115,24 +2185,17 @@
        "Resource": "*"
       },
       {
-       "Sid": "InlinePoliciesOnBoundedRolesThroughCloudFormation",
+       "Sid": "PassOnlyTheServiceRoleToCloudFormation",
        "Effect": "Allow",
        "Action": [
-        "iam:PutRolePolicy",
-        "iam:DeleteRolePolicy",
-        "iam:GetRolePolicy"
+        "iam:PassRole"
        ],
        "Resource": {
-        "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-*"
+        "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-cfn-roles"
        },
        "Condition": {
-        "ForAnyValue:StringEquals": {
-         "aws:CalledVia": "cloudformation.amazonaws.com"
-        },
-        "StringLike": {
-         "iam:PermissionsBoundary": {
-          "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:policy/sws-aws-platform-boundary-*"
-         }
+        "StringEquals": {
+         "iam:PassedToService": "cloudformation.amazonaws.com"
         }
        }
       },
@@ -2145,7 +2208,6 @@
         "iam:DeleteRole",
         "iam:UpdateRole",
         "iam:UpdateAssumeRolePolicy",
-        "iam:PassRole",
         "iam:PutRolePermissionsBoundary",
         "iam:DeleteRolePermissionsBoundary",
         "iam:AttachRolePolicy",
@@ -2172,9 +2234,14 @@
         "iam:PutRolePolicy",
         "iam:DeleteRolePolicy"
        ],
-       "Resource": {
-        "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-roles-admin"
-       }
+       "Resource": [
+        {
+         "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-roles-admin"
+        },
+        {
+         "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-cfn-roles"
+        }
+       ]
       },
       {
        "Sid": "NeverTheFoundationStack",
@@ -2185,13 +2252,34 @@
        }
       },
       {
-       "Sid": "NeverChangeSetsWithAServiceRole",
+       "Sid": "NeverPassAnyOtherRole",
+       "Effect": "Deny",
+       "Action": "iam:PassRole",
+       "NotResource": {
+        "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-cfn-roles"
+       }
+      },
+      {
+       "Sid": "OnlyTheServiceRoleInChangeSets",
+       "Effect": "Deny",
+       "Action": "cloudformation:CreateChangeSet",
+       "Resource": "*",
+       "Condition": {
+        "StringNotEquals": {
+         "cloudformation:RoleArn": {
+          "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-cfn-roles"
+         }
+        }
+       }
+      },
+      {
+       "Sid": "NeverChangeSetsWithoutTheServiceRole",
        "Effect": "Deny",
        "Action": "cloudformation:CreateChangeSet",
        "Resource": "*",
        "Condition": {
         "Null": {
-         "cloudformation:RoleArn": "false"
+         "cloudformation:RoleArn": "true"
         }
        }
       },
@@ -2288,7 +2376,7 @@
          }
         },
         {
-         "Sid": "ChangeSetsOfRolePoliciesOnly",
+         "Sid": "ChangeSetsOfRolePoliciesAsTheServiceRole",
          "Effect": "Allow",
          "Action": [
           "cloudformation:CreateChangeSet"
@@ -2304,6 +2392,11 @@
           },
           "Null": {
            "cloudformation:ResourceTypes": "false"
+          },
+          "StringEquals": {
+           "cloudformation:RoleArn": {
+            "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-cfn-roles"
+           }
           }
          }
         },
@@ -2316,20 +2409,217 @@
          "Resource": "*"
         },
         {
-         "Sid": "InlinePoliciesOnBoundedRolesThroughCloudFormation",
+         "Sid": "PassOnlyTheServiceRoleToCloudFormation",
+         "Effect": "Allow",
+         "Action": [
+          "iam:PassRole"
+         ],
+         "Resource": {
+          "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-cfn-roles"
+         },
+         "Condition": {
+          "StringEquals": {
+           "iam:PassedToService": "cloudformation.amazonaws.com"
+          }
+         }
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  "CfnRolesBoundary": {
+   "Type": "AWS::IAM::ManagedPolicy",
+   "Properties": {
+    "ManagedPolicyName": "sws-aws-platform-boundary-cfn-roles",
+    "Description": "The most sws-aws-platform-cfn-roles may ever do (P-IAM-003): Used only by CloudFormation, to write the role policies a roles-admin change set names",
+    "PolicyDocument": {
+     "Version": "2012-10-17",
+     "Statement": [
+      {
+       "Sid": "EverydayRolePolicies",
+       "Effect": "Allow",
+       "Action": [
+        "iam:PutRolePolicy",
+        "iam:GetRolePolicy",
+        "iam:DeleteRolePolicy"
+       ],
+       "Resource": {
+        "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-*"
+       },
+       "Condition": {
+        "StringLike": {
+         "iam:PermissionsBoundary": {
+          "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:policy/sws-aws-platform-boundary-*"
+         }
+        }
+       }
+      },
+      {
+       "Sid": "NeverIdentityOrTheCap",
+       "Effect": "Deny",
+       "Resource": "*",
+       "Action": [
+        "iam:Create*",
+        "iam:DeleteRole",
+        "iam:UpdateRole",
+        "iam:UpdateAssumeRolePolicy",
+        "iam:PassRole",
+        "iam:PutRolePermissionsBoundary",
+        "iam:DeleteRolePermissionsBoundary",
+        "iam:AttachRolePolicy",
+        "iam:DetachRolePolicy",
+        "iam:DeletePolicy",
+        "iam:DeletePolicyVersion",
+        "iam:SetDefaultPolicyVersion",
+        "iam:AddClientIDToOpenIDConnectProvider",
+        "iam:UpdateOpenIDConnectProviderThumbprint",
+        "organizations:*",
+        "account:*"
+       ]
+      },
+      {
+       "Sid": "NeverAssumeRoles",
+       "Effect": "Deny",
+       "Action": "sts:AssumeRole*",
+       "Resource": "*"
+      },
+      {
+       "Sid": "NeverRolesAdminItself",
+       "Effect": "Deny",
+       "Action": [
+        "iam:PutRolePolicy",
+        "iam:DeleteRolePolicy"
+       ],
+       "Resource": [
+        {
+         "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-roles-admin"
+        },
+        {
+         "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-cfn-roles"
+        }
+       ]
+      },
+      {
+       "Sid": "NeverTheFoundationStack",
+       "Effect": "Deny",
+       "Action": "cloudformation:*",
+       "Resource": {
+        "Fn::Sub": "arn:aws:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/sws-aws-platform-foundation/*"
+       }
+      },
+      {
+       "Sid": "NeverChangeSetsWithAServiceRole",
+       "Effect": "Deny",
+       "Action": "cloudformation:CreateChangeSet",
+       "Resource": "*",
+       "Condition": {
+        "Null": {
+         "cloudformation:RoleArn": "false"
+        }
+       }
+      },
+      {
+       "Sid": "NeverImports",
+       "Effect": "Deny",
+       "Action": "cloudformation:CreateChangeSet",
+       "Resource": "*",
+       "Condition": {
+        "Null": {
+         "cloudformation:ImportResourceTypes": "false"
+        }
+       }
+      },
+      {
+       "Sid": "NeverChangeSetsBeyondRolePolicies",
+       "Effect": "Deny",
+       "Action": "cloudformation:CreateChangeSet",
+       "Resource": "*",
+       "Condition": {
+        "ForAnyValue:StringNotEquals": {
+         "cloudformation:ResourceTypes": [
+          "AWS::IAM::RolePolicy"
+         ]
+        }
+       }
+      },
+      {
+       "Sid": "NeverChangeSetsWithoutResourceTypes",
+       "Effect": "Deny",
+       "Action": "cloudformation:CreateChangeSet",
+       "Resource": "*",
+       "Condition": {
+        "Null": {
+         "cloudformation:ResourceTypes": "true"
+        }
+       }
+      },
+      {
+       "Sid": "NothingButTheThree",
+       "Effect": "Deny",
+       "NotAction": [
+        "iam:PutRolePolicy",
+        "iam:GetRolePolicy",
+        "iam:DeleteRolePolicy"
+       ],
+       "Resource": "*"
+      }
+     ]
+    }
+   }
+  },
+  "CfnRoles": {
+   "Type": "AWS::IAM::Role",
+   "Properties": {
+    "RoleName": "sws-aws-platform-cfn-roles",
+    "PermissionsBoundary": {
+     "Ref": "CfnRolesBoundary"
+    },
+    "Description": "Used only by CloudFormation, to write the role policies a roles-admin change set names",
+    "MaxSessionDuration": 3600,
+    "AssumeRolePolicyDocument": {
+     "Version": "2012-10-17",
+     "Statement": [
+      {
+       "Effect": "Allow",
+       "Principal": {
+        "Service": "cloudformation.amazonaws.com"
+       },
+       "Action": "sts:AssumeRole",
+       "Condition": {
+        "StringEquals": {
+         "aws:SourceAccount": {
+          "Fn::Sub": "${AWS::AccountId}"
+         }
+        },
+        "ArnLike": {
+         "aws:SourceArn": {
+          "Fn::Sub": "arn:aws:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/sws-aws-platform/*"
+         }
+        }
+       }
+      }
+     ]
+    },
+    "Policies": [
+     {
+      "PolicyName": "cfn-roles",
+      "PolicyDocument": {
+       "Version": "2012-10-17",
+       "Statement": [
+        {
+         "Sid": "EverydayRolePolicies",
          "Effect": "Allow",
          "Action": [
           "iam:PutRolePolicy",
-          "iam:DeleteRolePolicy",
-          "iam:GetRolePolicy"
+          "iam:GetRolePolicy",
+          "iam:DeleteRolePolicy"
          ],
          "Resource": {
           "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-*"
          },
          "Condition": {
-          "ForAnyValue:StringEquals": {
-           "aws:CalledVia": "cloudformation.amazonaws.com"
-          },
           "StringLike": {
            "iam:PermissionsBoundary": {
             "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:policy/sws-aws-platform-boundary-*"
@@ -2453,6 +2743,14 @@
    "Value": {
     "Fn::GetAtt": [
      "RolesAdmin",
+     "Arn"
+    ]
+   }
+  },
+  "CfnRolesArn": {
+   "Value": {
+    "Fn::GetAtt": [
+     "CfnRoles",
      "Arn"
     ]
    }

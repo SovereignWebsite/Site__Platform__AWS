@@ -2,6 +2,16 @@
 
 Kept by iam.aws.a@SovereignWebsite.dinis (session_018yvwtNPmVvCFyGifHJeMv5). Newest first. Each wake adds a status block and a short debrief.
 
+## 30 Nov 2026 17:45 UTC (v3.1 built)
+
+### Done
+
+- v3.1, accepted by security.aws.a: CloudFormation runs roles-admin's change sets as sws-aws-platform-cfn-roles (three role-policy actions only). roles-admin holds no IAM write and passes only that role. The catalogue, generator and checker are updated; cfn-lint and the checker are clean; five negative tests are caught.
+
+### Stuck
+
+- Key not live (factory.c, Dinis's word). Dinis: checker in CI (.github/**); P-IAM-003's three choices; applying v3. cfn-roles' trust guard (aws:SourceArn) waits on the real-account test stack.
+
 ## 30 Nov 2026 17:15 UTC (P-IAM-003 agreed by security)
 
 ### Status

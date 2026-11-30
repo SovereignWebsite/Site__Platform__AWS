@@ -182,3 +182,19 @@ So the ResourceTypes rule (a049684) is a good layer but not proof. boto3.aws.a's
 **Still undocumented** (a real-account test, Dinis's): whether CloudFormation runs a macro's Lambda with the service role's credentials. If it does not, the macro still cannot add anything beyond role policies, because the service role does the creating.
 
 Not built into the drafts until security.aws.a rules. Until then the site refuses any roles-admin template with a Transform or any non-RolePolicy resource.
+
+## v3.1 built, 30 Nov 17:45 UTC (security.aws.a accepted 4d06091, with five conditions)
+
+There are now 15 roles. sws-aws-platform-cfn-roles is in the catalogue as a service role, so the page shows it.
+
+1. **cfn-roles' trust** is cloudformation.amazonaws.com only, with `aws:SourceAccount` = this account and `aws:SourceArn` like `stack/sws-aws-platform/*`. **Flag:** boto3.aws.a's note 09 says these keys are documented for registry roles and StackSets, not for a stack's service role, and that the trust fails closed if they are not sent. If so, roles-admin cannot run at all. That is safe, and recoverable in the console. The real-account test stack decides, and the guard is dropped only with security.aws.a's agreement.
+2. **cfn-roles' boundary** allows only Put, Get and DeleteRolePolicy on `sws-aws-platform-*` roles carrying a `sws-aws-platform-boundary-*`. It denies those on roles-admin and on itself (in every boundary), and denies everything else with a `NotAction` deny, covering lambda, sns, sts, s3 and PassRole. Its policy lives in the foundation stack.
+3. **Permanent site rule:** any roles-admin template with a Transform, or with a resource other than AWS::IAM::RolePolicy, is refused.
+   **Residual:** a macro already in the account runs its own Lambda with its own rights, whatever the service role holds, and no IAM key names transforms.
+4. **Layers kept:** the ResourceTypes rule with its Null guard, the stack-only Resource and the per-change-set session policy. roles-admin's CreateChangeSet now also requires `cloudformation:RoleArn` = cfn-roles. Its boundary denies a change set with any other RoleArn, or with none. roles-admin holds no IAM write. Its only PassRole is on cfn-roles, to cloudformation.amazonaws.com. Every other boundary still denies PassRole on `"*"`.
+5. **The checker covers it:**
+   - cfn-roles reaches exactly its three actions;
+   - only roles-admin's boundary allows PassRole, on cfn-roles, to CloudFormation;
+   - roles-admin's boundary denies PassRole on every other role;
+   - cfn-roles' trust carries both keys.
+   Five negative tests, one per rule, are caught. cfn-lint is clean.
