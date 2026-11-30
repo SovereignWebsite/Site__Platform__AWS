@@ -114,6 +114,11 @@ def main(fpath, ppath=None, cpath=None):
             if st.get("Principal") != {"Federated": "accounts.google.com"} or lst(st.get("Action")) != ["sts:AssumeRoleWithWebIdentity"] \
                or set(c) != {"StringEquals"} or set(c["StringEquals"]) != {"accounts.google.com:aud", "accounts.google.com:sub"}:
                 problems.append(f"{name}: trust is not Google web identity with aud and sub only")
+        if name.endswith("-dns-edit-records"):  # security.aws.a: the platform's own names are never editable
+            names = [lst(((st.get("Condition") or {}).get("ForAnyValue:StringLike") or {}).get("route53:ChangeResourceRecordSetsNormalizedRecordNames", []))
+                     for st in doc["Statement"] if st["Effect"] == "Deny" and "route53:changeresourcerecordsets" in [a.lower() for a in lst(st.get("Action", []))]]
+            if not any({"sovereignweb.site", "*.sovereignweb.site"} <= set(n) for n in names):
+                problems.append(f"{ref}: does not deny changes to sovereignweb.site and *.sovereignweb.site")
         eff = [k for k in known if matches(k, allows) and not matches(k, denies) and (not_actions is None or matches(k, not_actions))]
         for k in eff:
             svc = k.split(":")[0]

@@ -569,7 +569,8 @@
    "cannot": [
     "Delete a zone",
     "Touch other record types (MX, CAA, ...)",
-    "Touch a zone the session policy does not name"
+    "Touch a zone the session policy does not name",
+    "Change any record named sovereignweb.site or under it (the platform's own names: roles.aws.platform, the hub), in any zone (security.aws.a)"
    ],
    "side_effects": [
     "A wrong record takes a site or an email domain offline for everyone, within the record's TTL",
@@ -663,14 +664,43 @@
        "arn:aws:route53:::change/*",
        "arn:aws:route53:::hostedzone/<zone>"
       ]
+     },
+     {
+      "Effect": "Deny",
+      "Action": "route53:ChangeResourceRecordSets",
+      "Resource": "*",
+      "Condition": {
+       "ForAnyValue:StringLike": {
+        "route53:ChangeResourceRecordSetsNormalizedRecordNames": [
+         "sovereignweb.site",
+         "*.sovereignweb.site"
+        ]
+       }
+      }
      }
     ]
    },
    "role_name": "sws-aws-platform-dns-edit-records",
    "boundary": "sws-aws-platform-boundary-dns-edit-records",
-   "note": "<name> is the normalized form (Route 53 Developer Guide, specifying-rrset-conditions.html, via boto3.aws.a note 22): lowercase, no trailing dot, any character other than a-z 0-9 - _ and the label dot written as \\ooo octal (\\052 for *).",
+   "note": "<name> is the normalized form (Route 53 Developer Guide, specifying-rrset-conditions.html, via boto3.aws.a note 22): lowercase, no trailing dot, any character other than a-z 0-9 - _ and the label dot written as \\ooo octal (\\052 for *). The boundary and every session policy deny ChangeResourceRecordSets on the normalized names sovereignweb.site and *.sovereignweb.site (lowercase, no trailing dot, per the Route 53 guide via boto3.aws.a note 22), so the platform's own names are out of reach in any account that holds the zone.",
    "duration_seconds": 900,
-   "stored": "never"
+   "stored": "never",
+   "boundary_denies_extra": [
+    {
+     "Sid": "NeverThePlatformsOwnNames",
+     "Effect": "Deny",
+     "Action": "route53:ChangeResourceRecordSets",
+     "Resource": "*",
+     "Condition": {
+      "ForAnyValue:StringLike": {
+       "route53:ChangeResourceRecordSetsNormalizedRecordNames": [
+        "sovereignweb.site",
+        "*.sovereignweb.site"
+       ]
+      }
+     }
+    }
+   ]
   },
   {
    "id": "dns-create-zone",

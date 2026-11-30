@@ -121,7 +121,7 @@ def main():
         f["Resources"][L + "Boundary"] = {"Type": "AWS::IAM::ManagedPolicy", "Properties": {
             "ManagedPolicyName": r["boundary"],
             "Description": f"The most {r['role_name']} may ever do (P-IAM-003): {r['plain']}",
-            "PolicyDocument": sub({"Version": "2012-10-17", "Statement": r["statements"] + denies_for(r["id"])})}}
+            "PolicyDocument": sub({"Version": "2012-10-17", "Statement": r["statements"] + denies_for(r["id"]) + r.get("boundary_denies_extra", [])})}}
         role = {"RoleName": r["role_name"], "PermissionsBoundary": {"Ref": L + "Boundary"},
                 "Description": r["plain"], "MaxSessionDuration": 3600, "AssumeRolePolicyDocument": sub(service_trust()) if r.get("trust") == "service" else trust(r, idmap)}
         if admin or r.get("trust") == "service":  # neither may be changed from the site: policy in the console stack

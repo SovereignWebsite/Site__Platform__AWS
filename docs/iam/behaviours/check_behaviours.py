@@ -107,7 +107,7 @@ def main(print_policies=False, as_json=False, esc_path=DEFAULT_ESCALATION):
             if not 900 <= s["duration_seconds"] <= cap:
                 problems.append(f"{where}: {s['duration_seconds']} s is outside 900 s to {cap} s (the role's cap and its {r.get('risk')} level's ceiling)")
                 reasons.append(f"Step {s['n']} asks for {s['duration_seconds'] // 60} minutes, longer than {rname} allows")
-            stmts = fill(r["statements"], ROLE_SAMPLE)
+            stmts = [st for st in fill(r["statements"], ROLE_SAMPLE) if st.get("Effect", "Allow") == "Allow"]
             for d in s["demands"]:
                 res = fill(d["resource"], SAMPLE)
                 for a in d["actions"]:
@@ -116,6 +116,15 @@ def main(print_policies=False, as_json=False, esc_path=DEFAULT_ESCALATION):
                     if not ok:
                         problems.append(f"{where}: {a} on {d['resource']} is outside role {s['role']}")
                         reasons.append(f"Step {s['n']} demands {a} on {d['resource']}, which {rname} does not allow")
+            for dn in r.get("boundary_denies_extra", []):  # a demand must not name what the role's boundary denies
+                pats = [x for v in (dn.get("Condition") or {}).values() for x in sum((lst(y) for y in v.values()), [])]
+                for d in s["demands"]:
+                    if not set(map(str.lower, lst(dn["Action"]))) & {a.lower() for a in d["actions"]}: continue
+                    asked = [x for v in fill(d.get("conditions") or {}, SAMPLE).values() for k, y in v.items()
+                             if k in sum((list(w) for w in (dn.get("Condition") or {}).values()), []) for x in lst(y)]
+                    if any(fnmatch.fnmatchcase(str(x).lower(), p.lower()) for x in asked for p in pats):
+                        problems.append(f"{where}: demands a name its role's boundary denies ({dn.get('Sid')})")
+                        reasons.append(f"Step {s['n']} names a record the platform protects ({', '.join(pats)})")
             for e in edges([a for d in s["demands"] for a in d["actions"]], esc):
                 if not allowed(s["role"], r, e, b):
                     problems.append(f"{where}: demands {e['id']} ({e['kind']}) outside where the catalogue allows it")

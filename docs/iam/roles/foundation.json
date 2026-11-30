@@ -2002,6 +2002,20 @@
         "cloudformation:ExecuteChangeSet"
        ],
        "Resource": "*"
+      },
+      {
+       "Sid": "NeverThePlatformsOwnNames",
+       "Effect": "Deny",
+       "Action": "route53:ChangeResourceRecordSets",
+       "Resource": "*",
+       "Condition": {
+        "ForAnyValue:StringLike": {
+         "route53:ChangeResourceRecordSetsNormalizedRecordNames": [
+          "sovereignweb.site",
+          "*.sovereignweb.site"
+         ]
+        }
+       }
       }
      ]
     }

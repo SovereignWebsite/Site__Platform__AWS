@@ -408,3 +408,11 @@ python3 -I docs/iam/check_boundary_v3.py docs/iam/roles/foundation.json docs/iam
 **Console parameters, revised:**
 - **Foundation stack, created in us-east-1:** GoogleClientId, AdminClientId, DailySub, ChangeSub, AdminSub, AlarmEmail and **PlatformRegion** (the existing sws-aws-platform stack's region).
 - **Platform stack:** none.
+
+**security.aws.a, before the apply: the platform's own names are never editable from the site.**
+- dns-edit-records' boundary and its session-policy shape deny route53:ChangeResourceRecordSets when `route53:ChangeResourceRecordSetsNormalizedRecordNames` matches `sovereignweb.site` or `*.sovereignweb.site` (ForAnyValue:StringLike).
+- The names are in the normalized form, lowercase with no trailing dot (boto3.aws.a note 22).
+- This protects roles.aws.platform, the hub and every other name under sovereignweb.site, whatever account holds the zone.
+- check_boundary_v3 requires the deny (removing it is caught).
+- check_behaviours refuses a demand that names a protected record (a demand for roles.aws.platform.sovereignweb.site is caught).
+- check_behaviours now matches demands only against a role's Allow statements.
