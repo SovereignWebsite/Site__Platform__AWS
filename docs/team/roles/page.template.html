@@ -112,13 +112,13 @@ function chips(label, key, values) {
   return g;
 }
 const count = el("span", {class: "count", "aria-live": "polite"});
-$("#controls").append(chips("Area", "area", areas), chips("Kind", "kind", ["area", "use case"]), chips("Risk", "risk", RISK_ORDER), chips("When", "status", ["v3", "later"]), count);
+$("#controls").append(chips("Area", "area", areas), chips("Kind", "kind", ["area", "use case", "service"]), chips("Risk", "risk", RISK_ORDER), chips("When", "status", ["v3", "later"]), count);
 
 function card(r) {
   const c = el("article", {class: "card " + r.risk + (r.status === "later" ? " later" : "")});
   c.append(el("header", {}, [el("div", {}, [el("h3", {text: r.name}), el("div", {class: "id", text: r.role_name || r.id})]), el("div", {style: "display:grid;gap:.3rem;justify-items:end"}, [pill(r.risk), el("span", {class: "st", text: r.status === "later" ? "later" : "in v3"})])]));
   if (r.plain) c.append(el("div", {class: "plain", text: r.plain}));
-  c.append(el("div", {class: "meta", text: r.area + " · " + (r.kind === "area" ? "area role" : "use-case role") + " · used by " + (r.tabs || []).join(", ")}));
+  c.append(el("div", {class: "meta", text: r.area + " · " + ({area: "area role", "use case": "use-case role", service: "service role, never assumed by the page"}[r.kind] || r.kind) + ((r.tabs || []).length ? " · used by " + r.tabs.join(", ") : "")}));
   if (r.use_case) c.append(el("div", {class: "uc", text: "For: " + r.use_case}));
   if (r.status === "later" && r.later_reason) c.append(el("div", {class: "later-note", text: "Later: " + r.later_reason}));
   if (r.session_policy_words) c.append(el("div", {class: "limit", text: "Each session: " + r.session_policy_words}));

@@ -1023,7 +1023,7 @@
    "name": "Change what the roles can do",
    "use_case": "Add or narrow a role (always as a plan, on the separate admin page)",
    "can": [
-    "Change the permission policies of the other sws-aws-platform-* roles, as a change set on stack sws-aws-platform",
+    "Change the permission policies of the other sws-aws-platform-* roles, as a change set on stack sws-aws-platform that CloudFormation runs as sws-aws-platform-cfn-roles",
     "Narrow a role, or restore it up to its boundary"
    ],
    "cannot": [
@@ -1038,9 +1038,6 @@
     "A mistaken change can take a role's rights away until fixed here or in the console"
    ],
    "actions": [
-    "iam:PutRolePolicy",
-    "iam:DeleteRolePolicy",
-    "iam:GetRolePolicy",
     "cloudformation:CreateChangeSet",
     "cloudformation:DescribeChangeSet",
     "cloudformation:ExecuteChangeSet",
@@ -1049,9 +1046,10 @@
     "cloudformation:DescribeStackEvents",
     "cloudformation:GetTemplate",
     "cloudformation:GetTemplateSummary",
-    "cloudformation:ValidateTemplate"
+    "cloudformation:ValidateTemplate",
+    "iam:PassRole (sws-aws-platform-cfn-roles only)"
    ],
-   "resources": "role/sws-aws-platform-* (their boundary required, itself excluded); stack sws-aws-platform",
+   "resources": "stack sws-aws-platform; passes only role sws-aws-platform-cfn-roles, to CloudFormation",
    "tabs": [
     "Access and IAM (admin page only)"
    ],
@@ -1073,7 +1071,7 @@
      "Resource": "arn:aws:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/sws-aws-platform/*"
     },
     {
-     "Sid": "ChangeSetsOfRolePoliciesOnly",
+     "Sid": "ChangeSetsOfRolePoliciesAsTheServiceRole",
      "Effect": "Allow",
      "Action": [
       "cloudformation:CreateChangeSet"
@@ -1087,6 +1085,9 @@
       },
       "Null": {
        "cloudformation:ResourceTypes": "false"
+      },
+      "StringEquals": {
+       "cloudformation:RoleArn": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-cfn-roles"
       }
      }
     },
@@ -1099,25 +1100,20 @@
      "Resource": "*"
     },
     {
-     "Sid": "InlinePoliciesOnBoundedRolesThroughCloudFormation",
+     "Sid": "PassOnlyTheServiceRoleToCloudFormation",
      "Effect": "Allow",
      "Action": [
-      "iam:PutRolePolicy",
-      "iam:DeleteRolePolicy",
-      "iam:GetRolePolicy"
+      "iam:PassRole"
      ],
-     "Resource": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-*",
+     "Resource": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-cfn-roles",
      "Condition": {
-      "ForAnyValue:StringEquals": {
-       "aws:CalledVia": "cloudformation.amazonaws.com"
-      },
-      "StringLike": {
-       "iam:PermissionsBoundary": "arn:aws:iam::${AWS::AccountId}:policy/sws-aws-platform-boundary-*"
+      "StringEquals": {
+       "iam:PassedToService": "cloudformation.amazonaws.com"
       }
      }
     }
    ],
-   "session_policy_words": "limited to: change set <changeset> on stack sws-aws-platform, and the policies of role <role>",
+   "session_policy_words": "limited to: change set <changeset> on stack sws-aws-platform, run as sws-aws-platform-cfn-roles, changing the policy of role <role>",
    "session_policy": {
     "Version": "2012-10-17",
     "Statement": [
@@ -1141,7 +1137,8 @@
       "Resource": "arn:aws:cloudformation:<region>:<account>:stack/sws-aws-platform/*",
       "Condition": {
        "StringEquals": {
-        "cloudformation:ChangeSetName": "<changeset>"
+        "cloudformation:ChangeSetName": "<changeset>",
+        "cloudformation:RoleArn": "arn:aws:iam::<account>:role/sws-aws-platform-cfn-roles"
        },
        "ForAllValues:StringEquals": {
         "cloudformation:ResourceTypes": [
@@ -1166,19 +1163,71 @@
      },
      {
       "Effect": "Allow",
-      "Action": [
-       "iam:PutRolePolicy",
-       "iam:DeleteRolePolicy",
-       "iam:GetRolePolicy"
-      ],
-      "Resource": "arn:aws:iam::<account>:role/sws-aws-platform-<role>"
+      "Action": "iam:PassRole",
+      "Resource": "arn:aws:iam::<account>:role/sws-aws-platform-cfn-roles",
+      "Condition": {
+       "StringEquals": {
+        "iam:PassedToService": "cloudformation.amazonaws.com"
+       }
+      }
      }
     ]
    },
    "role_name": "sws-aws-platform-roles-admin",
    "boundary": "sws-aws-platform-boundary-roles-admin",
    "duration_seconds": 900,
-   "stored": "never"
+   "stored": "never",
+   "note": "v3.1 (security.aws.a accepted, 4d06091): roles-admin holds no IAM write. CloudFormation runs its change sets as sws-aws-platform-cfn-roles, which can only Put, Get and DeleteRolePolicy on everyday roles. The site refuses, permanently, any roles-admin template with a Transform or a resource other than AWS::IAM::RolePolicy: a macro already in the account runs its own Lambda with its own rights, and no IAM key names transforms."
+  },
+  {
+   "id": "cfn-roles",
+   "area": "Roles",
+   "kind": "service",
+   "risk": "admin",
+   "status": "v3",
+   "name": "CloudFormation's hands for roles-admin",
+   "plain": "Used only by CloudFormation, to write the role policies a roles-admin change set names",
+   "can": [
+    "Write, read or delete the inline policy of an everyday sws-aws-platform-* role that carries its boundary"
+   ],
+   "cannot": [
+    "Be assumed by anyone: only CloudFormation, for a change set on stack sws-aws-platform",
+    "Touch roles-admin or itself",
+    "Do anything else: no Lambda, SNS, S3, STS, PassRole or other IAM action"
+   ],
+   "side_effects": [
+    "Whatever a roles-admin change set does, CloudFormation does it with this role's rights, so this is the bound on every role change"
+   ],
+   "actions": [
+    "iam:PutRolePolicy",
+    "iam:GetRolePolicy",
+    "iam:DeleteRolePolicy"
+   ],
+   "resources": "role/sws-aws-platform-* carrying a sws-aws-platform-boundary-*, except roles-admin and itself",
+   "tabs": [],
+   "role_name": "sws-aws-platform-cfn-roles",
+   "boundary": "sws-aws-platform-boundary-cfn-roles",
+   "duration_seconds": 3600,
+   "stored": "never (not assumed by the page)",
+   "statements": [
+    {
+     "Sid": "EverydayRolePolicies",
+     "Effect": "Allow",
+     "Action": [
+      "iam:PutRolePolicy",
+      "iam:GetRolePolicy",
+      "iam:DeleteRolePolicy"
+     ],
+     "Resource": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-*",
+     "Condition": {
+      "StringLike": {
+       "iam:PermissionsBoundary": "arn:aws:iam::${AWS::AccountId}:policy/sws-aws-platform-boundary-*"
+      }
+     }
+    }
+   ],
+   "trust": "service",
+   "note": "The trust names cloudformation.amazonaws.com with aws:SourceAccount and aws:SourceArn (security.aws.a's confused-deputy guard). boto3.aws.a note 09: those keys are documented for registry roles and StackSets, not for a stack's service role, and the trust fails closed if they are not sent. The real-account test stack confirms it; if they are not sent, roles-admin cannot run, which is safe and recoverable in the console."
   }
  ]
 }
