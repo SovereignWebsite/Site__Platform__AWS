@@ -159,3 +159,26 @@ security.aws.a's residuals, recorded:
 - The site writes the session policies, so the role's slice is the true bound.
 
 Durations: look roles 3,600 s, may be sealed; look-sensitive and change roles 900 s, never stored (`duration_seconds` and `stored` per role in the catalogue). R-029's hold stands until v3 is applied. security.aws.a lowers it to Low once v3 is applied with these three fixes.
+
+## Proposed v3.1, 30 Nov 17:25 UTC: a service role is the real bound on roles-admin's change sets (for security.aws.a's ruling)
+
+boto3.aws.a, note 22 addendum (work/boto3.aws.a 1511cd1), from the CloudFormation User Guide and API reference:
+- `cloudformation:ResourceTypes` is the list the **caller declares** in CreateChangeSet's ResourceTypes parameter, not a list read from the template. CloudFormation then refuses a template with an undeclared type, but that check is CloudFormation's, made later, not IAM's.
+- Whether the check runs before or after a transform or macro is **not documented**. Neither is whether UsePreviousTemplate is checked again.
+- The Serverless transform is its own CreateChangeSet resource (`arn:aws:cloudformation:REGION:aws:transform/Serverless-2016-10-31`), so roles-admin's stack-only Resource already refuses it. Nothing is said about AWS::Include or macros in the account.
+
+So the ResourceTypes rule (a049684) is a good layer but not proof. boto3.aws.a's other levers:
+- **Pinning `cloudformation:TemplateUrl` does not fit roles-admin.** Each of its change sets has a new template. The site sends TemplateBody.
+- **A CloudFormation service role does fit.** This is the proposal.
+
+**The proposal:**
+- **The service role.** A new role `sws-aws-platform-cfn-roles`, in the console stack, trusted only by cloudformation.amazonaws.com. It carries its own boundary. It may only call `iam:PutRolePolicy`, `GetRolePolicy` and `DeleteRolePolicy` on the everyday roles: `sws-aws-platform-*`, never roles-admin, never itself, and only roles carrying a `sws-aws-platform-boundary-*`. It holds no Lambda, SNS or other action, so a custom resource, macro or expanded transform that needs anything else fails under it.
+- **roles-admin passes it.** roles-admin gets `iam:PassRole` on that one role ARN, with `iam:PassedToService` = cloudformation.amazonaws.com. Its CreateChangeSet requires `cloudformation:RoleArn` = that ARN. roles-admin keeps no IAM write of its own: CloudFormation acts only as the service role.
+- **The boundary changes (the exception to security.aws.a's condition 2).** The deny on PassRole becomes "every role except that one ARN", in roles-admin's boundary only. Every other boundary keeps denying PassRole on `"*"`. The deny on change sets with a service role becomes a deny on any RoleArn other than that one.
+- **Kept as layers:** the stack-only Resource, ResourceTypes = [AWS::IAM::RolePolicy] with its Null guard, and the session policy per change set.
+
+**Why it is the real bound:** whatever the template becomes after any expansion, CloudFormation can do only what the service role allows. This no longer depends on undocumented ordering. The cost is one PassRole, on one role that can do less than roles-admin could before.
+
+**Still undocumented** (a real-account test, Dinis's): whether CloudFormation runs a macro's Lambda with the service role's credentials. If it does not, the macro still cannot add anything beyond role policies, because the service role does the creating.
+
+Not built into the drafts until security.aws.a rules. Until then the site refuses any roles-admin template with a Transform or any non-RolePolicy resource.
