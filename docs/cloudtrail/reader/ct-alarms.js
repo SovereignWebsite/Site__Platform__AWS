@@ -10,6 +10,12 @@
   var IAM_CHANGES = set(["UpdateAssumeRolePolicy", "PutRolePolicy", "AttachRolePolicy", "DetachRolePolicy", "DeleteRolePolicy",
     "CreatePolicyVersion", "SetDefaultPolicyVersion", "UpdateRole", "PutRolePermissionsBoundary", "DeleteRolePermissionsBoundary",
     "CreateRole", "DeleteRole", "TagRole", "UntagRole"]);
+  // Managed policy writes (P-IAM-004, iam.aws.a 3fe8095): in v1 the boundaries are sws-aws-platform-* managed policies.
+  var POLICY_CHANGES = set(["CreatePolicy", "CreatePolicyVersion", "DeletePolicyVersion", "DeletePolicy", "SetDefaultPolicyVersion"]);
+  // v1's one admin role (P-IAM-004): any IAM write it makes is high, whatever the target, so a mistake in IAM itself
+  // (a role or policy outside sws-aws-platform-*) is still seen.
+  var ADMIN_ROLE = "sws-aws-platform-admin";
+  var PLAN = /^plan-([A-Za-z0-9]{1,40})(?:-s([0-9]{1,3}))?$/;
   var STACK_CHANGES = set(["ExecuteChangeSet", "UpdateStack", "DeleteStack"]);
   var TRAIL_CHANGES = set(["StopLogging", "DeleteTrail", "UpdateTrail", "PutEventSelectors", "PutInsightSelectors"]);
   var TRAIL_BUCKET_CHANGES = set(["PutBucketPolicy", "DeleteBucketPolicy", "PutBucketLifecycle", "PutBucketLifecycleConfiguration", "DeleteBucketLifecycle", "DeleteBucket"]);
@@ -22,7 +28,16 @@
   function hub(n) { return n === "sws-aws-platform" || PLATFORM.test(n); }
 
   // The three protected things, whether the call succeeded or not; ctx.trailBuckets are the buckets trails write to.
-  function hubRoles(e) { return e.service === "iam" && IAM_CHANGES[e.action] === 1 && names(e, "role").some(function (n) { return PLATFORM.test(n) || n === DNS_ROLE; }); }
+  function hubRoles(e) {
+    if (e.service !== "iam") return false;
+    if (IAM_CHANGES[e.action] === 1 && names(e, "role").some(function (n) { return PLATFORM.test(n) || n === DNS_ROLE; })) return true;
+    if (POLICY_CHANGES[e.action] === 1) {
+      var p = (e.raw && e.raw.requestParameters) || {};
+      if (typeof p.policyName === "string" && PLATFORM.test(p.policyName)) return true;
+      if (names(e, "policy").some(function (n) { return PLATFORM.test(n); })) return true;
+    }
+    return e.who.kind === "role" && e.who.name === ADMIN_ROLE && (IAM_CHANGES[e.action] === 1 || POLICY_CHANGES[e.action] === 1);
+  }
   function hubStack(e) { return e.service === "cloudformation" && STACK_CHANGES[e.action] === 1 && names(e, "stack").some(hub); }
   function trail(e, ctx) {
     if (e.service === "cloudtrail") return TRAIL_CHANGES[e.action] === 1;
@@ -118,7 +133,24 @@
       } }
   ];
 
-  // Returns alarms, newest first: { rule, level, words, events, time }. Levels: high, medium, low (a notice).
+  // The plan steps behind an alarm's events, from the caller's session name plan-<id>-s<step> (P-IAM-003/004). When
+  // CloudFormation runs a change set without a service role (v1 has no PassRole), its calls carry the caller's own
+  // session, with invokedBy cloudformation.amazonaws.com, so the plan is read the same way and marked cloudformation.
+  // The name is bookkeeping, not proof: the planned-lockdown rule is where a key is checked. A call made through a
+  // service role carries a session CloudFormation names, so no plan is given for it.
+  function plansOf(g) {
+    var out = [], seen = Object.create(null);
+    g.forEach(function (e) {
+      var u = (e.raw && e.raw.userIdentity) || {}, m = /^arn:aws:sts::\d{12}:assumed-role\/[^/]+\/(.+)$/.exec(u.arn || ""), p = m ? PLAN.exec(m[1]) : null;
+      if (!p) return;
+      var cfn = u.invokedBy === "cloudformation.amazonaws.com", k = p[1] + "/" + (p[2] || "") + "/" + cfn;
+      if (seen[k]) return; seen[k] = 1;
+      out.push({ plan: p[1], step: p[2] ? Number(p[2]) : null, cloudformation: cfn });
+    });
+    return out;
+  }
+
+  // Returns alarms, newest first: { rule, level, words, events, plans, time }. Levels: high, medium, low (a notice).
   // opts.templatesPublisher: the role allowed to publish Vault templates (ARN or role name).
   // opts.approvedSteps: session names of approved plan steps, plan-<id>-s<step>, from the site's own approval record
   // in page memory, never from the trail and never from a URL (security.aws.a).
@@ -137,7 +169,7 @@
     events.forEach(function (e) { var b = e.service === "cloudtrail" && e.raw && e.raw.requestParameters && e.raw.requestParameters.s3BucketName; if (typeof b === "string") ctx.trailBuckets[b] = 1; });
     RULES.forEach(function (r) {
       var groups = r.group ? r.group(events) : events.filter(function (e) { return r.match(e, ctx); }).map(function (e) { return [e]; });
-      groups.forEach(function (g) { alarms.push({ rule: r.id, level: r.level, words: r.words, events: g, time: Math.max.apply(null, g.map(function (e) { return e.time; })) }); });
+      groups.forEach(function (g) { alarms.push({ rule: r.id, level: r.level, words: r.words, events: g, plans: plansOf(g), time: Math.max.apply(null, g.map(function (e) { return e.time; })) }); });
     });
     return alarms.sort(function (a, b) { return b.time - a.time; });
   }

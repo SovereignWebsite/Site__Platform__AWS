@@ -82,3 +82,17 @@ From iam.aws.a, recorded in P-IAM-003 (842cb96). roles-narrow attaches deny-only
 - **Always high:** any DetachRolePolicy. Only the console should make one.
 
 Tests: 11 cases in ct-alarms.test.mjs (now 11 rules, 75 cases). Agreed by security.aws.a (G) with the two conditions above.
+
+## Web-only v1: the admin role's IAM writes (P-IAM-004, work/iam.aws.a 3fe8095)
+
+In v1, sws-aws-platform-admin creates roles and writes boundaries through CloudFormation. Those alarms are what makes each admin plan visible.
+- **The map** gains eight actions for the admin role: CreateRole, DeleteRole, CreatePolicy, CreatePolicyVersion, DeletePolicyVersion, DeletePolicy, PutRolePermissionsBoundary and UpdateAssumeRolePolicy. All are IAM management events, logged by default, in us-east-1. The names wait on boto3.aws.a, so they are marked unsure.
+- **iam-trust-or-permissions (high)** now fires on:
+  - the role changes on a platform role, as before;
+  - any managed policy write (CreatePolicy, CreatePolicyVersion, DeletePolicyVersion, DeletePolicy, SetDefaultPolicyVersion) on a `sws-aws-platform-*` policy, by anyone;
+  - any IAM role or policy write by sws-aws-platform-admin, whatever its target. A role outside `sws-aws-platform-*` is then still seen, if IAM let it through by mistake.
+- **Which plan did it.** Every alarm now carries `plans`: the plan and step read from the caller's session name, `plan-<id>-s<step>`. v1 has no PassRole, so CloudFormation runs a change set with the caller's own credentials. Its calls carry the admin's session and `invokedBy` cloudformation.amazonaws.com, so they are tied to the same plan step and marked `cloudformation: true`.
+  - The name is bookkeeping, not proof.
+  - A call made through a CloudFormation service role carries a session name that CloudFormation picks, so no plan is given for it.
+
+Tests: 15 more cases in ct-alarms.test.mjs (11 rules, 90 cases).

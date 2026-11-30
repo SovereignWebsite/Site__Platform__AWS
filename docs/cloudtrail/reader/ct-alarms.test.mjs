@@ -118,6 +118,26 @@ eq(lock([...quiet, signin(STEP, "ASIASTEP2"), attach(STEP, "ASIASTEP2", null, PA
 eq(AL.run(R.read({ Records: [...quiet, signin(STEP, "ASIASTEP2"), attach(STEP, "ASIASTEP2")] }).events, { approvedSteps: [STEP] }).map((a) => a.rule + ":" + a.level), ["iam-trust-or-permissions:high"], "no pack list given: high");
 eq(lock([...quiet, signin("plan-7f3a9c", "ASIAPLAN"), attach("plan-7f3a9c", "ASIAPLAN")], ["plan-7f3a9c"]), ["iam-trust-or-permissions:high"], "a plan name without a step is not a step");
 
+// P-IAM-004 (web-only v1, iam.aws.a 3fe8095): the admin's IAM writes, high, with the plan step they came from
+const ADMIN = "sws-aws-platform-admin";
+const asAdmin = (session, cfn) => Object.assign({ type: "AssumedRole", arn: "arn:aws:sts::" + A + ":assumed-role/" + ADMIN + "/" + session, accessKeyId: "ASIAADMIN",
+  sessionContext: { sessionIssuer: { type: "Role", userName: ADMIN, arn: "arn:aws:iam::" + A + ":role/" + ADMIN } } }, cfn ? { invokedBy: "cloudformation.amazonaws.com" } : {});
+const byAdmin = (name, params, cfn, o) => rec(Object.assign({ eventName: name, userIdentity: asAdmin("plan-a1b2c3-s1", cfn), sourceIPAddress: cfn ? "cloudformation.amazonaws.com" : "192.0.2.7", requestParameters: params }, o));
+const BOUNDARY = "arn:aws:iam::" + A + ":policy/sws-aws-platform-boundary-read";
+for (const [name, params] of [["CreateRole", { roleName: "sws-aws-platform-read-dns", permissionsBoundary: BOUNDARY }], ["DeleteRole", { roleName: "sws-aws-platform-read" }],
+  ["CreatePolicy", { policyName: "sws-aws-platform-boundary-read" }], ["CreatePolicyVersion", { policyArn: BOUNDARY }], ["DeletePolicyVersion", { policyArn: BOUNDARY, versionId: "v1" }],
+  ["DeletePolicy", { policyArn: BOUNDARY }], ["PutRolePermissionsBoundary", { roleName: "sws-aws-platform-read-dns", permissionsBoundary: BOUNDARY }],
+  ["UpdateAssumeRolePolicy", { roleName: "sws-aws-platform-read-dns" }]])
+  eq(ids([...quiet, byAdmin(name, params, true)]), ["iam-trust-or-permissions"], "v1 admin: " + name);
+const cfnAlarm = alarms([...quiet, byAdmin("CreateRole", { roleName: "sws-aws-platform-read-dns", permissionsBoundary: BOUNDARY }, true)])[0];
+eq([cfnAlarm.level, cfnAlarm.plans], ["high", [{ plan: "a1b2c3", step: 1, cloudformation: true }]], "a change set's call names its plan step, marked as made by CloudFormation");
+eq(alarms([...quiet, byAdmin("CreatePolicy", { policyName: "sws-aws-platform-boundary-x" }, false)])[0].plans, [{ plan: "a1b2c3", step: 1, cloudformation: false }], "a direct call names its plan step");
+eq(ids([...quiet, byAdmin("CreateRole", { roleName: "outsider-role" }, true)]), ["iam-trust-or-permissions"], "the admin creating a role outside sws-aws-platform-*: still high");
+eq(ids([...quiet, rec({ eventName: "CreatePolicy", requestParameters: { policyName: "sws-aws-platform-boundary-y" } })]), ["iam-trust-or-permissions"], "anyone creating a platform policy: high");
+eq(ids([...quiet, rec({ eventName: "CreatePolicy", requestParameters: { policyName: "someone-elses-policy" } })]), [], "another team's policy, not by the admin: quiet");
+eq(ids([...quiet, byAdmin("CreateRole", { roleName: "sws-aws-platform-x" }, true, { errorCode: "AccessDenied" })]).includes("iam-trust-or-permissions"), false, "a refused create does not fire the change rule");
+eq(alarms([...quiet, rec({ eventName: "PutRolePolicy", requestParameters: { roleName: "sws-aws-platform-change", policyName: "p" } })])[0].plans, [], "no plan session: no plan");
+
 const story = [...quiet,
   rec({ eventSource: "cloudformation.amazonaws.com", awsRegion: "eu-west-2", eventName: "CreateChangeSet", eventTime: "2026-11-22T12:00:00Z", sourceIPAddress: "198.51.100.66", requestParameters: { stackName: "sws-aws-platform", changeSetName: "x" } }),
   rec({ eventSource: "cloudformation.amazonaws.com", awsRegion: "eu-west-2", eventName: "ExecuteChangeSet", eventTime: "2026-11-22T12:01:00Z", sourceIPAddress: "198.51.100.66", requestParameters: { stackName: "sws-aws-platform", changeSetName: "x" } }),
@@ -127,4 +147,4 @@ eq(got.map((a) => a.rule), ["iam-trust-or-permissions", "hub-stack-change-applie
 if (got.some((a) => !a.words || !a.events.length || !a.level)) fail("alarm without words, events or level");
 eq(got[2].events[0].action, "CreateChangeSet", "new-network names the first call from that network");
 eq(AL.rules.length, 11, "eleven rules listed");
-console.log("ok ct-alarms: 11 rules, 75 cases (21 for R-021, 23 for the templates bucket, 11 for planned lockdowns), R-008 story gives 3 alarms newest first");
+console.log("ok ct-alarms: 11 rules, 90 cases (21 for R-021, 23 for the templates bucket, 11 for planned lockdowns, 15 for v1's admin), R-008 story gives 3 alarms newest first");

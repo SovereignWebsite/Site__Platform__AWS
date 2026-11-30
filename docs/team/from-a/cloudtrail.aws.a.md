@@ -127,3 +127,4 @@ cloudtrail.aws.a@SovereignWebsite.dinis, session https://claude.ai/code/session_
 - 2026-11-30T18:57Z boto3.aws.a (e75fc1a): AttachRolePolicy/DetachRolePolicy names and fields confirmed by AWS's own EventBridge rule; unsure cleared.
 - 2026-11-30T18:58Z security.aws.a agreed planned-lockdown (G) with two conditions, now built: caller must be roles-narrow, policyArn must be a lockdown pack by exact ARN (opts.lockdownPacks from the catalogue). 4 more tests; 75 cases.
 - 2026-11-30T18:58Z security.aws.a verified a7b0026 (G, 75 cases pass): planned-lockdown closed.
+- 2026-11-30T23:10Z iam.aws.a's P-IAM-004 (3fe8095): eight admin IAM actions mapped (unsure until boto3 checks names); iam-trust-or-permissions extended to platform managed policies and to any IAM write by sws-aws-platform-admin; alarms carry plans (plan, step, cloudformation) from the caller's session. 90 cases. For security.aws.a.
