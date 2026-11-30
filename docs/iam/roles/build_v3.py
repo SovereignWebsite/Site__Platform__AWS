@@ -19,7 +19,7 @@ def sub(o):
     """Wrap every string that names a pseudo parameter in Fn::Sub."""
     if isinstance(o, dict): return {k: sub(v) for k, v in o.items()}
     if isinstance(o, list): return [sub(x) for x in o]
-    if isinstance(o, str) and "${AWS::" in o: return {"Fn::Sub": o}
+    if isinstance(o, str) and ("${AWS::" in o or "${PlatformRegion}" in o): return {"Fn::Sub": o}
     return o
 
 def logical(role_id): return "".join(p.capitalize() for p in re.split(r"[-.]", role_id))
@@ -77,7 +77,7 @@ def service_trust():
     return {"Version": "2012-10-17", "Statement": [{
         "Effect": "Allow", "Principal": {"Service": "cloudformation.amazonaws.com"}, "Action": "sts:AssumeRole",
         "Condition": {"StringEquals": {"aws:SourceAccount": A},
-                      "ArnLike": {"aws:SourceArn": "arn:aws:cloudformation:${AWS::Region}:" + A + ":stack/sws-aws-platform/*"}}}]}
+                      "ArnLike": {"aws:SourceArn": "arn:aws:cloudformation:${PlatformRegion}:" + A + ":stack/sws-aws-platform/*"}}}]}
 
 def trust(role, idmap):
     """One statement per sign-in client, naming every identity (identities.json) whose tiers include the role's
@@ -141,7 +141,7 @@ def main():
     f["Resources"]["AdminUseEmail"] = {"Type": "AWS::SNS::Subscription", "Properties": {
         "TopicArn": {"Ref": "AdminUseTopic"}, "Protocol": "email", "Endpoint": {"Ref": "AlarmEmail"}}}
     f["Resources"]["AdminUseRule"] = {"Type": "AWS::Events::Rule", "Properties": {
-        "Name": "sws-aws-platform-admin-use", "State": "ENABLED",
+        "Name": "sws-aws-platform-admin-use", "State": "ENABLED_WITH_ALL_CLOUDTRAIL_MANAGEMENT_EVENTS",
         "Description": "Each AssumeRoleWithWebIdentity into sws-aws-platform-roles-admin (security.aws.a, option A)",
         "EventPattern": {"source": ["aws.sts"], "detail-type": ["AWS API Call via CloudTrail"],
                          "detail": {"eventSource": ["sts.amazonaws.com"], "eventName": ["AssumeRoleWithWebIdentity"],
@@ -154,6 +154,13 @@ def main():
             "Action": "sns:Publish", "Resource": {"Ref": "AdminUseTopic"},
             "Condition": {"ArnEquals": {"aws:SourceArn": {"Fn::GetAtt": ["AdminUseRule", "Arn"]}}}}]}}}
     f["Outputs"]["AdminUseTopicArn"] = {"Value": {"Ref": "AdminUseTopic"}}
+    # boto3.aws.a note 26: the page calls the global STS endpoint, whose CloudTrail events reach EventBridge in
+    # us-east-1 only, and AssumeRoleWithWebIdentity is read-only (hence the rule's state). So the foundation stack lives
+    # in us-east-1; references to stack sws-aws-platform name its own region (PlatformRegion).
+    f["Parameters"]["PlatformRegion"] = {"Type": "String", "AllowedPattern": "^[a-z]{2}(-[a-z]+)+-[0-9]$",
+                                         "Description": "The region of the existing stack sws-aws-platform (the one the site updates), for example eu-west-2"}
+    f["Rules"]["FoundationInUsEast1"] = {"Assertions": [{"Assert": {"Fn::Equals": [{"Ref": "AWS::Region"}, "us-east-1"]},
+        "AssertDescription": "create sws-aws-platform-foundation in us-east-1: the admin-use alarm only sees sign-ins to the global STS endpoint there"}]}
     for name, t in (("foundation.json", f), ("platform.json", p)):
         with open(os.path.join(HERE, name), "w") as fh: json.dump(t, fh, indent=1); fh.write("\n")
     print(f"{len(roles)} roles: foundation.json ({len(f['Resources'])} resources), platform.json ({len(p['Resources'])} resources)")

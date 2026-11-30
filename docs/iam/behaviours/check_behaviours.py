@@ -28,7 +28,7 @@ SAMPLE = {"<account>": "123456789012", "<region>": "eu-west-2", "<zone>": "Z0123
           "<name>": "app.example-site-name.co.uk", "<type>": "CNAME", "<action>": "UPSERT",
           "<bucket>": "a-bucket-name-of-a-realistic-length-1234", "<role>": "dns-edit-records",
           "<changeset>": "plan-2026-11-30T17-40-00Z-0123abcd"}
-ROLE_SAMPLE = {"${AWS::AccountId}": "123456789012", "${AWS::Region}": "eu-west-2"}
+ROLE_SAMPLE = {"${AWS::AccountId}": "123456789012", "${AWS::Region}": "eu-west-2", "${PlatformRegion}": "eu-west-2"}
 ESCALATION_HOLDERS = {"roles-admin", "cfn-roles"}
 # security.aws.a (363e026): each risk level's own ceiling, whatever a role's cap says.
 LEVEL_CEILING = {"look": 3600, "look-sensitive": 900, "change": 900, "change-wide": 900, "admin": 900}

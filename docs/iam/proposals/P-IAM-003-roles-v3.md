@@ -396,3 +396,15 @@ python3 -I docs/iam/check_boundary_v3.py docs/iam/roles/foundation.json docs/iam
    - the old read and change roles are gone;
    - the live roles and boundaries match 05fbcc1;
    - no extra inline policy or trust principal anywhere.
+
+**boto3.aws.a, note 26 (9b59203): the alarm as first written would not have fired. Fixed:**
+- **Region.** site/app.js calls the global sts.amazonaws.com, whose CloudTrail events reach EventBridge's default bus in **us-east-1** only.
+  - foundation.json now carries a Rule (FoundationInUsEast1) that refuses any other region.
+  - Every reference to stack sws-aws-platform names its own region through a new parameter, **PlatformRegion**: roles-admin's statements, its session policy, every boundary's slice and cfn-roles' trust. So the two stacks can sit in different regions.
+- **Read-only event.** AssumeRoleWithWebIdentity is a read-only management event, and a rule in the default state ignores those. The rule's State is now `ENABLED_WITH_ALL_CLOUDTRAIL_MANAGEMENT_EVENTS`. The pattern stays narrow: aws.sts, AssumeRoleWithWebIdentity, roleArn = roles-admin.
+- **A trail is required.** EventBridge receives CloudTrail events only when a trail logs management events, here in us-east-1 (or a multi-region trail). **Precondition for the apply:** while in the console, Dinis checks CloudTrail for a trail logging management events. If there is none, one is added first. That is a separate decision, with its storage cost, and cloudtrail.aws.a can propose it. The live test (step 4 above) proves it either way.
+- **The roleArn field name** in the event is not shown on AWS's pages. The live test confirms it.
+
+**Console parameters, revised:**
+- **Foundation stack, created in us-east-1:** GoogleClientId, AdminClientId, DailySub, ChangeSub, AdminSub, AlarmEmail and **PlatformRegion** (the existing sws-aws-platform stack's region).
+- **Platform stack:** none.

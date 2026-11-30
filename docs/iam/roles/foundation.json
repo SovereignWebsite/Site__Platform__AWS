@@ -31,6 +31,11 @@
    "Type": "String",
    "AllowedPattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$",
    "Description": "The address that gets an email each time roles-admin is used (not committed anywhere; confirm the subscription email once)"
+  },
+  "PlatformRegion": {
+   "Type": "String",
+   "AllowedPattern": "^[a-z]{2}(-[a-z]+)+-[0-9]$",
+   "Description": "The region of the existing stack sws-aws-platform (the one the site updates), for example eu-west-2"
   }
  },
  "Rules": {
@@ -90,6 +95,21 @@
       ]
      },
      "AssertDescription": "the admin identity must not be the ChangeSub identity"
+    }
+   ]
+  },
+  "FoundationInUsEast1": {
+   "Assertions": [
+    {
+     "Assert": {
+      "Fn::Equals": [
+       {
+        "Ref": "AWS::Region"
+       },
+       "us-east-1"
+      ]
+     },
+     "AssertDescription": "create sws-aws-platform-foundation in us-east-1: the admin-use alarm only sees sign-ins to the global STS endpoint there"
     }
    ]
   }
@@ -2397,7 +2417,7 @@
         "cloudformation:DeleteChangeSet"
        ],
        "Resource": {
-        "Fn::Sub": "arn:aws:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/sws-aws-platform/*"
+        "Fn::Sub": "arn:aws:cloudformation:${PlatformRegion}:${AWS::AccountId}:stack/sws-aws-platform/*"
        }
       },
       {
@@ -2407,7 +2427,7 @@
         "cloudformation:CreateChangeSet"
        ],
        "Resource": {
-        "Fn::Sub": "arn:aws:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/sws-aws-platform/*"
+        "Fn::Sub": "arn:aws:cloudformation:${PlatformRegion}:${AWS::AccountId}:stack/sws-aws-platform/*"
        },
        "Condition": {
         "ForAllValues:StringEquals": {
@@ -2621,7 +2641,7 @@
           "cloudformation:DeleteChangeSet"
          ],
          "Resource": {
-          "Fn::Sub": "arn:aws:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/sws-aws-platform/*"
+          "Fn::Sub": "arn:aws:cloudformation:${PlatformRegion}:${AWS::AccountId}:stack/sws-aws-platform/*"
          }
         },
         {
@@ -2631,7 +2651,7 @@
           "cloudformation:CreateChangeSet"
          ],
          "Resource": {
-          "Fn::Sub": "arn:aws:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/sws-aws-platform/*"
+          "Fn::Sub": "arn:aws:cloudformation:${PlatformRegion}:${AWS::AccountId}:stack/sws-aws-platform/*"
          },
          "Condition": {
           "ForAllValues:StringEquals": {
@@ -2853,7 +2873,7 @@
         },
         "ArnLike": {
          "aws:SourceArn": {
-          "Fn::Sub": "arn:aws:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/sws-aws-platform/*"
+          "Fn::Sub": "arn:aws:cloudformation:${PlatformRegion}:${AWS::AccountId}:stack/sws-aws-platform/*"
          }
         }
        }
@@ -2913,7 +2933,7 @@
    "Type": "AWS::Events::Rule",
    "Properties": {
     "Name": "sws-aws-platform-admin-use",
-    "State": "ENABLED",
+    "State": "ENABLED_WITH_ALL_CLOUDTRAIL_MANAGEMENT_EVENTS",
     "Description": "Each AssumeRoleWithWebIdentity into sws-aws-platform-roles-admin (security.aws.a, option A)",
     "EventPattern": {
      "source": [

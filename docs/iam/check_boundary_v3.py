@@ -36,7 +36,7 @@ def known_actions():
 def render(o):
     if isinstance(o, dict):
         if "Fn::Sub" in o and isinstance(o["Fn::Sub"], str):
-            return o["Fn::Sub"].replace("${AWS::AccountId}", ACCOUNT).replace("${AWS::Region}", REGION)
+            return o["Fn::Sub"].replace("${AWS::AccountId}", ACCOUNT).replace("${AWS::Region}", REGION).replace("${PlatformRegion}", REGION)
         if "Ref" in o: return "REF:" + o["Ref"]
         return {k: render(v) for k, v in o.items()}
     if isinstance(o, list): return [render(x) for x in o]
