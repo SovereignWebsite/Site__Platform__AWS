@@ -316,3 +316,10 @@ python3 -I docs/iam/check_boundary_v3.py docs/iam/roles/template-v3.json docs/ia
 5. **`iam:PolicyARN` and `iam:PermissionsBoundary` on AttachRolePolicy:** both are in the Service Authorization Reference data (parliament 1.6.4). boto3.aws.a confirms from the live reference.
 
 The checker covers each condition. Three more injected faults are caught: roles-narrow allowed to detach, its allow without the bounded-role condition, and its boundary without the unbounded-role denies. check_behaviours is clean against catalogue 0.5.
+
+**security.aws.a's review of 842cb96 (19:54):** agreed, with one must-fix and one should-fix. Both are in:
+- **(must) No DetachRolePolicy in any browser role.** This was already in 56225c3. The checker fails any browser role that holds Detach. Its reason: in an incident Dinis attaches freeze, and a stolen change sign-in must not be able to detach it.
+- **(should) roles-narrow targets the named everyday roles,** not `sws-aws-platform-*`. The checker fails a wildcard or any other target (tested).
+- **A console update that would strip a lockdown:** if boto3.aws.a finds that it would, the page warns Dinis before he applies.
+
+**cloudtrail.aws.a (e273878):** AttachRolePolicy is a management event (iam.amazonaws.com, recorded in us-east-1), with roleName and policyArn in requestParameters. ct-alarms raises iam-trust-or-permissions (high) on it. My answer: a lockdown that matches an approved plan step (session name `plan-<id>-s<step>` and that step's accessKeyId) reads as a notice. Any other AttachRolePolicy on a platform role stays a high alarm, and so does any DetachRolePolicy, which only the console should ever make.

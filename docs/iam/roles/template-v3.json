@@ -2113,9 +2113,47 @@
        "Action": [
         "iam:AttachRolePolicy"
        ],
-       "Resource": {
-        "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-*"
-       },
+       "Resource": [
+        {
+         "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-read-billing"
+        },
+        {
+         "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-read-s3-list"
+        },
+        {
+         "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-read-s3-objects"
+        },
+        {
+         "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-read-lambda"
+        },
+        {
+         "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-read-cloudfront"
+        },
+        {
+         "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-read-dns"
+        },
+        {
+         "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-read-stacks"
+        },
+        {
+         "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-read-iam"
+        },
+        {
+         "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-read-activity"
+        },
+        {
+         "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-read-logs"
+        },
+        {
+         "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-dns-edit-records"
+        },
+        {
+         "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-dns-create-zone"
+        },
+        {
+         "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-s3-set-cors"
+        }
+       ],
        "Condition": {
         "ArnEquals": {
          "iam:PolicyARN": [
@@ -2331,9 +2369,47 @@
        "Action": [
         "iam:AttachRolePolicy"
        ],
-       "Resource": {
-        "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-*"
-       },
+       "Resource": [
+        {
+         "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-read-billing"
+        },
+        {
+         "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-read-s3-list"
+        },
+        {
+         "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-read-s3-objects"
+        },
+        {
+         "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-read-lambda"
+        },
+        {
+         "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-read-cloudfront"
+        },
+        {
+         "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-read-dns"
+        },
+        {
+         "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-read-stacks"
+        },
+        {
+         "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-read-iam"
+        },
+        {
+         "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-read-activity"
+        },
+        {
+         "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-read-logs"
+        },
+        {
+         "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-dns-edit-records"
+        },
+        {
+         "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-dns-create-zone"
+        },
+        {
+         "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-s3-set-cors"
+        }
+       ],
        "Condition": {
         "ArnEquals": {
          "iam:PolicyARN": [

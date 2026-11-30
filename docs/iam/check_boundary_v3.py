@@ -87,6 +87,10 @@ def main(tpath, cpath=None):
             if NARROW_WRITES & set(acts):
                 got = sorted(lst((st.get("Condition") or {}).get("ArnEquals", {}).get("iam:PolicyARN", [])))
                 pb = (st.get("Condition") or {}).get("StringLike", {}).get("iam:PermissionsBoundary", "")
+                everyday = {f"arn:aws:iam::{ACCOUNT}:role/{n}" for n in roles if not n.endswith("-roles-narrow")}
+                targets = set(lst(st.get("Resource", [])))
+                if narrow and not targets <= everyday:
+                    problems.append(f"{ref}/{st.get('Sid')}: roles-narrow may target only the named everyday roles of this template")
                 if not narrow or not got or not set(got) <= set(pack_arns) or not str(pb).endswith(":policy/sws-aws-platform-boundary-*"):
                     problems.append(f"{ref}/{st.get('Sid')}: AttachRolePolicy is allowed only to roles-narrow, only for lockdown pack ARNs on roles with a platform boundary")
             allows += acts

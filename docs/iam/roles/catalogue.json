@@ -1207,7 +1207,7 @@
    "actions": [
     "iam:AttachRolePolicy"
    ],
-   "resources": "role/sws-aws-platform-* carrying a sws-aws-platform-boundary-*, except itself; only the lockdown pack ARNs (iam:PolicyARN)",
+   "resources": "the named everyday roles (every v3 role except roles-narrow), each carrying its platform boundary; only the lockdown pack ARNs (iam:PolicyARN)",
    "statements": [
     {
      "Sid": "OnlyLockdownPacksOnBoundedRoles",
@@ -1215,7 +1215,21 @@
      "Action": [
       "iam:AttachRolePolicy"
      ],
-     "Resource": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-*",
+     "Resource": [
+      "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-read-billing",
+      "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-read-s3-list",
+      "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-read-s3-objects",
+      "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-read-lambda",
+      "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-read-cloudfront",
+      "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-read-dns",
+      "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-read-stacks",
+      "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-read-iam",
+      "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-read-activity",
+      "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-read-logs",
+      "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-dns-edit-records",
+      "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-dns-create-zone",
+      "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-s3-set-cors"
+     ],
      "Condition": {
       "ArnEquals": {
        "iam:PolicyARN": [
@@ -1251,7 +1265,7 @@
      }
     ]
    },
-   "note": "Proposal for Dinis to choose. Attach-only, at security.aws.a's condition (catalogue 0.5, cbe70d3): detaching a deny gives rights back, so it is a grant edge and stays console-only. Targets only roles carrying a platform boundary (iam:PermissionsBoundary), never itself; packs live in the console stack and are proven deny-only by the checker. iam:PolicyARN and iam:PermissionsBoundary on AttachRolePolicy are in the Service Authorization Reference data (parliament 1.6.4); boto3.aws.a confirms from the live reference. CloudTrail: AttachRolePolicy is an IAM management event (cloudtrail.aws.a maps it).",
+   "note": "Proposal for Dinis to choose. Attach-only, at security.aws.a's condition (catalogue 0.5, cbe70d3): detaching a deny gives rights back, so it is a grant edge and stays console-only. Targets only roles carrying a platform boundary (iam:PermissionsBoundary), never itself; packs live in the console stack and are proven deny-only by the checker. iam:PolicyARN and iam:PermissionsBoundary on AttachRolePolicy are in the Service Authorization Reference data (parliament 1.6.4); boto3.aws.a confirms from the live reference. CloudTrail: AttachRolePolicy is an IAM management event (cloudtrail.aws.a maps it). Targets are the named everyday roles, not a wildcard (security.aws.a, review of 842cb96), so console-only roles are out of reach by name as well as by boundary. If a console stack update would strip an out-of-stack lockdown, the page warns Dinis before he applies it (security.aws.a).",
    "role_name": "sws-aws-platform-roles-narrow",
    "boundary": "sws-aws-platform-boundary-roles-narrow",
    "duration_seconds": 900,
