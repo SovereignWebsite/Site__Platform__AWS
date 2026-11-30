@@ -59,7 +59,14 @@ Pick a behaviour, for example the brief's "Point app.example.com at the new site
 ```
 
 - One row per step: the role, with its risk mark and plain name; the exact demand (actions on resources); and how long it is held. There is never a union: each step's row is all that step gets.
-- **Fits** is iam.aws.a's check, shown as a result with its reason. When it fails: "Step 2 demands route53:DeleteHostedZone, which Edit DNS records does not allow." The behaviour cannot be used until it fits.
+- **Fits** is iam.aws.a's check, `check_behaviours.py --json` (ec3b605 on work/iam.aws.a), shown as a result with its reasons. Each step comes back as `{behaviour, step, role, ok, reasons[]}`. The reasons are already plain words using the role's catalogue name, and the page shows them as they are:
+  - "Step 2 demands route53:ChangeResourceRecordSets on arn:aws:route53:::hostedzone/<zone>, which Edit DNS records does not allow";
+  - "Step 2 asks for 60 minutes, longer than Edit DNS records allows";
+  - "Step 2 demands an escalation (...), which only a marked change-a-role behaviour may do".
+
+  The behaviour cannot be used until every step fits. The result's `role_edges` (escalation ids per role) feed the "can grant" counts in every view.
+- **Demands are the session policy.** A step's demands (actions, resource with placeholders, conditions) are exactly its session policy (iam.aws.a). So the Demands column, the wallet's "limited to" words (design 12) and [What exactly] all come from one place and cannot drift apart. A step with `acts_as` shows "acts as <role>" beside its role.
+- **Why** (each step's `why`) appears as a muted line under the step, so the owner reads the reason for each permission, not only its name.
 - **Side effects** come from the catalogue, open for change-wide steps (design 12's rule).
 - From the app, a behaviour is also where the owner starts: **Do this** runs it step by step through design 12's wallet (Get per step, dropped after). That is aws.c's later work. This view designs only what is shown before.
 
