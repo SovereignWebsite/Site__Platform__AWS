@@ -384,3 +384,15 @@ git diff --exit-code docs/iam/roles/foundation.json docs/iam/roles/platform.json
 cfn-lint docs/iam/roles/foundation.json docs/iam/roles/platform.json
 python3 -I docs/iam/check_boundary_v3.py docs/iam/roles/foundation.json docs/iam/roles/platform.json docs/iam/roles/catalogue.json
 ```
+
+**security.aws.a: 05fbcc1 verified, and the alarm agreed** (it catches failed attempts too; the topic policy is limited to the rule; AlarmEmail is a parameter; no IAM, no PassRole). **The apply and R-029's close-out, in order:**
+1. **Before the apply, settle the region.** Either the page calls the STS endpoint of the foundation stack's region, or the foundation stack goes in us-east-1 (the global endpoint's region). Otherwise the rule never fires. boto3.aws.a confirms which; aws.c and Dinis choose.
+2. **Advanced Protection** on the admin identity. Then the apply, in the console:
+   - create sws-aws-platform-foundation from foundation.json;
+   - update sws-aws-platform to platform.json, which removes v2.2's sws-aws-platform-read and -change.
+3. **Dinis confirms** the SNS subscription email.
+4. **A live test:** one roles-admin sign-in must produce the email. That also settles whether EventBridge needs a trail. No email means R-029 stays at Low, not closed.
+5. **A read-only close-out by security.aws.a:**
+   - the old read and change roles are gone;
+   - the live roles and boundaries match 05fbcc1;
+   - no extra inline policy or trust principal anywhere.
