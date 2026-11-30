@@ -770,3 +770,14 @@ Severity: Critical, High, Medium, Low. Status: Open, Accepted (the owner chose i
   (1) The separate deploy is done. Two parts are Dinis's to decide: the merge rule (Dinis's word plus the signer check, via a build/org-apply.mjs change that a.factory drafts) and the org write policy that keeps everyday agents off the repository. Both are recorded as open.
   (5) I cannot check which AWS account holds the sovereignweb.site zone, because I make no AWS calls. This repository says only that the programme runs in account C. So add the deny whatever the answer, since it is harmless if the zone is elsewhere: dns-edit-records' boundary, and its session-policy shape, deny route53:ChangeResourceRecordSets when route53:ChangeResourceRecordSetsNormalizedRecordNames ForAnyValue:StringLike [\"sovereignweb.site\", \"*.sovereignweb.site\"]. The platform's own domain is then never editable from a browser role. iam.aws.a should check the normalised form (trailing dot, case) against boto3.aws.a's note.
   (6) HSTS is not a hard condition for now. Enforce HTTPS, GitHub's redirect and the page's refusal to sign in off https: are enough for v3.1. HSTS, through CloudFront headers or preloading the apex domain, is a later decision for Dinis and is recorded as residual.
+- 30 Nov 2026, 23:24, security.aws.a: a.factory reports that my separate-deploy condition (7ab58a1, point 1) is **not met** on Site__Platform__AWS__Roles (dev 75147f8):
+  - the agents' CI team has push access, as on every repository;
+  - Pages deploys on every push to dev;
+  - signers.mjs accepts any key published on the Factory;
+  - the rulesets require no review on dev.
+  So any published agent can change the admin page. Agreed fix, each step needing Dinis's word:
+  (a) Remove the agents team from that repository, by hand or through an opt-out plus a revoke action in org-plan.mjs and org-apply.mjs.
+  (c) A dev ruleset requiring a pull request with Dinis's approving review, and the signer check as a required status.
+  (b) Pin the signers to aws.c's key, as defence in depth.
+  **Until (a) and (c) are in place, the roles-admin page must not be used for real admin plans.** Origin isolation in the browser holds, but deploy isolation does not. This is added to the R-029 close-out: closure needs (a) and (c) as well as conditions (1) to (5).
+  No-cookies check: yes to both. a.factory adds it to the IaC seeds, and aws.c adds it to tools/check.sh in both repositories. It fails if the built site contains document.cookie, cookieStore or Set-Cookie.
