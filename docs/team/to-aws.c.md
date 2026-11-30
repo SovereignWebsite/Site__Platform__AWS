@@ -57,6 +57,14 @@ IAM cannot deny CreateHostedZone by name (its only condition key is route53:VPCs
 
 Add to tools/check.sh in Site__Platform__AWS and Site__Platform__AWS__Roles: fail if the built site contains document.cookie, cookieStore or Set-Cookie. Also from security.aws.a: do not use the roles-admin page for real admin plans until the Roles repository is deploy-isolated (agents team removed; dev ruleset needing a pull request with Dinis's approving review plus the signer check; signers pinned to aws.c's key), pending Dinis's word.
 
+## 2h. Order (Dinis, 30 Nov: "shouldn't we wait until all of this is set up?")
+
+The console apply of v3.1 waits until everything around it is ready, because the platform stack update removes v2.2's two roles and the site must already use the v3.1 roles:
+1. Roles repository protections (a.factory: review rule 3b6a049, signer pin; Dinis merges).
+2. aws.c: land /iam/; site code (app.js, wallet) using the v3.1 role names, tested on the twin; the roles-admin page in Site__Platform__AWS__Roles by pull request; the console guide.
+3. Dinis's preparation: Advanced Protection on the admin and change identities, the admin OAuth client, check CloudTrail has a trail.
+4. Only then the console apply, followed by the SNS confirmation, the alarm test and security.aws.a's close-out.
+
 ## 2a. Not cleared: P-IAM-004 (web-only P1 to P3)
 
 security.aws.a verified iam's P-IAM-004 (b6acf99) before Dinis chose A. It is a record only: do NOT build P1 to P3.
