@@ -695,3 +695,17 @@ Severity: Critical, High, Medium, Low. Status: Open, Accepted (the owner chose i
   3. Plans show the exact template diff before Approve, and the Approve button sits at the end of the diff (design 08).
   4. Alarms: a site-made EventBridge alarm is not possible on v2.2 without widening the change role. Instead, the page runs cloudtrail.aws.a's ct-alarms on every visit, and any change to the platform roles' policies or trust is a high alarm. If v3.1 is applied once in the console, the EventBridge rule and SNS email go into that template.
   5. A narrower rule replaces the change-set hold. The site itself refuses to create a change set on sws-aws-platform whose template differs from the reviewed one in either role's Policies, AssumeRolePolicyDocument, ManagedPolicyArns or PermissionsBoundary, or that contains a Transform or a custom resource. Other change sets (bucket CORS and the like) go through the normal plan flow. The site cannot stop a token holder who calls AWS directly, so this rule limits mistakes and a misled owner, not an attacker, and the acceptance covers that gap.
+- 30 Nov 2026, 23:09, security.aws.a: P-IAM-004, v1 on the web only (iam 3fe8095, G with its branch key). It is under the owner's R-029 acceptance for v1 (c706167). Agreed, with five conditions.
+  (b) One admin role, sws-aws-platform-admin, instead of roles-admin plus cfn-roles: agreed for v1. With CreateRole and policy versions on the platform names, a service role adds no real bound.
+  (c) The open escalation is stated honestly. The admin role can create a role with a boundary it writes and a trust it chooses, which amounts to account admin and possible persistence. IAM cannot close that in v1, so the site must catch the mistake case:
+  1. (must) **A gate in the page before every admin CreateChangeSet.** Run the checker's rules (a port of check_boundary_v3 and the trust rules) on the exact template. Refuse it if:
+     - any boundary allows an escalation-catalogue grant action, other than the admin boundary's own fixed list;
+     - any role's trust is anything but accounts.google.com with the stack's own client and sub parameters;
+     - any role or boundary name is not in the catalogue;
+     - the admin role's own policy or boundary differs from the reviewed one.
+     A token thief can bypass the page; a misled owner or a wrong template cannot.
+  2. (must) The admin boundary also denies lambda:*, sns:* and sqs:*. With no service role, CloudFormation acts with the admin's own rights, so a custom resource or macro must find nothing to call. The site's refusal of Transforms and non-IAM types stays.
+  3. (must) P1 to P3 happen in one sitting. P1's template may differ from v2.2 only in the change role's inline policy, and the page checks that before Approve. If P2 fails, the next plan undoes P1. P3 removes sws-aws-platform-change, which shuts the window in which the old change role holds CreateRole.
+  4. (must) Advanced Protection on the admin identity before P2 creates the admin role.
+  5. (should) Every admin-role call is a high alarm in ct-alarms (cloudtrail.aws.a), and Home shows the last admin session.
+  (a) P1's scope (the change role adding exactly the CloudFormation actions for ManagedPolicy, Role and deletes, on platform names, with CalledVia and CreateRole requiring a boundary-*) is acceptable as the one deliberate use of R-029's own path, under the acceptance. (d) The everyday roles are unchanged, and check_boundary_v3 still proves they cannot widen.
