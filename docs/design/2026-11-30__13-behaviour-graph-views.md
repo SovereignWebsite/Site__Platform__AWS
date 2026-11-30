@@ -83,10 +83,22 @@ Pick a resource (a bucket, a zone, a record, a function, a role):
 
 The shortest way from each principal to admin. **The aim is none**, and the view says so first.
 
+**The kinds it checks** come from security.aws.a's escalation catalogue (docs/security/catalogue/escalation-catalogue.json, draft 0.1, 9b4f6dc on work/security.aws.a). Each kind is a word on every escalation edge, and a filter in this view:
+- **grant**: changes what a principal may do;
+- **identity**: makes or takes over a principal, or changes who may become one;
+- **use**: becomes another principal;
+- **pass-role**: hands a role to a service that then acts as it;
+- **hijack**: changes or triggers something that already acts as a role;
+- **resource-policy**: opens a resource to other principals;
+- **secret**: reads values that are often credentials;
+- **cover-tracks**: weakens the record that shows what happened.
+
+**Until the catalogue is reviewed**, a clean principal reads "None found among the 8 kinds we check (catalogue draft 0.1)", never a bare "none ✓". The count and version come from the catalogue file, so the sentence stays true as it grows (agreed with conductor.aws.a; security.aws.a's call to lift).
+
 ```
 | Ways to grant permissions                                                  the twin   |
-| From the owner's everyday sign-in:   none ✓                                           |
-| From an agent:                       none ✓                                           |
+| From the owner's everyday sign-in:   none found among the 8 kinds we check            |
+| From an agent:                       none found among the 8 kinds we check            |
 | From GitHub Actions (IaC repo):      1                                                |
 |   sovereignwebsite-factory-dns ==can grant==> ... (each step with its policy line)    |
 |   [Ask for a plan to close it]                                                        |
@@ -94,7 +106,7 @@ The shortest way from each principal to admin. **The aim is none**, and the view
 ```
 
 - One block per principal, each path as a chain. Every link gives its action, its resource and the policy line that allows it, as text.
-- A principal with no path shows "none" with a tick, so a clean account reads as clean.
+- A principal with no path shows the sentence above, so a clean account reads as clean without claiming more than was checked.
 - roles-admin is listed apart as "by design", not as a finding. The boundary is its ceiling, and the view shows the boundary's policy line.
 - The picture draws only the paths, on their own, in the escalation style. Reads never appear in this view.
 
