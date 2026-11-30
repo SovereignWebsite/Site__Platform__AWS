@@ -45,6 +45,10 @@ security.aws.a verified iam's P-IAM-004 (b6acf99) before Dinis chose A. It is a 
 3. Until v3.1 is in, the narrower refusal stands: no change set touching either v2.2 role's policies, trust, managed policies or boundary, and no Transform or custom resource.
 4. R-029 goes to Low on apply, and is closed once a read-only check shows sws-aws-platform-change is gone and the live roles match the v3.1 sha.
 
+## 2c. The admin page gets its own subdomain (Dinis, 30 Nov: "yes, give the admin page its own subdomain")
+
+roles-admin's page (ux.aws.a design 12, land/ux.aws.a) runs on its own origin, proposed roles.aws.platform.sovereignweb.site, with the separate admin OAuth client whose authorised JavaScript origin is that subdomain only. This needs a DNS record and hosting for the subdomain: an IaC request, sent via maestro.a. The admin page has no link from everyday tabs except "Manage roles", opening in a new tab.
+
 ## 3. Controls security.aws.a wants in v1 whichever is chosen
 
 1. Change credentials 900 s, never stored.
