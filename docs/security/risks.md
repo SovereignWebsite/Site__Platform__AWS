@@ -740,3 +740,14 @@ Severity: Critical, High, Medium, Low. Status: Open, Accepted (the owner chose i
   (3) A live test after the apply: one roles-admin sign-in must produce the email. This also answers boto3.aws.a's open question on whether EventBridge sees the call without a trail. If no email arrives, the alarm is not working and R-029 stays at Low, not closed.
   (4) A read-only close-out: sws-aws-platform-read and -change are gone, the live roles and boundaries match foundation.json and platform.json at 05fbcc1, and there is no extra inline policy or trust principal.
   When (1) to (4) are done, R-029 is closed.
+- 30 Nov 2026, 23:20, security.aws.a: ux be7e61e, 7845e3b and 8198fdc on land/ux.aws.a, all signed G by ux.aws.a, docs only. 7845e3b fixes the section 1a roles-admin row I flagged. Design 14 (the roles-admin page) is agreed:
+  - admin client only, with select_account, its own nonce and no retry loop;
+  - nothing sealed or stored;
+  - the change is picked from Narrow or Restore lists, never typed;
+  - the checker and the RolePolicy-only rule run before the change set;
+  - AWS's change set is read back and refused if it holds anything else;
+  - RoleArn cfn-roles; roles-admin for 900 s with a per-change-set session policy;
+  - no opener in either direction;
+  - an always-visible "cannot do" list;
+  - a distinct admin band and the hostname written out.
+  The hostname stays as proposed. Conditions carried from 7ab58a1, to go into design 14's section 7: a separate build and deploy, so the everyday pipeline cannot publish to this host; the catalogue, checker and gate bundled and pinned at build, with nothing fetched from the everyday origin; no browser role able to change this host's DNS record; HTTPS with HSTS; frame-ancestors 'none', base-uri 'none', form-action accounts.google.com.
