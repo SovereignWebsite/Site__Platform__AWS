@@ -96,6 +96,9 @@ def main(fpath, ppath=None, cpath=None):
             problems.append(f"{ref}: does not deny PassRole on every role but {CFN_ROLE}")
         if name.endswith("-cfn-roles") and sorted(not_actions or []) != ["iam:deleterolepolicy", "iam:getrolepolicy", "iam:putrolepolicy"]:
             problems.append(f"{ref}: does not deny everything but Put, Get and DeleteRolePolicy")
+        if not name.endswith(("-roles-admin", "-stack-update")):  # security.aws.a (bde6165)
+            for need in ("cloudformation:createchangeset", "cloudformation:executechangeset"):
+                if need not in denies: problems.append(f"{ref}: does not deny {need} outright")
         for need in MUST_DENY:
             if name.endswith("-roles-admin") and need == "iam:passrole": continue
             if not any(fnmatch.fnmatchcase(need, d) or need == d for d in denies):

@@ -48,6 +48,7 @@ COMMON_DENIES = [
 
 CFN_ROLE = f"arn:aws:iam::{A}:role/sws-aws-platform-cfn-roles"
 THREE = ["iam:PutRolePolicy", "iam:GetRolePolicy", "iam:DeleteRolePolicy"]
+CHANGE_SET_ROLES = {"roles-admin", "stack-update"}  # stack-update: v3.2, not built yet
 
 def denies_for(role_id):
     """The common denies, with roles-admin's one exception: it may pass the service role, to CloudFormation only,
@@ -65,6 +66,9 @@ def denies_for(role_id):
                         "Resource": "*", "Condition": {"Null": {"cloudformation:RoleArn": "true"}}})
             continue
         out.append(d)
+    if role_id not in CHANGE_SET_ROLES:  # security.aws.a (bde6165): every other boundary denies change sets outright
+        out.append({"Sid": "NeverChangeSets", "Effect": "Deny",
+                    "Action": ["cloudformation:CreateChangeSet", "cloudformation:ExecuteChangeSet"], "Resource": "*"})
     if role_id == "cfn-roles":
         out.append({"Sid": "NothingButTheThree", "Effect": "Deny", "NotAction": THREE, "Resource": "*"})
     return out

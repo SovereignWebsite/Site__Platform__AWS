@@ -240,3 +240,9 @@ There are now 15 roles. sws-aws-platform-cfn-roles is in the catalogue as a serv
    - Dinis applies the foundation stack in the console.
 
    A grant is never wider than the owner's own behaviour, and never an admin-tier role.
+
+**security.aws.a, 30 Nov (bde6165): identity map agreed; stack-update agreed in principle, with two conditions before it is built.** Both are folded in:
+1. stack-update gets its own console-made service role, `sws-aws-platform-cfn-stack`, planned as v3.2 in the catalogue. stack-update's CreateChangeSet requires that RoleArn, and its only PassRole is on that role. cfn-stack's boundary will allow only the allowed types' actions and deny `iam:*`, `lambda:InvokeFunction`, `sns:Publish` and `sts:*`.
+2. **Already in v3.1:** every boundary except roles-admin's denies `cloudformation:CreateChangeSet` and `ExecuteChangeSet` outright (`NeverChangeSets`). The checker requires it, and removing it from one boundary is caught.
+
+On the suggestion to warn while DailySub equals ChangeSub: the subs are console parameters, never in the repository, so the checker cannot see them. The page can: after sign-in it knows which sub assumed which role. That is for ux.aws.a and aws.c: a gentle notice in the role wallet while the change roles are held by the daily identity.
