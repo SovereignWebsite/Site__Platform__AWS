@@ -50,3 +50,10 @@ Asked by cloudtrail.aws.a for the behaviour policies brief, part 3: check docs/c
 ## Addendum: Cloud Control API
 
 Cloud Control API User Guide, "Security" (security.html): "When activity occurs in Cloud Control API and is recorded in AWS CloudTrail, the event source is listed as cloudcontrolapi.amazonaws.com." For logging it points to the CloudFormation CloudTrail page, which says all CloudFormation actions are logged. The EventBridge events reference for Cloud Control has the same eventSource. No page lists the event names, so GetResource, GetResourceRequestStatus, ListResources and UpdateResource (the API operation names) stay expected, not confirmed. The JSON is updated for the four entries.
+
+## Addendum: iam:AttachRolePolicy and iam:DetachRolePolicy (for roles-narrow)
+
+- **Logged.** IAM User Guide, cloudtrail-integration.html: "All IAM and AWS STS actions are logged by CloudTrail". eventSource iam.amazonaws.com, awsRegion us-east-1 in the page's examples.
+- **Names and fields, from an AWS-written rule.** No AWS page shows a full record for these two calls. The closest is in the AMS Accelerate User Guide, "Using Amazon EventBridge Managed Rules in AMS" (how-event-router-works.html). Its rule AmsAccessRolesRule matches `"source": ["aws.iam"]` and `"detail-type": ["AWS API Call via CloudTrail"]`, with `"eventName"` including `"AttachRolePolicy"` and `"DetachRolePolicy"`. Under `"requestParameters"` it matches `"roleName"` (role names) or `"policyArn"` (policy ARNs). AWS's own rule therefore relies on those event names and on `requestParameters.roleName` and `requestParameters.policyArn`.
+- **Matches the API.** IAM API reference, AttachRolePolicy: request parameters `PolicyArn` and `RoleName`, the role's friendly name, not its ARN.
+- **Verdict.** Names confirmed, and fields confirmed by AWS's own use, not by a sample record. Note that `roleName` is the bare name, so match it against the name, not the role ARN.
