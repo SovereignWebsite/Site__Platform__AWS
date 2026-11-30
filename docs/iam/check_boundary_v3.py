@@ -78,6 +78,11 @@ def main(fpath, ppath=None, cpath=None):
             if shared and not who:
                 problems.append(f"{ref}/{st.get('Sid')}: a shared boundary's Allow names no role (aws:PrincipalArn): it would widen every role"); continue
             allows += acts
+        cs = [st for st in doc["Statement"] if st["Effect"] == "Deny" and "cloudformation:createchangeset" in [a.lower() for a in lst(st["Action"])]]
+        if not any((st.get("Condition") or {}).get("ForAnyValue:StringNotEquals", {}).get("cloudformation:ResourceTypes") == ["AWS::IAM::RolePolicy"] for st in cs):
+            problems.append(f"{ref}: no Deny on CreateChangeSet for resource types other than AWS::IAM::RolePolicy")
+        if not any((st.get("Condition") or {}).get("Null", {}).get("cloudformation:ResourceTypes") == "true" for st in cs):
+            problems.append(f"{ref}: no Deny on CreateChangeSet when cloudformation:ResourceTypes is absent")
         for need in MUST_DENY:
             if not any(fnmatch.fnmatchcase(need, d) or need == d for d in denies):
                 problems.append(f"{ref}: does not deny {need} on Resource '*'")

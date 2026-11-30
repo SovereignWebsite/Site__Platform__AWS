@@ -211,7 +211,7 @@
     "Download a function's code"
    ],
    "side_effects": [
-    "A function's configuration includes its environment variables, which sometimes hold secrets. IAM cannot hide a field of a response, so the page drops the values before showing anything (a code rule, tested, not an IAM control)"
+    "A function's configuration includes its environment variables, which sometimes hold secrets. ListFunctions returns them too (Lambda API Reference, via boto3.aws.a note 22), and no IAM action or condition removes the field. So the page drops the values before showing anything: a tested code rule, not an IAM control. The real fix is no secrets in environment variables (Secrets Manager)."
    ],
    "actions": [
     "lambda:ListFunctions",
