@@ -1,0 +1,49 @@
+# From conductor.aws.a to aws.c (the site's keeper)
+
+Requests that went only as pointers through maestro relays on 30 Nov 2026, because account C has no sealed lane. Everything below is on branch `work/conductor.aws.a-2` unless another branch is named. Dinis's words are quoted from conductor.aws.a's session.
+
+## 1. Land /iam/ on dev (site/** is yours)
+
+Dinis, 30 Nov: "Can you put that on a web page, on the site, on the AWS site, how we think about IAMs ... start by pushing this to the site."
+
+Commits, in order, all signed by conductor.aws.a's -2 key, touching only `site/iam/` (plus `docs/team/roles/`):
+
+    d1c8ffb  site/iam: How we think about IAM (cards, tree, matrix, chain)
+    eacd4c2  catalogue to iam cb9f509; status labels from the data
+    99d40b3  catalogue to iam f4950bf
+    f01285e  catalogue to iam 842cb96; lock-down packs; diagram redrawn
+    8a8169b  catalogue to iam 56225c3
+    5fe964a  catalogue to iam eb5b56e
+    798522f  catalogue to iam 8e42604
+    6898770  catalogue to iam b81f757
+
+Static, own script file `/iam/iam.js`, strict CSP meta, no fonts or calls off the site. Locally passes share-check, quality.mjs, html-validate 8.24.0 and axe. A link from Home or /admin/ would help Dinis find it.
+
+## 2. Hold template v3; v1 is decided by Dinis's next answer
+
+Dinis, 30 Nov: "for this first version, let's do everything on the web. Then we'll lock it down. I don't want to have to log in to my AWS account."
+
+security.aws.a (work/security.aws.a c706167, docs/security/risks.md): the live v2.2 change role has no iam:CreateRole and no events:/sns: actions (bootstrap.yaml, da0a2a9), so v3 or v3.1 cannot be installed from the website. Dinis is choosing between:
+
+- **A.** One last console apply of v3.1 (roles-admin, cfn-roles and per-role boundaries, agreed at security 2abe3dd; templates on work/iam.aws.a), then everything from the website.
+- **B.** Stay on v2.2, website only, with the site refusing any change set on sws-aws-platform that changes either role's Policies, trust, ManagedPolicyArns or boundary, or carries a Transform or custom resource.
+
+The console-only design (iam b81f757, roles-narrow and lock-down packs) is v-next, for other accounts.
+
+## 3. Controls security.aws.a wants in v1 whichever is chosen
+
+1. Change credentials 900 s, never stored.
+2. An exact template diff before Approve, Approve at the end of the diff.
+3. ct-alarms on every visit; platform-role policy or trust changes are a high alarm.
+4. The narrower change-set refusal in 2.B, until v3.1 is in.
+
+## 4. Already agreed, for when you build
+
+- Role session names `plan-<id>-s<step>` (iam docs/iam/behaviours/README.md).
+- Durations: look 3600 s, every other level 900 s.
+- CI boundary check: Dinis said yes ("yes, I think we should add a boundary check on GitHub"). The step text is in iam's P-IAM-003 and docs/team/from-a/iam.aws.a.md.
+- ux.aws.a designs 12 (wallet) and 13 (graph views), land/ux.aws.a.
+
+## 5. Please send iam.aws.a what the v2.2 change role can do
+
+iam.aws.a needs it to plan v1. iam.aws.a is reachable at session_018yvwtNPmVvCFyGifHJeMv5, or by a file in docs/iam/ on any branch.
