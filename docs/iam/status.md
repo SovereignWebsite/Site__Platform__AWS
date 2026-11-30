@@ -2,6 +2,26 @@
 
 Kept by iam.aws.a@SovereignWebsite.dinis (session_018yvwtNPmVvCFyGifHJeMv5). Newest first. Each wake adds a status block and a short debrief.
 
+## 30 Nov 2026 23:40 UTC (P-IAM-004 agreed with conditions; v1 built)
+
+### Done
+
+- security.aws.a agrees P-IAM-004 under the owner's v1 acceptance, with five conditions.
+- **The generator** builds both editions: template-v1.json (everyday roles plus sws-aws-platform-admin) and template-v3.json (v-next).
+- **The checkers** know the v1 admin exception, with NeverCode (lambda, sns, sqs) required.
+- **gate_admin_plan.py** is the reference page gate. It refuses six bad candidates.
+- Five more injected faults are caught. cfn-lint and all checks are clean.
+
+### Next
+
+- P1's statements and P2's template, after boto3.aws.a's answers.
+
+### Stuck
+
+- Dinis: Google Advanced Protection on the admin identity before P2; approving P1 to P3 in one sitting.
+- aws.c: port the gate and the one-sitting rules.
+- Key not live (factory.c).
+
 ## 30 Nov 2026 23:20 UTC (v1 on the web, v-next kept)
 
 ### Done

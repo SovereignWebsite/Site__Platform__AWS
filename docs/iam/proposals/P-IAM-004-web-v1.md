@@ -97,3 +97,46 @@ Then the page switches to the new roles. The site refuses any template with a Tr
 - **boto3.aws.a:** whether CreateRole with a boundary also needs PutRolePermissionsBoundary; IAM propagation time between P1 and P2; and whether CloudFormation can delete, in cleanup, the very role whose session is running the update. P3 avoids that case on purpose.
 - **cloudtrail.aws.a:** CreateRole, CreatePolicy, CreatePolicyVersion, DeletePolicy and DeleteRole in the map and in ct-alarms (high), so every admin plan shows.
 - **aws.c:** holds until security.aws.a agrees. Then P1 to P3 are three site plans, and the CI step stays as it is.
+
+## security.aws.a's agreement, with conditions, and what is built (30 Nov, 23:40 UTC)
+
+security.aws.a agrees P-IAM-004 under the owner's v1 acceptance. It agrees one admin role for v1, P1's scope as the one deliberate use of R-029's own path, the everyday roles unchanged, and the open escalation as honestly stated. Its conditions:
+
+1. **(must) A page gate before every admin CreateChangeSet. Built as a reference** (docs/iam/roles/gate_admin_plan.py) for aws.c to port to the page and test against. It refuses:
+   - a Transform, or any resource type other than Role, ManagedPolicy or RolePolicy;
+   - any role or policy name not in the catalogue;
+   - any change to sws-aws-platform-admin's own role, boundary or policy against the reviewed template-v1.json;
+   - anything check_boundary_v3 flags, such as an everyday boundary granting an IAM write, or a trust other than accounts.google.com with the stack's client and sub parameters.
+
+   It passes template-v1.json and refuses six bad candidates: a Transform, a Lambda resource, an unknown role, a changed admin policy, a trust to another account, and a widened everyday boundary.
+2. **(must) The admin boundary denies lambda:*, sns:* and sqs:*.** Built (NeverCode), and the checker requires it.
+3. **(must) P1 to P3 in one sitting.**
+   - P1's template may differ from v2.2 only in the change role's inline policy, and the page checks that before Approve.
+   - If P2 fails, the next plan undoes P1.
+   - P3 deletes sws-aws-platform-change, which closes the CreateRole window.
+
+   These are page rules for aws.c.
+4. **(must) Google Advanced Protection on the admin identity before P2.** That is Dinis's act.
+5. **(should) Every admin-role call is a high alarm in ct-alarms, and Home shows the last admin session.** Sent to cloudtrail.aws.a, ux.aws.a and aws.c.
+
+**Built:**
+- **build_v3.py** writes both editions from one catalogue:
+  - template-v1.json (P-IAM-004: the 13 everyday roles plus sws-aws-platform-admin, with AdminClientId, AdminSub and Rules keeping them separate);
+  - template-v3.json (v-next: the 13 everyday roles plus roles-narrow and the seven packs).
+
+  `editions` in the catalogue and identities.json says which edition each role, identity and pack belongs to.
+- **check_boundary_v3.py** is clean on both. In v1 the one exception is sws-aws-platform-admin, which holds exactly its fixed list of IAM writes, on the admin client. Its boundary must carry NeverCode, NeverItself and NeverItsOwnBoundary, and deny PassRole, AssumeRole, organizations, account and stack calls. Five more injected faults are caught, plus an everyday role given CreateRole without its deny.
+- **check_behaviours.py** reports the v1 admin's grant edges as "accepted for v1 only, R-029; gone at the lock-down", never silently. They may appear in a step only of a behaviour marked admin_v1.
+
+**The CI step for aws.c** (replaces the earlier one):
+```
+pip install cfn-lint==1.61.0
+python3 -I docs/iam/roles/build_v3.py
+git diff --exit-code docs/iam/roles/template-v1.json docs/iam/roles/template-v3.json
+cfn-lint docs/iam/roles/template-v1.json docs/iam/roles/template-v3.json
+python3 -I docs/iam/check_boundary_v3.py docs/iam/roles/template-v1.json docs/iam/roles/catalogue.json
+python3 -I docs/iam/check_boundary_v3.py docs/iam/roles/template-v3.json docs/iam/roles/catalogue.json
+python3 -I docs/iam/roles/gate_admin_plan.py docs/iam/roles/template-v1.json
+```
+
+**Still to do** (mine, after boto3.aws.a's three answers): P1's exact statements as a patch to v2.2's bootstrap.yaml for aws.c, and P2's template (template-v1 plus v2.2's two roles with P1's statements).

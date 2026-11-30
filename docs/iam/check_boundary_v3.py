@@ -14,7 +14,9 @@ every trust is accounts.google.com with aud and sub only, on GoogleClientId; eve
 is deny-only; each RolePolicy names a role of the template and stays inside its boundary; with the catalogue, each
 session-policy shape stays inside its role's slice.
 
-Usage: python3 -I docs/iam/check_boundary_v3.py TEMPLATE [CATALOGUE]
+Usage: python3 -I docs/iam/check_boundary_v3.py TEMPLATE [CATALOGUE]   (template-v1.json or template-v3.json)
+In template-v1.json (P-IAM-004), sws-aws-platform-admin is the one exception: exactly ADMIN_WRITES, on the admin
+client, with ADMIN_MUST_DENY and denies on its own boundary and role.
 Exit 0 when clean. Written by iam.aws.a, 30 Nov 2026.
 """
 import fnmatch, json, os, sys
@@ -25,6 +27,15 @@ ACCOUNT, REGION = "123456789012", "eu-west-2"
 IAM_READ = ("iam:get", "iam:list", "iam:generate", "iam:simulate")
 NARROW_WRITES = {"iam:attachrolepolicy"}  # attach-only: detaching a deny is a grant (security.aws.a, catalogue 0.5)
 PACK_PREFIX = "sws-aws-platform-lockdown-"
+# P-IAM-004 (web-only v1): sws-aws-platform-admin may hold exactly these IAM writes, through CloudFormation, on the
+# platform's names; nothing else may. Its boundary must carry security.aws.a's denies (ADMIN_MUST_DENY, and the
+# NeverItsOwnBoundary and NeverItself statements on its own ARNs).
+ADMIN_WRITES = {"iam:createrole", "iam:putrolepermissionsboundary", "iam:deleterole", "iam:putrolepolicy", "iam:deleterolepolicy",
+                "iam:detachrolepolicy", "iam:deleterolepermissionsboundary", "iam:updaterole", "iam:updateroledescription",
+                "iam:updateassumerolepolicy", "iam:tagrole", "iam:untagrole", "iam:createpolicy", "iam:createpolicyversion",
+                "iam:deletepolicyversion", "iam:deletepolicy"}
+ADMIN_MUST_DENY = ["iam:passrole", "sts:assumerole*", "organizations:*", "account:*", "lambda:*", "sns:*", "sqs:*",
+                   "cloudformation:createstack", "cloudformation:updatestack", "cloudformation:deletestack"]
 MUST_DENY = ["iam:create*", "iam:updateassumerolepolicy", "iam:passrole", "iam:putrolepermissionsboundary",
              "iam:deleterolepermissionsboundary", "iam:createpolicyversion", "iam:setdefaultpolicyversion",
              "iam:deletepolicy", "iam:putrolepolicy", "iam:deleterolepolicy", "iam:createservicelinkedrole",
@@ -76,6 +87,7 @@ def main(tpath, cpath=None):
         size = len("".join(json.dumps(doc, separators=(",", ":")).split()))
         if size > 6144: problems.append(f"{ref}: {size} characters, over 6,144")
         narrow = name.endswith("-roles-narrow")
+        admin = name == "sws-aws-platform-admin"
         allows, denies = [], []
         for st in doc["Statement"]:
             acts = [a.lower() for a in lst(st.get("Action", []))]
@@ -94,10 +106,17 @@ def main(tpath, cpath=None):
                 if not narrow or not got or not set(got) <= set(pack_arns) or not str(pb).endswith(":policy/sws-aws-platform-boundary-*"):
                     problems.append(f"{ref}/{st.get('Sid')}: AttachRolePolicy is allowed only to roles-narrow, only for lockdown pack ARNs on roles with a platform boundary")
             allows += acts
-        for need in MUST_DENY:
+        for need in (ADMIN_MUST_DENY if admin else MUST_DENY):
             if not any(fnmatch.fnmatchcase(need, d) or need == d for d in denies):
                 problems.append(f"{ref}: does not deny {need} on Resource '*'")
-        if not any(st["Effect"] == "Deny" and "iam:attachrolepolicy" in [a.lower() for a in lst(st.get("Action", []))]
+        if admin:
+            own = {st.get("Sid"): st for st in doc["Statement"] if st["Effect"] == "Deny"}
+            if not str((own.get("NeverItsOwnBoundary") or {}).get("Resource", "")).endswith(":policy/sws-aws-platform-boundary-admin"):
+                problems.append(f"{ref}: does not deny changes to its own boundary")
+            if not str((own.get("NeverItself") or {}).get("Resource", "")).endswith(":role/sws-aws-platform-admin") \
+               or not {"iam:putrolepolicy", "iam:updateassumerolepolicy", "iam:putrolepermissionsboundary"} <= {a.lower() for a in lst(own["NeverItself"]["Action"])}:
+                problems.append(f"{ref}: does not deny changes to its own role, policy, boundary or trust")
+        elif not any(st["Effect"] == "Deny" and "iam:attachrolepolicy" in [a.lower() for a in lst(st.get("Action", []))]
                    and str(st.get("Resource", "")).endswith(":role/sws-aws-platform-roles-narrow") for st in doc["Statement"]):
             problems.append(f"{ref}: does not deny Attach/DetachRolePolicy on roles-narrow itself")
         if narrow:
@@ -113,14 +132,16 @@ def main(tpath, cpath=None):
             c = st.get("Condition") or {}
             if st.get("Principal") != {"Federated": "accounts.google.com"} or lst(st.get("Action")) != ["sts:AssumeRoleWithWebIdentity"] \
                or set(c) != {"StringEquals"} or set(c["StringEquals"]) != {"accounts.google.com:aud", "accounts.google.com:sub"} \
-               or c["StringEquals"]["accounts.google.com:aud"] != "REF:GoogleClientId":
+               or c["StringEquals"]["accounts.google.com:aud"] != ("REF:AdminClientId" if admin else "REF:GoogleClientId"):
                 problems.append(f"{name}: trust is not the site's Google client with aud and sub only")
         eff = [k for k in known if matches(k, allows) and not matches(k, denies)]
         for k in eff:
             svc = k.split(":")[0]
-            if (svc == "iam" and not k.startswith(IAM_READ) and not (narrow and k in NARROW_WRITES)) \
-               or svc in ("organizations", "account") or k.startswith("sts:assumerole") \
-               or k in ("cloudformation:createchangeset", "cloudformation:executechangeset", "cloudformation:updatestack", "cloudformation:createstack"):
+            if (svc == "iam" and not k.startswith(IAM_READ) and not (narrow and k in NARROW_WRITES) and not (admin and k in ADMIN_WRITES)) \
+               or svc in ("organizations", "account", "lambda", "sns", "sqs") and (admin or svc in ("organizations", "account")) \
+               or k.startswith("sts:assumerole") \
+               or (not admin and k in ("cloudformation:createchangeset", "cloudformation:executechangeset")) \
+               or k in ("cloudformation:updatestack", "cloudformation:createstack"):
                 problems.append(f"{name}: inline '*' would reach {k}")
         slice_of[name] = allows
         print(f"{name}: inline '*' reaches {len(eff)} actions ({ref}, {size} chars)")

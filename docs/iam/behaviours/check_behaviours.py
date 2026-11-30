@@ -32,6 +32,9 @@ ROLE_SAMPLE = {"${AWS::AccountId}": "123456789012", "${AWS::Region}": "eu-west-2
 # Dinis, 30 Nov 19:20: IAM writes that widen are console-only. The one browser holder of a grant edge is roles-narrow,
 # and only attach-managed-policy, held to the deny-only lockdown packs by exact ARN (check_boundary_v3 proves that).
 NARROW_EDGES = {"roles-narrow": {"attach-managed-policy"}}
+# P-IAM-004: in web-only v1, sws-aws-platform-admin holds grant edges by design (R-029, accepted by the owner for v1).
+# They are reported as accepted, never silently, and may appear in a step only of a behaviour marked admin_v1.
+V1_ACCEPTED = {"admin"}
 # security.aws.a (363e026): each risk level's own ceiling, whatever a role's cap says.
 LEVEL_CEILING = {"look": 3600, "look-sensitive": 900, "change": 900, "change-wide": 900, "admin": 900}
 SESSION_NAME = re.compile(r"^plan-[A-Za-z0-9]{1,40}-s[0-9]{1,2}$")
@@ -88,6 +91,8 @@ def main(print_policies=False, as_json=False, esc_path=DEFAULT_ESCALATION):
 
     def allowed(role_id, role, entry, behaviour=None):
         if entry["kind"] == "secret": return role.get("risk") in ("look-sensitive", "admin")  # got on a press, never stored
+        if role_id in V1_ACCEPTED and role.get("editions") == ["v1"]:
+            return behaviour is None or bool(behaviour.get("admin_v1"))
         if entry["id"] not in NARROW_EDGES.get(role_id, set()): return False
         return behaviour is None or bool(behaviour.get("narrows"))
 
@@ -142,7 +147,8 @@ def main(print_policies=False, as_json=False, esc_path=DEFAULT_ESCALATION):
 
     if as_json:
         print(json.dumps({"ok": not problems, "steps": results, "role_edges": holders}, indent=1)); return 1 if problems else 0
-    for rid, ids in holders.items(): print(f"role {rid} holds: {', '.join(ids)}")
+    for rid, ids in holders.items():
+        print(f"role {rid} holds: {', '.join(ids)}" + ("  (accepted for v1 only, R-029; gone at the lock-down)" if rid in V1_ACCEPTED else ""))
     for x in problems: print("PROBLEM", x)
     print("clean" if not problems else f"{len(problems)} problem(s)")
     return 1 if problems else 0
