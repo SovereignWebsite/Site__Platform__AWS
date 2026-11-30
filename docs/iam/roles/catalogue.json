@@ -1227,7 +1227,7 @@
     }
    ],
    "trust": "service",
-   "note": "The trust names cloudformation.amazonaws.com with aws:SourceAccount and aws:SourceArn (security.aws.a's confused-deputy guard). boto3.aws.a note 09: those keys are documented for registry roles and StackSets, not for a stack's service role, and the trust fails closed if they are not sent. The real-account test stack confirms it; if they are not sent, roles-admin cannot run, which is safe and recoverable in the console."
+   "note": "The trust names cloudformation.amazonaws.com with aws:SourceAccount and aws:SourceArn (security.aws.a's confused-deputy guard). boto3.aws.a note 09: those keys are documented for registry roles and StackSets, not for a stack's service role, and the trust fails closed if they are not sent. The real-account test stack confirms it; if they are not sent, roles-admin cannot run, which is safe and recoverable in the console. security.aws.a's ruling (30 Nov): keep both keys for the test stack; if CloudFormation does not send them for a stack's service role, drop them without a further review, and record the result here."
   }
  ]
 }

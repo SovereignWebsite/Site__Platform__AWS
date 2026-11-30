@@ -198,3 +198,8 @@ There are now 15 roles. sws-aws-platform-cfn-roles is in the catalogue as a serv
    - roles-admin's boundary denies PassRole on every other role;
    - cfn-roles' trust carries both keys.
    Five negative tests, one per rule, are caught. cfn-lint is clean.
+
+**security.aws.a, 30 Nov ~17:50 UTC: v3.1 agreed (cecc0ea verified).** Ruling on the trust-key flag:
+- cfn-roles keeps aws:SourceAccount and aws:SourceArn for the test stack.
+- If the test shows CloudFormation does not send them for a stack's service role, drop them without asking again. The cross-account confused deputy is already closed: PassRole works only within the account, and only roles-admin may pass cfn-roles.
+- Record the result either way, in this file and in the catalogue's cfn-roles note.
