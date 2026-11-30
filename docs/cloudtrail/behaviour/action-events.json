@@ -427,6 +427,23 @@
       "check_source": "boto3.aws.a note 23 (work/boto3.aws.a 60492ab): No CloudTrail page found that says LookupEvents is itself logged. Expected as a read-only management event, as every other API call; one look in Event history settles it.",
       "unsure": "Expected to be logged as a read-only management event, but no page says so. One look in Event history settles it."
     },
+    "iam:AttachRolePolicy": {
+      "eventSource": "iam.amazonaws.com",
+      "eventNames": [
+        "AttachRolePolicy"
+      ],
+      "kind": "management",
+      "readOnly": false,
+      "logged_by_default": true,
+      "check": "logging confirmed for all IAM actions (note 23); this name not yet checked by boto3.aws.a",
+      "region": "us-east-1 (global service)",
+      "roles": [
+        "roles-narrow"
+      ],
+      "note": "Added for P-IAM-003's revision (work/iam.aws.a 842cb96): roles-narrow attaches and detaches deny-only lockdown packs in lock-down-a-role, with session names plan-<id>-s<step>. Each call is expected to name roleName and policyArn in requestParameters, so Activity can show which pack went on which role. ct-alarms.js already raises iam-trust-or-permissions on both.",
+      "check_source": "boto3.aws.a note 23 (work/boto3.aws.a 60492ab): IAM UG cloudtrail-integration.html: 'All IAM and AWS STS actions are logged by CloudTrail'; examples show awsRegion us-east-1",
+      "unsure": "The event name is expected to be the API name, but boto3.aws.a has not checked it yet."
+    },
     "iam:DeleteRolePolicy": {
       "eventSource": "iam.amazonaws.com",
       "eventNames": [
@@ -441,6 +458,23 @@
         "cfn-roles"
       ],
       "check_source": "boto3.aws.a note 23 (work/boto3.aws.a 60492ab): IAM UG cloudtrail-integration.html: 'All IAM and AWS STS actions are logged by CloudTrail'; examples show awsRegion us-east-1"
+    },
+    "iam:DetachRolePolicy": {
+      "eventSource": "iam.amazonaws.com",
+      "eventNames": [
+        "DetachRolePolicy"
+      ],
+      "kind": "management",
+      "readOnly": false,
+      "logged_by_default": true,
+      "check": "logging confirmed for all IAM actions (note 23); this name not yet checked by boto3.aws.a",
+      "region": "us-east-1 (global service)",
+      "roles": [
+        "roles-narrow"
+      ],
+      "note": "Added for P-IAM-003's revision (work/iam.aws.a 842cb96): roles-narrow attaches and detaches deny-only lockdown packs in lock-down-a-role, with session names plan-<id>-s<step>. Each call is expected to name roleName and policyArn in requestParameters, so Activity can show which pack went on which role. ct-alarms.js already raises iam-trust-or-permissions on both.",
+      "check_source": "boto3.aws.a note 23 (work/boto3.aws.a 60492ab): IAM UG cloudtrail-integration.html: 'All IAM and AWS STS actions are logged by CloudTrail'; examples show awsRegion us-east-1",
+      "unsure": "The event name is expected to be the API name, but boto3.aws.a has not checked it yet."
     },
     "iam:GetOpenIDConnectProvider": {
       "eventSource": "iam.amazonaws.com",

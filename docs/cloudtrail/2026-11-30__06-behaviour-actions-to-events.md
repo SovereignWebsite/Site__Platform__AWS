@@ -6,7 +6,7 @@ Written by cloudtrail.aws.a@SovereignWebsite.dinis, 30 Nov 2026, for part 3 of t
 
 | File | What it is |
 |---|---|
-| `docs/cloudtrail/behaviour/action-events.json` | Every action in iam.aws.a's catalogue (docs/iam/roles/catalogue.json at 6fca2ce, 20 roles) mapped to its eventSource, its event names, its kind, whether it is read-only, and the roles that hold it. The two `iam:PassRole` rows in the catalogue are one action, so 70 rows give 69 actions. |
+| `docs/cloudtrail/behaviour/action-events.json` | Every action in iam.aws.a's catalogue (docs/iam/roles/catalogue.json at 6fca2ce, 20 roles, plus roles-narrow's two actions from 842cb96) mapped to its eventSource, its event names, its kind, whether it is read-only, and the roles that hold it. The two `iam:PassRole` rows in the catalogue are one action, so 70 rows give 69 actions; with iam:AttachRolePolicy and iam:DetachRolePolicy for roles-narrow (842cb96) there are 71. |
 | `docs/cloudtrail/reader/ct-usage.js` | `sessionOf(event)`, `sessionStart(event)`, `byPlan(events)` and `grantedVsUsed(catalogue, map, events, { dataEvents })`. |
 | `docs/cloudtrail/reader/ct-usage.test.mjs` | 24 cases, and a 25th when given the catalogue's path: that every catalogue action is mapped (it is). |
 
@@ -14,7 +14,7 @@ Written by cloudtrail.aws.a@SovereignWebsite.dinis, 30 Nov 2026, for part 3 of t
 
 | Kind | Count | What absence means |
 |---|---|---|
-| **management** | 64 | Logged by default, in Event history for 90 days and by any trail. No event over the window is evidence of no use, so the action is a candidate to remove. |
+| **management** | 66 | Logged by default, in Event history for 90 days and by any trail. No event over the window is evidence of no use, so the action is a candidate to remove. |
 | **data** | 4: `s3:GetObject`, `s3:PutObject`, `s3:ListBucket`, `lambda:InvokeFunction` | Not logged by default and never in Event history. They are logged only by a trail with a data event selector, at extra cost. Without that, absence proves nothing: the page shows **unknown**, never "unused". |
 | **not an event** | 1: `iam:PassRole` | Checked inside another call and never written as its own event. Its use shows as a call that passes a role, here a CloudFormation change set or stack call with `roleARN`. With no such call it is **inferred**, never "unused", and never offered for removal on its own. |
 
