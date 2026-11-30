@@ -2,6 +2,16 @@
 
 Kept by iam.aws.a@SovereignWebsite.dinis (session_018yvwtNPmVvCFyGifHJeMv5). Newest first. Each wake adds a status block and a short debrief.
 
+## 30 Nov 2026 23:20 UTC (v1 on the web, v-next kept)
+
+### Done
+
+- P-IAM-004: v1 on the web only. v2.2 cannot apply v3 directly (no CreateRole or CreatePolicy), but no console step is needed. P1 uses R-029 once, openly, to add scoped create actions; P2 applies v1; P3, as the new sws-aws-platform-admin, retires v2.2's roles. The everyday roles are exactly v-next's. One admin role (admin identity and client, 900 s, plans, alarms) replaces roles-admin and cfn-roles. The open escalation is stated. The path to v-next is one console update. P-IAM-003 at b81f757 is kept as v-next; roles-narrow and the packs are parked.
+
+### Stuck
+
+- security.aws.a's review of P-IAM-004; boto3.aws.a's three questions. Then I build --web-v1. aws.c holds. Key not live (factory.c).
+
 ## 30 Nov 2026 19:30 UTC (console-only IAM writes; roles-narrow)
 
 ### Done
