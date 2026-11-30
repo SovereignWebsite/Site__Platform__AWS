@@ -751,3 +751,12 @@ Severity: Critical, High, Medium, Low. Status: Open, Accepted (the owner chose i
   - an always-visible "cannot do" list;
   - a distinct admin band and the hostname written out.
   The hostname stays as proposed. Conditions carried from 7ab58a1, to go into design 14's section 7: a separate build and deploy, so the everyday pipeline cannot publish to this host; the catalogue, checker and gate bundled and pinned at build, with nothing fetched from the everyday origin; no browser role able to change this host's DNS record; HTTPS with HSTS; frame-ancestors 'none', base-uri 'none', form-action accounts.google.com.
+- 30 Nov 2026, 23:21, security.aws.a: admin subdomain IaC (a.factory, SovereignWebsite__IaC 653c404, not pushed, read from a.conductor.aws's summary only). Confirmed:
+  - a new repository, Site__Platform__AWS__Roles;
+  - roles.aws.platform.sovereignweb.site with CNAME, Pages and certificate;
+  - no wildcard records.
+  On a.factory's four points:
+  (1) Right: a different origin but the same site, because sovereignweb.site is not on the Public Suffix List. Both sites keep setting no cookies at all, never with Domain=sovereignweb.site. That becomes a rule in both repositories' checks.
+  (2) Pages cannot send frame-ancestors or X-Frame-Options, and a meta CSP ignores frame-ancestors. Accepted: a fail-closed framing check. The page loads with every control hidden by CSS (no inline style needed: a class in the stylesheet). The script reveals them only when window.top === window.self, and otherwise shows only "This page cannot run inside another page." It checks again before Approve. It never tries to break out of the frame; it just refuses to act. A sandboxed frame without scripts then shows nothing usable. The meta CSP keeps the other directives. Proper headers would need different hosting, which can come later.
+  (3) A certificate lag is acceptable. The page is unusable over HTTP: Enforce HTTPS is on, and the page refuses to sign in unless location.protocol is https:.
+  (4) Fine. My separate-deploy condition is met by the new repository, provided no everyday-site agent or pipeline has write access to it (the ABP may_change and the deploy keys).
