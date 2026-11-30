@@ -93,6 +93,23 @@ eq(AL.run(R.read({ Records: [...quiet, put(PUB, "templates/v.yaml")] }).events, 
 eq(ids([...quiet, s3("GetObject", TB, { eventCategory: "Data", readOnly: true, requestParameters: { bucketName: TB, key: "templates/v.yaml" } })]), [], "reads are quiet");
 
 // the R-008 story as the attack pack would play it: three alarms, newest first, each with its events and words
+// planned lockdowns (P-IAM-003, iam.aws.a 842cb96): a notice only with an approved step and that step's own key
+const NARROW = "sws-aws-platform-roles-narrow", STEP = "plan-7f3a9c-s2";
+const signin = (name, key, role) => rec({ eventSource: "sts.amazonaws.com", eventName: "AssumeRoleWithWebIdentity", userIdentity: { type: "WebIdentityUser", userName: "owner" },
+  requestParameters: { roleArn: "arn:aws:iam::" + A + ":role/" + (role || NARROW), roleSessionName: name }, responseElements: { credentials: { accessKeyId: key } } });
+const asNarrow = (name, key) => ({ type: "AssumedRole", arn: "arn:aws:sts::" + A + ":assumed-role/" + NARROW + "/" + name, accessKeyId: key,
+  sessionContext: { sessionIssuer: { type: "Role", userName: NARROW, arn: "arn:aws:iam::" + A + ":role/" + NARROW } } });
+const attach = (name, key, action) => rec({ eventName: action || "AttachRolePolicy", userIdentity: asNarrow(name, key),
+  requestParameters: { roleName: "sws-aws-platform-change", policyArn: "arn:aws:iam::" + A + ":policy/sws-aws-platform-lockdown-change" } });
+const lock = (recs, steps) => AL.run(R.read({ Records: recs }).events, { approvedSteps: steps }).map((a) => a.rule + ":" + a.level).sort();
+eq(lock([...quiet, signin(STEP, "ASIASTEP2"), attach(STEP, "ASIASTEP2")], [STEP]), ["planned-lockdown:low"], "approved step, its own key: a notice");
+eq(lock([...quiet, signin(STEP, "ASIASTEP2"), attach(STEP, "ASIASTEP2")], []), ["iam-trust-or-permissions:high"], "step not approved: high");
+eq(lock([...quiet, attach(STEP, "ASIASTEP2")], [STEP]), ["iam-trust-or-permissions:high"], "no sign-in in the read: high, the safe side");
+eq(lock([...quiet, signin(STEP, "ASIASTEP2"), attach(STEP, "ASIAOTHER")], [STEP]), ["iam-trust-or-permissions:high"], "the name matches but the key is another: high");
+eq(lock([...quiet, signin(STEP, "ASIASTEP2", "sws-aws-platform-change"), attach(STEP, "ASIASTEP2")], [STEP]), ["iam-trust-or-permissions:high"], "the step's sign-in was for another role: high");
+eq(lock([...quiet, signin(STEP, "ASIASTEP2"), attach(STEP, "ASIASTEP2", "DetachRolePolicy")], [STEP]), ["iam-trust-or-permissions:high"], "a detach is always high");
+eq(lock([...quiet, signin("plan-7f3a9c", "ASIAPLAN"), attach("plan-7f3a9c", "ASIAPLAN")], ["plan-7f3a9c"]), ["iam-trust-or-permissions:high"], "a plan name without a step is not a step");
+
 const story = [...quiet,
   rec({ eventSource: "cloudformation.amazonaws.com", awsRegion: "eu-west-2", eventName: "CreateChangeSet", eventTime: "2026-11-22T12:00:00Z", sourceIPAddress: "198.51.100.66", requestParameters: { stackName: "sws-aws-platform", changeSetName: "x" } }),
   rec({ eventSource: "cloudformation.amazonaws.com", awsRegion: "eu-west-2", eventName: "ExecuteChangeSet", eventTime: "2026-11-22T12:01:00Z", sourceIPAddress: "198.51.100.66", requestParameters: { stackName: "sws-aws-platform", changeSetName: "x" } }),
@@ -101,5 +118,5 @@ const got = alarms(story);
 eq(got.map((a) => a.rule), ["iam-trust-or-permissions", "hub-stack-change-applied", "new-network"], "R-008 story, newest first");
 if (got.some((a) => !a.words || !a.events.length || !a.level)) fail("alarm without words, events or level");
 eq(got[2].events[0].action, "CreateChangeSet", "new-network names the first call from that network");
-eq(AL.rules.length, 10, "ten rules listed");
-console.log("ok ct-alarms: 10 rules, 64 cases (21 for R-021, 23 for the templates bucket), R-008 story gives 3 alarms newest first");
+eq(AL.rules.length, 11, "eleven rules listed");
+console.log("ok ct-alarms: 11 rules, 71 cases (21 for R-021, 23 for the templates bucket, 7 for planned lockdowns), R-008 story gives 3 alarms newest first");

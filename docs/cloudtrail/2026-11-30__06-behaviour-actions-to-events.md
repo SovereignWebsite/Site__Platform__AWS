@@ -68,3 +68,14 @@ Every entry in the map now carries boto3.aws.a's `check` and its `check_source`.
 - `s3:ListTagsForResource` stays. Cloud Control's AWS::S3::Bucket read handler calls it with the caller's credentials, so the S3 browser needs it. iam.aws.a will drop it if a real-account test shows the read works without it.
 - The calls the handler makes appear as the role's own events, with `invokedBy` cloudcontrolapi.amazonaws.com, so grantedVsUsed counts them as use.
 - PassRole is inferred, and the four data events are unknown, never unused; the README records both.
+
+## Planned lockdowns: notice or alarm (ct-alarms.js rule planned-lockdown)
+
+From iam.aws.a, recorded in P-IAM-003 (842cb96). roles-narrow attaches deny-only lockdown packs and is attach-only, at security.aws.a's condition.
+- **Notice (low), rule planned-lockdown:** an AttachRolePolicy on a platform role where:
+  - the session name is an approved plan step, `plan-<id>-s<step>`, given as `run(events, { approvedSteps })`;
+  - the call's accessKeyId was issued by an AssumeRoleWithWebIdentity in the same read, for that step name and the same role.
+- **High alarm, rule iam-trust-or-permissions:** any other AttachRolePolicy on a platform role. That includes the case where the step's sign-in is not in the read: then the page cannot prove the key, so it takes the safe side.
+- **Always high:** any DetachRolePolicy. Only the console should make one.
+
+Tests: 7 cases in ct-alarms.test.mjs (now 11 rules, 71 cases).

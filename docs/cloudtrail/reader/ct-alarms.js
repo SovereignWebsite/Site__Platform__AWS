@@ -29,10 +29,26 @@
     return e.service === "s3" && TRAIL_BUCKET_CHANGES[e.action] === 1 && names(e, "bucket").some(function (b) { return TRAIL_BUCKET.test(b) || ctx.trailBuckets[b] === 1; });
   }
 
+  // A planned lockdown (P-IAM-003, iam.aws.a 842cb96): an AttachRolePolicy made in an approved plan step's session.
+  // The session name alone is not proof (the token holder picks it), so the call's accessKeyId must be one that an
+  // AssumeRoleWithWebIdentity in the same read issued for that step name and that role. ctx.stepKeys holds those.
+  // Without that sign-in in the read, the call stays a high alarm (the safe side). DetachRolePolicy is never planned:
+  // roles-narrow is attach-only, so a detach is always high.
+  function plannedLockdown(e, ctx) {
+    if (e.service !== "iam" || e.action !== "AttachRolePolicy" || e.failed) return false;
+    var u = (e.raw && e.raw.userIdentity) || {}, m = /^arn:aws:sts::\d{12}:assumed-role\/([^/]+)\/(.+)$/.exec(u.arn || "");
+    if (u.type !== "AssumedRole" || !m || !u.accessKeyId) return false;
+    var k = ctx.stepKeys[m[2]];
+    return !!k && k[u.accessKeyId] === m[1];
+  }
+
   var RULES = [
     { id: "iam-trust-or-permissions", level: "high",
       words: "Someone changed who may use, or what may be done by, the hub's roles or the DNS role.",
-      match: function (e) { return !e.failed && hubRoles(e); } },
+      match: function (e, ctx) { return !e.failed && hubRoles(e) && !plannedLockdown(e, ctx); } },
+    { id: "planned-lockdown", level: "low",
+      words: "A deny-only lockdown policy was attached to a role in an approved plan step, by that step's own sign-in.",
+      match: function (e, ctx) { return hubRoles(e) && plannedLockdown(e, ctx); } },
     { id: "hub-stack-change-applied", level: "high",
       words: "The hub's own stack was changed or deleted (R-008: a change set can rewrite the change role).",
       match: function (e) { return !e.failed && hubStack(e); } },
@@ -98,9 +114,17 @@
 
   // Returns alarms, newest first: { rule, level, words, events, time }. Levels: high, medium, low (a notice).
   // opts.templatesPublisher: the role allowed to publish Vault templates (ARN or role name).
+  // opts.approvedSteps: session names of approved plan steps, plan-<id>-s<step>, from the site's approvals.
   function run(events, opts) {
     opts = opts || {};
-    var alarms = [], ctx = { trailBuckets: Object.create(null), templatesPublisher: opts.templatesPublisher || "sws-vault-templates-publisher" };
+    var alarms = [], ctx = { trailBuckets: Object.create(null), templatesPublisher: opts.templatesPublisher || "sws-vault-templates-publisher", stepKeys: Object.create(null) };
+    var approved = set((opts.approvedSteps || []).filter(function (n) { return /^plan-[A-Za-z0-9]{1,40}-s[0-9]{1,3}$/.test(n); }));
+    events.forEach(function (e) {
+      if (e.service !== "sts" || e.action !== "AssumeRoleWithWebIdentity" || e.failed) return;
+      var p = (e.raw && e.raw.requestParameters) || {}, c = e.raw && e.raw.responseElements && e.raw.responseElements.credentials;
+      if (approved[p.roleSessionName] !== 1 || typeof p.roleArn !== "string" || !c || typeof c.accessKeyId !== "string") return;
+      (ctx.stepKeys[p.roleSessionName] = ctx.stepKeys[p.roleSessionName] || Object.create(null))[c.accessKeyId] = p.roleArn.split("/").pop();
+    });
     events.forEach(function (e) { var b = e.service === "cloudtrail" && e.raw && e.raw.requestParameters && e.raw.requestParameters.s3BucketName; if (typeof b === "string") ctx.trailBuckets[b] = 1; });
     RULES.forEach(function (r) {
       var groups = r.group ? r.group(events) : events.filter(function (e) { return r.match(e, ctx); }).map(function (e) { return [e]; });
