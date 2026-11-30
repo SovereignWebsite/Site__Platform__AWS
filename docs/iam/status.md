@@ -2,6 +2,20 @@
 
 Kept by iam.aws.a@SovereignWebsite.dinis (session_018yvwtNPmVvCFyGifHJeMv5). Newest first. Each wake adds a status block and a short debrief.
 
+## 30 Nov 2026 23:55 UTC (the three v1 plans)
+
+### Done
+
+- **boto3.aws.a's note 25 is in:** boundaries pinned (no DeleteRolePermissionsBoundary for the admin; only platform boundaries); P1 minimal; retry on AccessDenied in P2; P3's separate role confirmed.
+- **build_v1_plans.py** writes P1 and P2 from dev's v2.2 bootstrap.yaml (f2f8416) and checks the one-sitting rules. P1's change role covers every create permission P2 needs.
+- cfn-lint and all checks are clean.
+
+### Stuck
+
+- Dinis: Advanced Protection on the admin identity; the sitting itself (P1 to P3).
+- aws.c: port the gate, the one-sitting rules and the retry.
+- Key not live (factory.c).
+
 ## 30 Nov 2026 23:40 UTC (P-IAM-004 agreed with conditions; v1 built)
 
 ### Done

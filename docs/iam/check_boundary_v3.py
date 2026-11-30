@@ -31,10 +31,10 @@ PACK_PREFIX = "sws-aws-platform-lockdown-"
 # platform's names; nothing else may. Its boundary must carry security.aws.a's denies (ADMIN_MUST_DENY, and the
 # NeverItsOwnBoundary and NeverItself statements on its own ARNs).
 ADMIN_WRITES = {"iam:createrole", "iam:putrolepermissionsboundary", "iam:deleterole", "iam:putrolepolicy", "iam:deleterolepolicy",
-                "iam:detachrolepolicy", "iam:deleterolepermissionsboundary", "iam:updaterole", "iam:updateroledescription",
+                "iam:detachrolepolicy", "iam:updaterole", "iam:updateroledescription",
                 "iam:updateassumerolepolicy", "iam:tagrole", "iam:untagrole", "iam:createpolicy", "iam:createpolicyversion",
                 "iam:deletepolicyversion", "iam:deletepolicy"}
-ADMIN_MUST_DENY = ["iam:passrole", "sts:assumerole*", "organizations:*", "account:*", "lambda:*", "sns:*", "sqs:*",
+ADMIN_MUST_DENY = ["iam:passrole", "iam:deleterolepermissionsboundary", "sts:assumerole*", "organizations:*", "account:*", "lambda:*", "sns:*", "sqs:*",
                    "cloudformation:createstack", "cloudformation:updatestack", "cloudformation:deletestack"]
 MUST_DENY = ["iam:create*", "iam:updateassumerolepolicy", "iam:passrole", "iam:putrolepermissionsboundary",
              "iam:deleterolepermissionsboundary", "iam:createpolicyversion", "iam:setdefaultpolicyversion",

@@ -140,3 +140,21 @@ python3 -I docs/iam/roles/gate_admin_plan.py docs/iam/roles/template-v1.json
 ```
 
 **Still to do** (mine, after boto3.aws.a's three answers): P1's exact statements as a patch to v2.2's bootstrap.yaml for aws.c, and P2's template (template-v1 plus v2.2's two roles with P1's statements).
+
+## The three plans, generated (30 Nov, 23:55 UTC), with boto3.aws.a's note 25
+
+**boto3.aws.a, note 25 (c4c9a13):**
+1. **CreateRole with a boundary needs only iam:CreateRole.** The boundary is gated by `iam:PermissionsBoundary` on it. So P1 drops the boundary actions.
+   - To pin boundaries for good, the admin no longer holds DeleteRolePermissionsBoundary: its boundary denies it.
+   - The admin's CreateRole and PutRolePermissionsBoundary are denied for any boundary other than `sws-aws-platform-boundary-*`, or none.
+2. **No propagation figure is documented.** Plan 2 retries on AccessDenied (5, 10, 20, 40, 80 s), and the page shows "IAM still applying", not an error (for aws.c).
+3. **Deleting the running session's own role** would leave a half-deleted role outside the stack, with its trust intact, and the update still marked complete. P3's separate role is right.
+
+**cloudtrail.aws.a (aae0112):** every IAM write by sws-aws-platform-admin raises a high alarm, whatever the target. Each alarm carries `plans: [{plan, step, cloudformation}]` from the session name. With no service role in v1, CloudFormation's calls carry the admin's `plan-<id>-s<step>`.
+
+**Generated:** `python3 -I docs/iam/roles/build_v1_plans.py <dev's site/cloudformation/bootstrap.yaml>` writes `docs/iam/roles/v1-plans/p1.json` and `p2.json`. They are built from bootstrap.yaml at blob f2f8416 (v2.2). Both pass cfn-lint, and the script checks the one-sitting rules:
+- **P1** differs from v2.2 only in sws-aws-platform-change's self-update policy. It gains two statements: CreateRole (only with a platform boundary) and the platform-policy actions, both via CloudFormation. It holds no DeleteRole.
+- **P2** is exactly template-v1.json plus v2.2's two roles as P1 leaves them, with v2.2's GoogleSub and outputs. Checked: P1's change role holds every IAM action CloudFormation's create handlers need for P2's new resources (CreatePolicy, CreateRole, GetRole, GetRolePolicy, PutRolePolicy).
+- **P3** is template-v1.json, run as sws-aws-platform-admin, through the page gate.
+
+If v2.2's bootstrap.yaml changes before the sitting, rerun the script.

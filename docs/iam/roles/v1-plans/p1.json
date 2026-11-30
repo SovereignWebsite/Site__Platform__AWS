@@ -1,0 +1,356 @@
+{
+ "AWSTemplateFormatVersion": "2010-09-09",
+ "Description": "SovereignWebsite AWS platform v2.3, P-IAM-004 plan 1 of 3 (bootstrap): v2.2 with only the change role's self-update policy grown to create bounded platform roles and platform policies, via CloudFormation. R-029's own path, used once; plans 2 and 3 follow in the same sitting.",
+ "Parameters": {
+  "GoogleClientId": {
+   "Type": "String",
+   "Description": "The OAuth client ID (Web) of the AWS platform site, ending .apps.googleusercontent.com",
+   "AllowedPattern": "^[0-9A-Za-z-]+\\.apps\\.googleusercontent\\.com$"
+  },
+  "GoogleSub": {
+   "Type": "String",
+   "Description": "The owner's Google account subject (the numeric \"sub\" the site shows after sign-in; not a secret)",
+   "AllowedPattern": "^[0-9]{5,40}$"
+  }
+ },
+ "Resources": {
+  "PlatformRead": {
+   "Type": "AWS::IAM::Role",
+   "Properties": {
+    "RoleName": "sws-aws-platform-read",
+    "Description": "Read-only view of this account from the AWS platform site, the owner's Google sign-in only",
+    "MaxSessionDuration": 3600,
+    "AssumeRolePolicyDocument": {
+     "Version": "2012-10-17",
+     "Statement": [
+      {
+       "Effect": "Allow",
+       "Principal": {
+        "Federated": "accounts.google.com"
+       },
+       "Action": "sts:AssumeRoleWithWebIdentity",
+       "Condition": {
+        "StringEquals": {
+         "accounts.google.com:aud": {
+          "Ref": "GoogleClientId"
+         },
+         "accounts.google.com:sub": {
+          "Ref": "GoogleSub"
+         }
+        }
+       }
+      }
+     ]
+    },
+    "ManagedPolicyArns": [
+     "arn:aws:iam::aws:policy/job-function/ViewOnlyAccess",
+     "arn:aws:iam::aws:policy/SecurityAudit"
+    ],
+    "Policies": [
+     {
+      "PolicyName": "costs-read",
+      "PolicyDocument": {
+       "Version": "2012-10-17",
+       "Statement": [
+        {
+         "Sid": "BudgetsAndCostExplorerRead",
+         "Effect": "Allow",
+         "Action": [
+          "budgets:ViewBudget",
+          "budgets:DescribeBudgetAction",
+          "budgets:DescribeBudgetActionsForAccount",
+          "ce:GetCostAndUsage",
+          "ce:GetCostForecast",
+          "ce:GetDimensionValues"
+         ],
+         "Resource": "*"
+        }
+       ]
+      }
+     },
+     {
+      "PolicyName": "s3-browse",
+      "PolicyDocument": {
+       "Version": "2012-10-17",
+       "Statement": [
+        {
+         "Sid": "S3ListAndOpen",
+         "Effect": "Allow",
+         "Action": [
+          "s3:Get*",
+          "s3:List*"
+         ],
+         "Resource": "*"
+        },
+        {
+         "Sid": "CloudControlListBuckets",
+         "Effect": "Allow",
+         "Action": [
+          "cloudformation:ListResources",
+          "cloudformation:GetResource"
+         ],
+         "Resource": "*"
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  "PlatformChange": {
+   "Type": "AWS::IAM::Role",
+   "Properties": {
+    "RoleName": "sws-aws-platform-change",
+    "Description": "The changes the owner approves on the AWS platform site; grows only by a reviewed change to this template",
+    "MaxSessionDuration": 3600,
+    "AssumeRolePolicyDocument": {
+     "Version": "2012-10-17",
+     "Statement": [
+      {
+       "Effect": "Allow",
+       "Principal": {
+        "Federated": "accounts.google.com"
+       },
+       "Action": "sts:AssumeRoleWithWebIdentity",
+       "Condition": {
+        "StringEquals": {
+         "accounts.google.com:aud": {
+          "Ref": "GoogleClientId"
+         },
+         "accounts.google.com:sub": {
+          "Ref": "GoogleSub"
+         }
+        }
+       }
+      }
+     ]
+    },
+    "Policies": [
+     {
+      "PolicyName": "dns-role-trust-only",
+      "PolicyDocument": {
+       "Version": "2012-10-17",
+       "Statement": [
+        {
+         "Sid": "TheDnsRoleTrustPolicy",
+         "Effect": "Allow",
+         "Action": [
+          "iam:GetRole",
+          "iam:UpdateAssumeRolePolicy"
+         ],
+         "Resource": {
+          "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:role/sovereignwebsite-factory-dns"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "PolicyName": "s3-cors",
+      "PolicyDocument": {
+       "Version": "2012-10-17",
+       "Statement": [
+        {
+         "Sid": "BucketCorsThroughCloudControl",
+         "Effect": "Allow",
+         "Action": [
+          "s3:Get*",
+          "s3:List*",
+          "s3:PutBucketCORS",
+          "cloudformation:GetResource",
+          "cloudformation:ListResources",
+          "cloudformation:UpdateResource",
+          "cloudformation:GetResourceRequestStatus"
+         ],
+         "Resource": "*"
+        }
+       ]
+      }
+     },
+     {
+      "PolicyName": "dns-zones",
+      "PolicyDocument": {
+       "Version": "2012-10-17",
+       "Statement": [
+        {
+         "Sid": "CreatePublicHostedZones",
+         "Effect": "Allow",
+         "Action": "route53:CreateHostedZone",
+         "Resource": "*"
+        },
+        {
+         "Sid": "RecordsOfFourTypes",
+         "Effect": "Allow",
+         "Action": "route53:ChangeResourceRecordSets",
+         "Resource": "arn:aws:route53:::hostedzone/*",
+         "Condition": {
+          "ForAllValues:StringEquals": {
+           "route53:ChangeResourceRecordSetsRecordTypes": [
+            "NS",
+            "A",
+            "CNAME",
+            "TXT"
+           ],
+           "route53:ChangeResourceRecordSetsActions": [
+            "CREATE",
+            "UPSERT",
+            "DELETE"
+           ]
+          }
+         }
+        },
+        {
+         "Sid": "ReadBackWhatChanged",
+         "Effect": "Allow",
+         "Action": [
+          "route53:GetChange",
+          "route53:GetHostedZone",
+          "route53:ListHostedZones",
+          "route53:ListResourceRecordSets"
+         ],
+         "Resource": "*"
+        }
+       ]
+      }
+     },
+     {
+      "PolicyName": "self-update",
+      "PolicyDocument": {
+       "Version": "2012-10-17",
+       "Statement": [
+        {
+         "Sid": "ThisStackOnly",
+         "Effect": "Allow",
+         "Action": [
+          "cloudformation:DescribeStacks",
+          "cloudformation:DescribeStackEvents",
+          "cloudformation:GetTemplate",
+          "cloudformation:GetTemplateSummary",
+          "cloudformation:CreateChangeSet",
+          "cloudformation:DescribeChangeSet",
+          "cloudformation:ExecuteChangeSet",
+          "cloudformation:DeleteChangeSet"
+         ],
+         "Resource": {
+          "Fn::Sub": "arn:aws:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/sws-aws-platform/*"
+         }
+        },
+        {
+         "Sid": "ValidateTemplates",
+         "Effect": "Allow",
+         "Action": "cloudformation:ValidateTemplate",
+         "Resource": "*"
+        },
+        {
+         "Sid": "ThePlatformRolesThroughCloudFormationOnly",
+         "Effect": "Allow",
+         "Action": [
+          "iam:GetRole",
+          "iam:GetRolePolicy",
+          "iam:ListRolePolicies",
+          "iam:ListAttachedRolePolicies",
+          "iam:ListRoleTags",
+          "iam:UpdateRole",
+          "iam:UpdateRoleDescription",
+          "iam:PutRolePolicy",
+          "iam:DeleteRolePolicy",
+          "iam:DetachRolePolicy",
+          "iam:UpdateAssumeRolePolicy",
+          "iam:TagRole",
+          "iam:UntagRole"
+         ],
+         "Resource": {
+          "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-*"
+         },
+         "Condition": {
+          "ForAnyValue:StringEquals": {
+           "aws:CalledVia": "cloudformation.amazonaws.com"
+          }
+         }
+        },
+        {
+         "Sid": "AttachOnlyTheseManagedPolicies",
+         "Effect": "Allow",
+         "Action": "iam:AttachRolePolicy",
+         "Resource": {
+          "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-*"
+         },
+         "Condition": {
+          "ForAnyValue:StringEquals": {
+           "aws:CalledVia": "cloudformation.amazonaws.com"
+          },
+          "ArnEquals": {
+           "iam:PolicyARN": [
+            "arn:aws:iam::aws:policy/job-function/ViewOnlyAccess",
+            "arn:aws:iam::aws:policy/SecurityAudit"
+           ]
+          }
+         }
+        },
+        {
+         "Sid": "V1BootstrapCreateBoundedRoles",
+         "Effect": "Allow",
+         "Action": [
+          "iam:CreateRole"
+         ],
+         "Resource": {
+          "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-*"
+         },
+         "Condition": {
+          "ForAnyValue:StringEquals": {
+           "aws:CalledVia": "cloudformation.amazonaws.com"
+          },
+          "ArnLike": {
+           "iam:PermissionsBoundary": {
+            "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:policy/sws-aws-platform-boundary-*"
+           }
+          }
+         }
+        },
+        {
+         "Sid": "V1BootstrapPlatformPolicies",
+         "Effect": "Allow",
+         "Action": [
+          "iam:CreatePolicy",
+          "iam:CreatePolicyVersion",
+          "iam:DeletePolicyVersion",
+          "iam:DeletePolicy",
+          "iam:GetPolicy",
+          "iam:ListPolicyVersions",
+          "iam:ListEntitiesForPolicy"
+         ],
+         "Resource": {
+          "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:policy/sws-aws-platform-*"
+         },
+         "Condition": {
+          "ForAnyValue:StringEquals": {
+           "aws:CalledVia": "cloudformation.amazonaws.com"
+          }
+         }
+        }
+       ]
+      }
+     }
+    ]
+   }
+  }
+ },
+ "Outputs": {
+  "ReadRoleArn": {
+   "Value": {
+    "Fn::GetAtt": [
+     "PlatformRead",
+     "Arn"
+    ]
+   }
+  },
+  "ChangeRoleArn": {
+   "Value": {
+    "Fn::GetAtt": [
+     "PlatformChange",
+     "Arn"
+    ]
+   }
+  }
+ }
+}

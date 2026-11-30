@@ -2054,7 +2054,6 @@
         "iam:PutRolePolicy",
         "iam:DeleteRolePolicy",
         "iam:DetachRolePolicy",
-        "iam:DeleteRolePermissionsBoundary",
         "iam:UpdateRole",
         "iam:UpdateRoleDescription",
         "iam:UpdateAssumeRolePolicy",
@@ -2128,6 +2127,7 @@
        "Action": [
         "iam:PassRole",
         "iam:AttachRolePolicy",
+        "iam:DeleteRolePermissionsBoundary",
         "iam:SetDefaultPolicyVersion",
         "iam:CreateServiceLinkedRole",
         "iam:*User*",
@@ -2146,6 +2146,36 @@
        "Effect": "Deny",
        "Action": "sts:AssumeRole*",
        "Resource": "*"
+      },
+      {
+       "Sid": "OnlyPlatformBoundaries",
+       "Effect": "Deny",
+       "Action": [
+        "iam:CreateRole",
+        "iam:PutRolePermissionsBoundary"
+       ],
+       "Resource": "*",
+       "Condition": {
+        "ArnNotLike": {
+         "iam:PermissionsBoundary": {
+          "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:policy/sws-aws-platform-boundary-*"
+         }
+        }
+       }
+      },
+      {
+       "Sid": "NeverWithoutABoundary",
+       "Effect": "Deny",
+       "Action": [
+        "iam:CreateRole",
+        "iam:PutRolePermissionsBoundary"
+       ],
+       "Resource": "*",
+       "Condition": {
+        "Null": {
+         "iam:PermissionsBoundary": "true"
+        }
+       }
       },
       {
        "Sid": "NeverCode",
@@ -2307,7 +2337,6 @@
         "iam:PutRolePolicy",
         "iam:DeleteRolePolicy",
         "iam:DetachRolePolicy",
-        "iam:DeleteRolePermissionsBoundary",
         "iam:UpdateRole",
         "iam:UpdateRoleDescription",
         "iam:UpdateAssumeRolePolicy",

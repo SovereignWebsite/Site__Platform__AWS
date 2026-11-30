@@ -1200,7 +1200,8 @@
     "Change its own policy, boundary or trust",
     "Pass a role, assume a role, or touch users, access keys, login profiles or identity providers",
     "Call Lambda, SNS or SQS (so no custom resource or macro finds anything to run)",
-    "Touch any other stack, or any name outside sws-aws-platform-*"
+    "Touch any other stack, or any name outside sws-aws-platform-*",
+    "Remove a role's boundary (boto3.aws.a note 25: the boundary is pinned; changing it only to another platform boundary)"
    ],
    "side_effects": [
     "It can create a role with any rights and any trust it writes: in effect account admin. Accepted by Dinis for v1 (R-029); IAM cannot close it, so the page gate and the alarms catch the mistake case",
@@ -1284,7 +1285,6 @@
       "iam:PutRolePolicy",
       "iam:DeleteRolePolicy",
       "iam:DetachRolePolicy",
-      "iam:DeleteRolePermissionsBoundary",
       "iam:UpdateRole",
       "iam:UpdateRoleDescription",
       "iam:UpdateAssumeRolePolicy",
@@ -1357,7 +1357,6 @@
        "iam:DeletePolicy",
        "iam:DeletePolicyVersion",
        "iam:DeleteRole",
-       "iam:DeleteRolePermissionsBoundary",
        "iam:DeleteRolePolicy",
        "iam:DetachRolePolicy",
        "iam:GetPolicy",
