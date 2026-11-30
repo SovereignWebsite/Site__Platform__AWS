@@ -37,7 +37,7 @@
     const c = el("article", { class: "card " + r.risk + (later ? " later" : "") });
     c.append(el("header", {}, [
       el("div", {}, [el("h3", { text: r.name }), el("div", { class: "id", text: r.role_name || r.id })]),
-      el("div", { class: "badges" }, [pill(r.risk), el("span", { class: "st", text: later ? "later" : "in v3" })]),
+      el("div", { class: "badges" }, [pill(r.risk), el("span", { class: "st", text: later ? "later" : "in " + (r.status || "v3") })]),
     ]));
     if (r.plain) c.append(el("p", { class: "plain", text: r.plain }));
     const kind = { area: "area role", "use case": "use-case role", service: "service role, never assumed by the page" }[r.kind] || r.kind;
@@ -74,7 +74,7 @@
   let DATA, count;
   function renderCards() {
     const shown = DATA.roles
-      .filter((r) => (state.area === "All" || r.area === state.area) && (state.risk === "All" || r.risk === state.risk) && (state.status === "All" || (r.status === "later" ? "later" : "in v3") === state.status))
+      .filter((r) => (state.area === "All" || r.area === state.area) && (state.risk === "All" || r.risk === state.risk) && (state.status === "All" || (r.status || "v3") === state.status))
       .sort((a, b) => RISK.indexOf(a.risk) - RISK.indexOf(b.risk));
     const g = $("#grid");
     g.textContent = "";
@@ -167,7 +167,7 @@
     (d.every_role || []).forEach((t) => $("#every").append(el("li", { text: t })));
     for (const k of RISK) if (d.risk_levels && d.risk_levels[k]) $("#scale").append(el("div", {}, [pill(k), el("span", { text: d.risk_levels[k] })]));
     count = el("span", { class: "count", "aria-live": "polite" });
-    $("#controls").append(chips("Area", "area", [...new Set(d.roles.map((r) => r.area))]), chips("Risk", "risk", RISK), chips("When", "status", ["in v3", "later"]), count);
+    $("#controls").append(chips("Area", "area", [...new Set(d.roles.map((r) => r.area))]), chips("Risk", "risk", RISK), chips("When", "status", [...new Set(d.roles.map((r) => r.status || "v3"))]), count);
     renderCards();
     renderTree();
     renderMatrix();
