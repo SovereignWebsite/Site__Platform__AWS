@@ -130,9 +130,12 @@ for (const [name, params] of [["CreateRole", { roleName: "sws-aws-platform-read-
   ["UpdateAssumeRolePolicy", { roleName: "sws-aws-platform-read-dns" }]])
   eq(ids([...quiet, byAdmin(name, params, true)]), ["iam-trust-or-permissions"], "v1 admin: " + name);
 const cfnAlarm = alarms([...quiet, byAdmin("CreateRole", { roleName: "sws-aws-platform-read-dns", permissionsBoundary: BOUNDARY }, true)])[0];
-eq([cfnAlarm.level, cfnAlarm.plans], ["high", [{ plan: "a1b2c3", step: 1, cloudformation: true }]], "a change set's call names its plan step, marked as made by CloudFormation");
-eq(alarms([...quiet, byAdmin("CreatePolicy", { policyName: "sws-aws-platform-boundary-x" }, false)])[0].plans, [{ plan: "a1b2c3", step: 1, cloudformation: false }], "a direct call names its plan step");
+eq([cfnAlarm.level, cfnAlarm.plans], ["high", [{ plan: "a1b2c3", step: 1, cloudformation: true, by: "session name" }]], "a change set's call names its plan step, marked as made by CloudFormation");
+eq(alarms([...quiet, byAdmin("CreatePolicy", { policyName: "sws-aws-platform-boundary-x" }, false)])[0].plans, [{ plan: "a1b2c3", step: 1, cloudformation: false, by: "session name" }], "a direct call names its plan step");
 eq(ids([...quiet, byAdmin("CreateRole", { roleName: "outsider-role" }, true)]), ["iam-trust-or-permissions"], "the admin creating a role outside sws-aws-platform-*: still high");
+eq(alarms([...quiet, byAdmin("CreateAccessKey", { userName: "someone" }, false)]).filter((a) => a.rule === "iam-trust-or-permissions").map((a) => a.level), ["high"], "the admin creating an access key directly (any iam write): high");
+eq(ids([...quiet, byAdmin("CreateOpenIDConnectProvider", { url: "https://token.example.com" }, true)]), ["iam-trust-or-permissions"], "the admin adding an OIDC provider: high");
+eq(ids([...quiet, byAdmin("GetRole", { roleName: "sws-aws-platform-read" }, false, { readOnly: true }), byAdmin("ListRoles", {}, false, { readOnly: true })]), [], "the admin's Get and List reads: quiet");
 eq(ids([...quiet, rec({ eventName: "CreatePolicy", requestParameters: { policyName: "sws-aws-platform-boundary-y" } })]), ["iam-trust-or-permissions"], "anyone creating a platform policy: high");
 eq(ids([...quiet, rec({ eventName: "CreatePolicy", requestParameters: { policyName: "someone-elses-policy" } })]), [], "another team's policy, not by the admin: quiet");
 eq(ids([...quiet, byAdmin("CreateRole", { roleName: "sws-aws-platform-x" }, true, { errorCode: "AccessDenied" })]).includes("iam-trust-or-permissions"), false, "a refused create does not fire the change rule");
@@ -147,4 +150,4 @@ eq(got.map((a) => a.rule), ["iam-trust-or-permissions", "hub-stack-change-applie
 if (got.some((a) => !a.words || !a.events.length || !a.level)) fail("alarm without words, events or level");
 eq(got[2].events[0].action, "CreateChangeSet", "new-network names the first call from that network");
 eq(AL.rules.length, 11, "eleven rules listed");
-console.log("ok ct-alarms: 11 rules, 90 cases (21 for R-021, 23 for the templates bucket, 11 for planned lockdowns, 15 for v1's admin), R-008 story gives 3 alarms newest first");
+console.log("ok ct-alarms: 11 rules, 93 cases (21 for R-021, 23 for the templates bucket, 11 for planned lockdowns, 18 for v1's admin), R-008 story gives 3 alarms newest first");

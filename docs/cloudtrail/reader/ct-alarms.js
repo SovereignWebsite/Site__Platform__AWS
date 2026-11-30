@@ -13,7 +13,7 @@
   // Managed policy writes (P-IAM-004, iam.aws.a 3fe8095): in v1 the boundaries are sws-aws-platform-* managed policies.
   var POLICY_CHANGES = set(["CreatePolicy", "CreatePolicyVersion", "DeletePolicyVersion", "DeletePolicy", "SetDefaultPolicyVersion"]);
   // v1's one admin role (P-IAM-004): any IAM write it makes is high, whatever the target, so a mistake in IAM itself
-  // (a role or policy outside sws-aws-platform-*) is still seen.
+  // (a role, policy, user, key or provider outside sws-aws-platform-*) is still seen.
   var ADMIN_ROLE = "sws-aws-platform-admin";
   var PLAN = /^plan-([A-Za-z0-9]{1,40})(?:-s([0-9]{1,3}))?$/;
   var STACK_CHANGES = set(["ExecuteChangeSet", "UpdateStack", "DeleteStack"]);
@@ -36,7 +36,9 @@
       if (typeof p.policyName === "string" && PLATFORM.test(p.policyName)) return true;
       if (names(e, "policy").some(function (n) { return PLATFORM.test(n); })) return true;
     }
-    return e.who.kind === "role" && e.who.name === ADMIN_ROLE && (IAM_CHANGES[e.action] === 1 || POLICY_CHANGES[e.action] === 1);
+    // security.aws.a: every iam: write by the admin, i.e. any action not starting with Get or List (CreateUser,
+    // CreateAccessKey, CreateLoginProfile, AddUserToGroup, OIDC or SAML provider writes...), if a boundary mistake lets one through.
+    return e.who.kind === "role" && e.who.name === ADMIN_ROLE && typeof e.action === "string" && !/^(Get|List)/.test(e.action);
   }
   function hubStack(e) { return e.service === "cloudformation" && STACK_CHANGES[e.action] === 1 && names(e, "stack").some(hub); }
   function trail(e, ctx) {
@@ -145,7 +147,7 @@
       if (!p) return;
       var cfn = u.invokedBy === "cloudformation.amazonaws.com", k = p[1] + "/" + (p[2] || "") + "/" + cfn;
       if (seen[k]) return; seen[k] = 1;
-      out.push({ plan: p[1], step: p[2] ? Number(p[2]) : null, cloudformation: cfn });
+      out.push({ plan: p[1], step: p[2] ? Number(p[2]) : null, cloudformation: cfn, by: "session name" }); // shown as "by session name", never as proven (security.aws.a)
     });
     return out;
   }

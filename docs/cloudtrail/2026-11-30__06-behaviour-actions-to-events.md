@@ -90,9 +90,9 @@ In v1, sws-aws-platform-admin creates roles and writes boundaries through CloudF
 - **iam-trust-or-permissions (high)** now fires on:
   - the role changes on a platform role, as before;
   - any managed policy write (CreatePolicy, CreatePolicyVersion, DeletePolicyVersion, DeletePolicy, SetDefaultPolicyVersion) on a `sws-aws-platform-*` policy, by anyone;
-  - any IAM role or policy write by sws-aws-platform-admin, whatever its target. A role outside `sws-aws-platform-*` is then still seen, if IAM let it through by mistake.
+  - any iam: write by sws-aws-platform-admin, meaning any action not starting with Get or List, whatever its target (security.aws.a). CreateUser, CreateAccessKey, CreateLoginProfile, AddUserToGroup, OIDC or SAML provider writes, or a role outside `sws-aws-platform-*`, are then still seen if a boundary mistake lets one through.
 - **Which plan did it.** Every alarm now carries `plans`: the plan and step read from the caller's session name, `plan-<id>-s<step>`. v1 has no PassRole, so CloudFormation runs a change set with the caller's own credentials. Its calls carry the admin's session and `invokedBy` cloudformation.amazonaws.com, so they are tied to the same plan step and marked `cloudformation: true`.
-  - The name is bookkeeping, not proof.
+  - The name is bookkeeping, not proof: each entry carries `by: "session name"`, and the page labels it so, never as proven (security.aws.a).
   - A call made through a CloudFormation service role carries a session name that CloudFormation picks, so no plan is given for it.
 
-Tests: 15 more cases in ct-alarms.test.mjs (11 rules, 90 cases).
+Tests: 18 more cases in ct-alarms.test.mjs (11 rules, 93 cases). Agreed by security.aws.a (G), with the catch-all widened as above.
