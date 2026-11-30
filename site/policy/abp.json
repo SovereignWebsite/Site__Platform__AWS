@@ -35,7 +35,12 @@
         "invent a fact, a price or a customer",
         "add a server, cookies or tracking"
       ],
-      "test_source": "Dinis Cruz, 23 Nov 2026 ~03:10 UTC in aws.c's session: \"Yes to the agents changing tests. AWS site, that's fine.\""
+      "test_source": "Dinis Cruz, 23 Nov 2026 ~03:10 UTC in aws.c's session: \"Yes to the agents changing tests. AWS site, that's fine.\"",
+      "named": {
+        "aws.c@SovereignWebsite.dinis": "the first keeper (account C)",
+        "aws.a@SovereignWebsite.dinis": "keeper from 30 Nov 2026 (account A, session https://claude.ai/code/session_018yvwtNWMtXwKUz3zoVdaDU), after aws.c's session could no longer be found"
+      },
+      "named_source": "Dinis Cruz, 30 Nov 2026 ~23:40 UTC in conductor.aws.a@SovereignWebsite.dinis's session: \"yes, add aws.a as keeper\""
     },
     "factory": {
       "who": "SovereignWebsite__Factory's Org apply pipeline, which created this repository.",
