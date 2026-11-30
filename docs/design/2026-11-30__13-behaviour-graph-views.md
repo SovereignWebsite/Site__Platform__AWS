@@ -116,12 +116,12 @@ The shortest way from each principal to admin. **The aim is none**, and the view
 | From GitHub Actions (IaC repo):      1                                                |
 |   sovereignwebsite-factory-dns ==can grant==> ... (each step with its policy line)    |
 |   [Ask for a plan to close it]                                                        |
-| From roles-admin (separate sign-in): by design, within the boundary                   |
+| IAM changes that widen: none in the browser (console only, Dinis's login)             |
 ```
 
 - One block per principal, each path as a chain. Every link gives its action, its resource and the policy line that allows it, as text.
 - A principal with no path shows the sentence above, so a clean account reads as clean without claiming more than was checked.
-- roles-admin is listed apart as "by design", not as a finding. The boundary is its ceiling, and the view shows the boundary's policy line.
+- Since Dinis's 30 Nov direction there is no browser role that can widen IAM. roles-admin and stack-update are console only, and the view says so in one line, not as a finding. Lock down a role (roles-narrow) is shown as a **narrowing** edge, never in the "can grant" band: it can only attach deny-only packs. Detaching one is a grant, and that is console only (security.aws.a's catalogue 0.5).
 - The picture draws only the paths, on their own, in the escalation style. Reads never appear in this view.
 
 ## 6. View 4: granted against used
