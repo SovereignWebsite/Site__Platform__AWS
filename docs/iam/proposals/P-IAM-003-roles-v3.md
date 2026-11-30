@@ -246,3 +246,64 @@ There are now 15 roles. sws-aws-platform-cfn-roles is in the catalogue as a serv
 2. **Already in v3.1:** every boundary except roles-admin's denies `cloudformation:CreateChangeSet` and `ExecuteChangeSet` outright (`NeverChangeSets`). The checker requires it, and removing it from one boundary is caught.
 
 On the suggestion to warn while DailySub equals ChangeSub: the subs are console parameters, never in the repository, so the checker cannot see them. The page can: after sign-in it knows which sub assumed which role. That is for ux.aws.a and aws.c: a gentle notice in the role wallet while the change roles are held by the daily identity.
+
+## Revision, 30 Nov 19:30 UTC: IAM writes from the AWS console only; the browser can only narrow
+
+Dinis, 30 Nov (conductor.aws.a's session): "the sort of admin actions and the actions to create roles and the actions to actually set up other roles need me to log in with my AWS Cloud account ... which has 2FA, which has passkey ... can we have a mode where we only allow the IAM that we do from the browser ... to lock down, not expand the existing roles that exist".
+
+**What changed** (catalogue, identities.json, build_v3.py, check_boundary_v3.py, behaviours):
+1. **One stack, console only.** `docs/iam/roles/template-v3.json` is stack sws-aws-platform, applied by Dinis in the AWS console. It holds every boundary, role, trust and role policy, and the lockdown packs. It replaces foundation.json and platform.json: with both applied in the console, two stacks bought nothing. The migration is now one console update of the existing stack.
+2. **Out of the browser:** roles-admin, cfn-roles, stack-update and cfn-stack. They are kept in the catalogue as status `console`, with the reason. Changing what a role may do, its trust, its boundary, or any stack is a console act. So the admin identity, AdminSub, AdminClientId and the admin page go. Two identities remain: daily (look, look-sensitive) and change (adds change and change-wide).
+3. **No browser identity holds a widening edge.** Every boundary denies:
+   - every IAM write (Create*, Put/Delete role policy, Attach/Detach, trust, boundary, policy versions, PassRole);
+   - assuming roles, organizations and account actions;
+   - every change set and stack write.
+
+   The checker proves that an inline `"*"` on any role reaches none of these. The escalation test becomes: no path from any browser identity to any grant edge, with the one narrowing exception below.
+4. **roles-narrow, proposed for Dinis to choose.** Change tier, change identity only, 900 s, one plan.
+   - It may call iam:AttachRolePolicy and DetachRolePolicy on `role/sws-aws-platform-*`, only with `iam:PolicyARN` equal to one of the lockdown packs, by exact ARN. A prefix would let a policy made elsewhere with a matching name be attached.
+   - Its boundary denies any other ARN, or none, and every boundary denies Attach/Detach on roles-narrow itself, so it can never lock itself out or be widened.
+   - Detaching returns a role to its console-approved level, never beyond. Without Detach it is one-way and only the console undoes a pack. I recommend keeping Detach, because it cannot widen past the console.
+5. **Lockdown packs:** seven deny-only managed policies in the stack. The checker refuses any Allow.
+
+   | Pack | Takes away |
+   |---|---|
+   | freeze | everything (a kill switch per role) |
+   | no-s3-object-reads | opening S3 files |
+   | no-log-reads | reading or searching log lines |
+   | no-dns-changes | DNS zone and record changes |
+   | no-s3-config-changes | CORS and Cloud Control changes |
+   | no-cost-reads | Cost Explorer calls |
+   | no-lambda-config-reads | Lambda configurations, which carry environment variables |
+
+   A "read-only Lambda" pack has nothing to take away, because no browser role writes to Lambda.
+6. **Session policies** stay as the per-step narrowing, with no IAM write in them.
+7. **Behaviours:** change-role is gone. lock-down-a-role (read-iam, roles-narrow, read-iam) replaces it, marked `narrows`. Its roles-narrow demand must name a pack. Only roles-narrow may hold the attach-managed-policy edge, and only in such a behaviour.
+
+**Checks:** cfn-lint is clean. check_boundary_v3.py is clean, with seven injected faults caught:
+- a pack with an Allow;
+- roles-narrow allowed AdministratorAccess;
+- a read role allowed Attach;
+- roles-narrow without its other-ARN deny;
+- a boundary without the roles-narrow guard;
+- a trust on another client;
+- a role policy beyond its boundary.
+
+check_behaviours.py is clean against escalation catalogue 0.3. Two faults are caught: a non-pack policy ARN, and a lockdown not marked narrows.
+
+**The CI step for aws.c** (replaces the earlier one):
+```
+pip install cfn-lint==1.61.0
+python3 -I docs/iam/roles/build_v3.py
+git diff --exit-code docs/iam/roles/template-v3.json
+cfn-lint docs/iam/roles/template-v3.json
+python3 -I docs/iam/check_boundary_v3.py docs/iam/roles/template-v3.json docs/iam/roles/catalogue.json
+```
+
+**Open questions:**
+1. **Dinis:** roles-narrow, yes or no; and with Detach (recommended) or one-way. Are the seven packs the right first set?
+2. **boto3.aws.a, before Dinis relies on roles-narrow:**
+   - When Dinis updates the stack in the console, does CloudFormation leave alone managed policies attached outside the stack? Its roles set no ManagedPolicyArns. If it removed them, a console update would quietly undo every lockdown.
+   - The attached-managed-policies quota per role is believed to be 10 by default and raisable; please confirm, with the source.
+3. **cloudtrail.aws.a:** the eventSource and eventName for AttachRolePolicy and DetachRolePolicy (IAM management events, so logged by default), so the Activity tab shows each lockdown.
+4. **security.aws.a:** the placement in escalation catalogue 0.3 needs revising. There are no more roles-admin or cfn-roles holders. roles-narrow holds attach-managed-policy, narrowed by iam:PolicyARN to the deny-only packs.

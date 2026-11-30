@@ -1,18 +1,19 @@
 #!/usr/bin/env python3
-"""Static check of template v3 (P-IAM-003). No AWS call: cfn-lint's IAM action list only.
+"""Static check of template v3 (P-IAM-003, revised 30 Nov 19:20: IAM writes from the AWS console only). No AWS call:
+cfn-lint's IAM action list only.
 
-security.aws.a R-029 condition 5: an inline "*" policy on any platform role must yield nothing beyond its boundary.
-For each role, give it Action "*" and keep what its boundary allows for it (minus the boundary's unconditional denies
-on Resource "*"). Fail if any role then reaches an IAM write (roles-admin: only PutRolePolicy and DeleteRolePolicy),
-sts:AssumeRole*, organizations:* or account:*.
+The rule: no browser role can widen any role. For each role, give it an inline Action "*" and keep what its boundary
+allows (minus the boundary's unconditional denies on Resource "*"). Fail if any role then reaches an IAM write,
+sts:AssumeRole*, organizations:*, account:*, or a change set or stack write. The one exception is roles-narrow:
+iam:AttachRolePolicy and DetachRolePolicy, only with iam:PolicyARN equal to the lockdown packs (exact ARNs, in its
+allow and as a deny on any other ARN or none), and never on itself.
 
-Also: every role carries a boundary of its own (one role per boundary, or a shared one whose Allows each name one
-role by aws:PrincipalArn); every boundary holds the common denies and is under 6,144 characters; every trust is
-accounts.google.com with aud and sub only; every action exists; with a platform template, each RolePolicy names a
-role of the foundation and stays inside that role's boundary; with the catalogue, each session-policy shape stays
-inside its role's slice.
+Also: every role carries its own boundary; every boundary holds the common denies and is under 6,144 characters;
+every trust is accounts.google.com with aud and sub only, on GoogleClientId; every action exists; every lockdown pack
+is deny-only; each RolePolicy names a role of the template and stays inside its boundary; with the catalogue, each
+session-policy shape stays inside its role's slice.
 
-Usage: python3 -I docs/iam/check_boundary_v3.py FOUNDATION [PLATFORM] [CATALOGUE]
+Usage: python3 -I docs/iam/check_boundary_v3.py TEMPLATE [CATALOGUE]
 Exit 0 when clean. Written by iam.aws.a, 30 Nov 2026.
 """
 import fnmatch, json, os, sys
@@ -21,13 +22,13 @@ from cfnlint.decode import decode
 
 ACCOUNT, REGION = "123456789012", "eu-west-2"
 IAM_READ = ("iam:get", "iam:list", "iam:generate", "iam:simulate")
-# v3.1 (security.aws.a, 4d06091): roles-admin holds no IAM write but iam:PassRole on the one service role; the
-# service role (cfn-roles) holds only the three role-policy actions.
-ALLOWED_WRITES = {"-roles-admin": {"iam:passrole"}, "-cfn-roles": {"iam:putrolepolicy", "iam:deleterolepolicy"}}
-CFN_ROLE = f"arn:aws:iam::{ACCOUNT}:role/sws-aws-platform-cfn-roles"
+NARROW_WRITES = {"iam:attachrolepolicy", "iam:detachrolepolicy"}
+PACK_PREFIX = "sws-aws-platform-lockdown-"
 MUST_DENY = ["iam:create*", "iam:updateassumerolepolicy", "iam:passrole", "iam:putrolepermissionsboundary",
              "iam:deleterolepermissionsboundary", "iam:createpolicyversion", "iam:setdefaultpolicyversion",
-             "iam:deletepolicy", "iam:createservicelinkedrole", "sts:assumerole*", "organizations:*", "account:*"]
+             "iam:deletepolicy", "iam:putrolepolicy", "iam:deleterolepolicy", "iam:createservicelinkedrole",
+             "sts:assumerole*", "organizations:*", "account:*",
+             "cloudformation:createchangeset", "cloudformation:executechangeset", "cloudformation:updatestack"]
 
 def known_actions():
     p = json.load(open(os.path.join(os.path.dirname(cfnlint.__file__), "data", "AdditionalSpecs", "Policies.json")))
@@ -43,119 +44,101 @@ def render(o):
     return o
 
 def lst(x): return x if isinstance(x, list) else [x]
+def matches(action, pats): return any(fnmatch.fnmatchcase(action, p) for p in pats)
 def load(path):
     t, m = decode(path)
     if t is None: sys.exit(f"cannot read {path}: {m}")
     return t
 
-def matches(action, pats): return any(fnmatch.fnmatchcase(action, p) for p in pats)
-
-def main(fpath, ppath=None, cpath=None):
+def main(tpath, cpath=None):
     known = known_actions(); problems = []
-    res = load(fpath)["Resources"]
-    roles = {render(r["Properties"]["RoleName"]): r for r in res.values() if r["Type"] == "AWS::IAM::Role"}
-    arn_of = {n: f"arn:aws:iam::{ACCOUNT}:role/{n}" for n in roles}
-    users = {}
-    slice_of = {}
-    for name, r in roles.items():
+    res = load(tpath)["Resources"]
+    policies = {n: r for n, r in res.items() if r["Type"] == "AWS::IAM::ManagedPolicy"}
+    packs = {render(r["Properties"]["ManagedPolicyName"]): r for r in policies.values()
+             if str(render(r["Properties"]["ManagedPolicyName"])).startswith(PACK_PREFIX)}
+    pack_arns = sorted(f"arn:aws:iam::{ACCOUNT}:policy/{n}" for n in packs)
+    for name, r in packs.items():
+        for st in r["Properties"]["PolicyDocument"]["Statement"]:
+            if st["Effect"] != "Deny": problems.append(f"lockdown pack {name}: statement {st.get('Sid')} is not a Deny")
+            for a in lst(st.get("Action", [])):
+                if a != "*" and not any(fnmatch.fnmatchcase(k, a.lower()) for k in known): problems.append(f"lockdown pack {name}: {a} is not a known action")
+
+    roles = {render(r["Properties"]["RoleName"]): (n, r) for n, r in res.items() if r["Type"] == "AWS::IAM::Role"}
+    slice_of, users = {}, {}
+    for name, (logical, r) in roles.items():
         p = r["Properties"]; ref = (p.get("PermissionsBoundary") or {}).get("Ref")
-        if not ref or res.get(ref, {}).get("Type") != "AWS::IAM::ManagedPolicy":
+        if ref not in policies or str(render(policies[ref]["Properties"]["ManagedPolicyName"])).startswith(PACK_PREFIX):
             problems.append(f"{name}: carries no boundary of this template"); continue
         users.setdefault(ref, []).append(name)
-        doc = render(res[ref]["Properties"]["PolicyDocument"])
+        doc = render(policies[ref]["Properties"]["PolicyDocument"])
         size = len("".join(json.dumps(doc, separators=(",", ":")).split()))
         if size > 6144: problems.append(f"{ref}: {size} characters, over 6,144")
-        allows, denies, not_actions = [], [], None
+        narrow = name.endswith("-roles-narrow")
+        allows, denies = [], []
         for st in doc["Statement"]:
             acts = [a.lower() for a in lst(st.get("Action", []))]
             for a in acts:
                 if not any(fnmatch.fnmatchcase(k, a) for k in known): problems.append(f"{ref}/{st.get('Sid')}: {a} is not a known action")
             if st["Effect"] == "Deny":
-                if st.get("Resource") == "*" and not st.get("Condition"):
-                    denies += acts
-                    if "NotAction" in st: not_actions = [a.lower() for a in lst(st["NotAction"])]
+                if st.get("Resource") == "*" and not st.get("Condition"): denies += acts
                 continue
-            if "iam:passrole" in acts and not (name.endswith("-roles-admin") and st.get("Resource") == CFN_ROLE
-                    and (st.get("Condition") or {}).get("StringEquals", {}).get("iam:PassedToService") == "cloudformation.amazonaws.com"):
-                problems.append(f"{ref}/{st.get('Sid')}: PassRole is allowed only to roles-admin, on {CFN_ROLE}, to CloudFormation")
-            who = lst(((st.get("Condition") or {}).get("ArnEquals") or {}).get("aws:PrincipalArn", []))
-            shared = len([n for n, rr in roles.items() if (rr["Properties"].get("PermissionsBoundary") or {}).get("Ref") == ref]) > 1
-            if who and who != [arn_of[name]]:
-                if shared and len(who) == 1 and who[0] in arn_of.values(): continue  # another role's slice
-                problems.append(f"{ref}/{st.get('Sid')}: an Allow must name exactly its own role"); continue
-            if shared and not who:
-                problems.append(f"{ref}/{st.get('Sid')}: a shared boundary's Allow names no role (aws:PrincipalArn): it would widen every role"); continue
+            if NARROW_WRITES & set(acts):
+                got = sorted(lst((st.get("Condition") or {}).get("ArnEquals", {}).get("iam:PolicyARN", [])))
+                if not narrow or not got or not set(got) <= set(pack_arns):
+                    problems.append(f"{ref}/{st.get('Sid')}: Attach/DetachRolePolicy is allowed only to roles-narrow, only for lockdown pack ARNs")
             allows += acts
-        cs = [st for st in doc["Statement"] if st["Effect"] == "Deny" and "cloudformation:createchangeset" in [a.lower() for a in lst(st.get("Action", []))]]
-        if not any((st.get("Condition") or {}).get("ForAnyValue:StringNotEquals", {}).get("cloudformation:ResourceTypes") == ["AWS::IAM::RolePolicy"] for st in cs):
-            problems.append(f"{ref}: no Deny on CreateChangeSet for resource types other than AWS::IAM::RolePolicy")
-        if not any((st.get("Condition") or {}).get("Null", {}).get("cloudformation:ResourceTypes") == "true" for st in cs):
-            problems.append(f"{ref}: no Deny on CreateChangeSet when cloudformation:ResourceTypes is absent")
-        if name.endswith("-roles-admin") and not any(st["Effect"] == "Deny" and lst(st.get("Action")) == ["iam:PassRole"]
-                and st.get("NotResource") == CFN_ROLE for st in doc["Statement"]):
-            problems.append(f"{ref}: does not deny PassRole on every role but {CFN_ROLE}")
-        if name.endswith("-cfn-roles") and sorted(not_actions or []) != ["iam:deleterolepolicy", "iam:getrolepolicy", "iam:putrolepolicy"]:
-            problems.append(f"{ref}: does not deny everything but Put, Get and DeleteRolePolicy")
-        if not name.endswith(("-roles-admin", "-stack-update")):  # security.aws.a (bde6165)
-            for need in ("cloudformation:createchangeset", "cloudformation:executechangeset"):
-                if need not in denies: problems.append(f"{ref}: does not deny {need} outright")
         for need in MUST_DENY:
-            if name.endswith("-roles-admin") and need == "iam:passrole": continue
             if not any(fnmatch.fnmatchcase(need, d) or need == d for d in denies):
                 problems.append(f"{ref}: does not deny {need} on Resource '*'")
+        if not any(st["Effect"] == "Deny" and "iam:attachrolepolicy" in [a.lower() for a in lst(st.get("Action", []))]
+                   and str(st.get("Resource", "")).endswith(":role/sws-aws-platform-roles-narrow") for st in doc["Statement"]):
+            problems.append(f"{ref}: does not deny Attach/DetachRolePolicy on roles-narrow itself")
+        if narrow:
+            other = [st for st in doc["Statement"] if st["Effect"] == "Deny" and "ArnNotEquals" in (st.get("Condition") or {})]
+            if not other or sorted(lst(other[0]["Condition"]["ArnNotEquals"].get("iam:PolicyARN", []))) != pack_arns:
+                problems.append(f"{ref}: does not deny Attach/Detach for any policy ARN other than the lockdown packs")
+            if not any(st["Effect"] == "Deny" and (st.get("Condition") or {}).get("Null", {}).get("iam:PolicyARN") == "true" for st in doc["Statement"]):
+                problems.append(f"{ref}: does not deny Attach/Detach without an iam:PolicyARN")
         for st in render(p["AssumeRolePolicyDocument"])["Statement"]:
             c = st.get("Condition") or {}
-            if name.endswith("-cfn-roles"):
-                if st.get("Principal") != {"Service": "cloudformation.amazonaws.com"} or lst(st.get("Action")) != ["sts:AssumeRole"] \
-                   or c.get("StringEquals", {}).get("aws:SourceAccount") != ACCOUNT \
-                   or not str(c.get("ArnLike", {}).get("aws:SourceArn", "")).endswith(":stack/sws-aws-platform/*"):
-                    problems.append(f"{name}: trust is not CloudFormation with aws:SourceAccount and aws:SourceArn on the platform stack")
-                continue
             if st.get("Principal") != {"Federated": "accounts.google.com"} or lst(st.get("Action")) != ["sts:AssumeRoleWithWebIdentity"] \
-               or set(c) != {"StringEquals"} or set(c["StringEquals"]) != {"accounts.google.com:aud", "accounts.google.com:sub"}:
-                problems.append(f"{name}: trust is not Google web identity with aud and sub only")
-        eff = [k for k in known if matches(k, allows) and not matches(k, denies) and (not_actions is None or matches(k, not_actions))]
+               or set(c) != {"StringEquals"} or set(c["StringEquals"]) != {"accounts.google.com:aud", "accounts.google.com:sub"} \
+               or c["StringEquals"]["accounts.google.com:aud"] != "REF:GoogleClientId":
+                problems.append(f"{name}: trust is not the site's Google client with aud and sub only")
+        eff = [k for k in known if matches(k, allows) and not matches(k, denies)]
         for k in eff:
             svc = k.split(":")[0]
-            ok = next((w for suffix, w in ALLOWED_WRITES.items() if name.endswith(suffix)), set())
-            if (svc == "iam" and not k.startswith(IAM_READ) and k not in ok) \
-               or svc in ("organizations", "account") or k.startswith("sts:assumerole"):
+            if (svc == "iam" and not k.startswith(IAM_READ) and not (narrow and k in NARROW_WRITES)) \
+               or svc in ("organizations", "account") or k.startswith("sts:assumerole") \
+               or k in ("cloudformation:createchangeset", "cloudformation:executechangeset", "cloudformation:updatestack", "cloudformation:createstack"):
                 problems.append(f"{name}: inline '*' would reach {k}")
         slice_of[name] = allows
         print(f"{name}: inline '*' reaches {len(eff)} actions ({ref}, {size} chars)")
     for ref, who in users.items():
-        shared = any(((st.get("Condition") or {}).get("ArnEquals") or {}).get("aws:PrincipalArn")
-                     for st in render(res[ref]["Properties"]["PolicyDocument"])["Statement"] if st["Effect"] == "Allow")
-        if len(who) > 1 and not shared: problems.append(f"{ref}: shared by {who} without per-role slices")
+        if len(who) > 1: problems.append(f"{ref}: shared by {who}; each role has its own boundary")
+    print(f"lockdown packs: {len(packs)}, all deny-only" if not any('lockdown pack' in x for x in problems) else "lockdown packs: see problems")
 
-    if ppath:
-        for n, r in load(ppath)["Resources"].items():
-            if r["Type"] != "AWS::IAM::RolePolicy": problems.append(f"platform {n}: {r['Type']} is not a RolePolicy"); continue
-            role = render(r["Properties"]["RoleName"])
-            if role not in slice_of: problems.append(f"platform {n}: role {role} is not a foundation role"); continue
-            if role.endswith(("-roles-admin", "-cfn-roles")): problems.append(f"platform {n}: {role}'s policy must stay in the foundation")
-            for st in render(r["Properties"]["PolicyDocument"])["Statement"]:
-                for a in lst(st["Action"]):
-                    if not matches(a.lower(), slice_of[role]): problems.append(f"platform {n}: {a} is outside {role}'s boundary")
-        print(f"platform: {len(load(ppath)['Resources'])} role policies checked against their boundaries")
+    for n, r in res.items():
+        if r["Type"] != "AWS::IAM::RolePolicy": continue
+        rn = render(r["Properties"]["RoleName"])
+        role = next((nm for nm, (lg, _) in roles.items() if rn in (nm, "REF:" + lg)), None)
+        if role is None: problems.append(f"{n}: role {rn} is not a role of this template"); continue
+        for st in render(r["Properties"]["PolicyDocument"])["Statement"]:
+            for a in lst(st["Action"]):
+                if not matches(a.lower(), slice_of.get(role, [])): problems.append(f"{n}: {a} is outside {role}'s boundary")
 
     if cpath:
         for c in json.load(open(cpath))["roles"]:
-            if c.get("risk") == "admin" and c.get("trust") != "service" and c.get("role_name") in roles:
-                for st in render(roles[c["role_name"]]["Properties"]["AssumeRolePolicyDocument"])["Statement"]:
-                    if st.get("Condition", {}).get("StringEquals", {}).get("accounts.google.com:aud") != "REF:AdminClientId":
-                        problems.append(f"{c['role_name']}: an admin-tier role trusts a client other than AdminClientId")
             sp = c.get("session_policy"); name = c.get("role_name")
             if not sp or name not in slice_of: continue
             for st in sp["Statement"]:
                 for a in lst(st["Action"]):
                     if not matches(a.lower(), slice_of[name]): problems.append(f"session policy of {name}: {a} is outside its slice")
             if len(json.dumps(sp, separators=(",", ":"))) > 2048: problems.append(f"session policy of {name}: over 2,048 characters")
-        print("catalogue: session-policy shapes checked against their roles' slices")
 
     for x in problems: print("PROBLEM", x)
     print("clean" if not problems else f"{len(problems)} problem(s)")
     return 1 if problems else 0
 
 if __name__ == "__main__":
-    sys.exit(main(*sys.argv[1:4]))
+    sys.exit(main(*sys.argv[1:3]))

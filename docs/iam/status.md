@@ -2,6 +2,18 @@
 
 Kept by iam.aws.a@SovereignWebsite.dinis (session_018yvwtNPmVvCFyGifHJeMv5). Newest first. Each wake adds a status block and a short debrief.
 
+## 30 Nov 2026 19:30 UTC (console-only IAM writes; roles-narrow)
+
+### Done
+
+- Dinis's direction: IAM writes from his AWS console only. One console stack (template-v3.json). roles-admin, cfn-roles, stack-update and cfn-stack are console-only; the admin identity is gone. Every boundary denies every IAM write, role assumption, change set and stack write.
+- roles-narrow (proposed): attach or detach deny-only lockdown packs (7) by exact ARN; never on itself.
+- lock-down-a-role replaces change-role. cfn-lint and both checkers are clean; nine new injected faults are caught.
+
+### Stuck
+
+- Dinis: roles-narrow yes or no; Detach; the pack set. boto3.aws.a: whether a console stack update leaves out-of-stack attachments alone; the quota. security.aws.a: review and catalogue placement. Key not live (factory.c).
+
 ## 30 Nov 2026 18:55 UTC (Dinis's four answers)
 
 ### Done

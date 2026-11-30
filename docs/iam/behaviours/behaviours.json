@@ -233,24 +233,25 @@
    ]
   },
   {
-   "id": "change-role",
-   "name": "Change what a role may do",
-   "plain": "Narrow a role, or restore it up to its boundary, as one change set",
-   "escalation": true,
+   "id": "lock-down-a-role",
+   "name": "Lock down a role",
+   "plain": "Take a right away from one platform role with a deny-only lockdown pack, then check it is attached",
+   "escalation": false,
+   "narrows": true,
    "inputs": [
     "role",
-    "changeset"
+    "pack"
    ],
    "steps": [
     {
      "n": 1,
-     "why": "The role's policy as it is now, for the plan's diff",
+     "why": "The packs already on the role, for the plan",
      "role": "read-iam",
      "duration_seconds": 900,
      "demands": [
       {
        "actions": [
-        "iam:GetRolePolicy",
+        "iam:ListAttachedRolePolicies",
         "iam:GetRole"
        ],
        "resource": "arn:aws:iam::<account>:role/sws-aws-platform-<role>"
@@ -259,59 +260,18 @@
     },
     {
      "n": 2,
-     "why": "The one change set the owner approved, run by CloudFormation as cfn-roles",
-     "role": "roles-admin",
+     "why": "Attach the one pack the owner chose (detaching uses the same step with DetachRolePolicy)",
+     "role": "roles-narrow",
      "duration_seconds": 900,
-     "acts_as": "cfn-roles",
      "demands": [
       {
        "actions": [
-        "cloudformation:CreateChangeSet"
+        "iam:AttachRolePolicy"
        ],
-       "resource": "arn:aws:cloudformation:<region>:<account>:stack/sws-aws-platform/*",
+       "resource": "arn:aws:iam::<account>:role/sws-aws-platform-<role>",
        "conditions": {
-        "StringEquals": {
-         "cloudformation:ChangeSetName": "<changeset>",
-         "cloudformation:RoleArn": "arn:aws:iam::<account>:role/sws-aws-platform-cfn-roles"
-        },
-        "ForAllValues:StringEquals": {
-         "cloudformation:ResourceTypes": [
-          "AWS::IAM::RolePolicy"
-         ]
-        },
-        "Null": {
-         "cloudformation:ResourceTypes": "false"
-        }
-       }
-      },
-      {
-       "actions": [
-        "cloudformation:DescribeChangeSet",
-        "cloudformation:ExecuteChangeSet",
-        "cloudformation:DeleteChangeSet"
-       ],
-       "resource": "arn:aws:cloudformation:<region>:<account>:stack/sws-aws-platform/*",
-       "conditions": {
-        "StringEquals": {
-         "cloudformation:ChangeSetName": "<changeset>"
-        }
-       }
-      },
-      {
-       "actions": [
-        "cloudformation:DescribeStacks",
-        "cloudformation:DescribeStackEvents"
-       ],
-       "resource": "arn:aws:cloudformation:<region>:<account>:stack/sws-aws-platform/*"
-      },
-      {
-       "actions": [
-        "iam:PassRole"
-       ],
-       "resource": "arn:aws:iam::<account>:role/sws-aws-platform-cfn-roles",
-       "conditions": {
-        "StringEquals": {
-         "iam:PassedToService": "cloudformation.amazonaws.com"
+        "ArnEquals": {
+         "iam:PolicyARN": "arn:aws:iam::<account>:policy/sws-aws-platform-lockdown-<pack>"
         }
        }
       }
@@ -319,13 +279,13 @@
     },
     {
      "n": 3,
-     "why": "Read the role's policy back",
+     "why": "Read the attached packs back",
      "role": "read-iam",
      "duration_seconds": 900,
      "demands": [
       {
        "actions": [
-        "iam:GetRolePolicy"
+        "iam:ListAttachedRolePolicies"
        ],
        "resource": "arn:aws:iam::<account>:role/sws-aws-platform-<role>"
       }
