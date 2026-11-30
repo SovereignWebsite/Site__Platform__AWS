@@ -92,7 +92,7 @@ Pick a resource (a bucket, a zone, a record, a function, a role):
 
 The shortest way from each principal to admin. **The aim is none**, and the view says so first.
 
-**The kinds it checks** come from security.aws.a's escalation catalogue (docs/security/catalogue/escalation-catalogue.json, now the single source, draft 0.2 at aff7518 on work/security.aws.a, with 8 kinds and 22 entries; iam.aws.a's escalation.json points to it). Each kind is a word on every escalation edge, and a filter in this view:
+**The kinds it checks** come from security.aws.a's escalation catalogue (docs/security/catalogue/escalation-catalogue.json, now the single source, draft 0.2 at aff7518, then 0.3 at 2b3a07f with match_groups, on work/security.aws.a; iam.aws.a's escalation.json points to it). Each kind is a word on every escalation edge, and a filter in this view:
 - **grant**: changes what a principal may do;
 - **identity**: makes or takes over a principal, or changes who may become one;
 - **use**: becomes another principal;
@@ -102,7 +102,7 @@ The shortest way from each principal to admin. **The aim is none**, and the view
 - **secret**: reads values that are often credentials;
 - **cover-tracks**: weakens the record that shows what happened.
 
-**Always**, not only until review (security.aws.a: the catalogue will never be complete), a clean principal reads "None found among the 8 kinds we check (catalogue draft 0.2)", never a bare "none ✓". The count and version come from the catalogue file (8 kinds and 22 entries in 0.2), so the sentence stays true as the catalogue grows. Beside it, **[What we don't check]** opens a fixed list:
+**Always**, not only until review (security.aws.a: the catalogue will never be complete), a clean principal reads "None found among the <n> kinds we check (catalogue <version>)", for example "... the 8 kinds we check (catalogue draft 0.3)", never a bare "none ✓". The count and version come from the catalogue file (8 kinds and 22 entries in 0.2; always read from the file, never typed into the page), so the sentence stays true as the catalogue grows. Beside it, **[What we don't check]** opens a fixed list:
 - SCPs and other organisation policies;
 - resource policies in other accounts;
 - roles in other accounts;
@@ -150,7 +150,7 @@ Mapped to this view: **used** is used; **never used** is unused; **cannot tell**
 
 - **Three states, never two.** Used (when, how often), never used (granted, not in the trail), and **cannot tell** for data events the trail does not log by default (cloudtrail.aws.a's mapping). "Never used" is shown only when the trail would have recorded it. That is the honesty the brief asks for.
 - The window is stated (the trail's 90 days, or a dropped file's range: design 04's drop-in).
-- Each event links to Activity under the plan and step that caused it, using `byPlan(events)` and `sessionOf(e)` (role, session name, plan, step, key id). Session names are `plan-<id>-s<step>`, as cloudtrail.aws.a proposed to iam.aws.a, or `plan-<id>` alone. In Activity the access key id shows only its last 4 characters, as in view 5.
+- Each event links to Activity under the plan and step that caused it, using `byPlan(events)` and `sessionOf(e)` (role, session name, plan, step, key id). Session names are `plan-<id>-s<step>`, as cloudtrail.aws.a proposed to iam.aws.a, or `plan-<id>` alone. In Activity the access key id shows only its last 4 characters, as in view 5, and is masked in screenshot mode.
 
 ## 7. View 5: clean-up of the existing account
 
