@@ -162,7 +162,7 @@
       "readOnly": true,
       "logged_by_default": true,
       "check": "to check",
-      "note": "Cloud Control API: IAM prefix cloudformation, eventSource cloudcontrolapi. Its own calls to the service (S3 here) appear as separate events with invokedBy cloudcontrolapi.amazonaws.com.",
+      "note": "Cloud Control API: IAM prefix cloudformation, eventSource cloudcontrolapi. Its own calls to the service (S3 here) appear as separate events with invokedBy cloudcontrolapi.amazonaws.com. Those calls run with the caller's role, so they count as that role's use of the S3 actions (s3:GetBucket*, s3:ListTagsForResource and the configuration reads).",
       "roles": [
         "read-s3-list",
         "s3-set-cors"
@@ -964,7 +964,7 @@
       "readOnly": true,
       "logged_by_default": true,
       "check": "to check",
-      "note": "An S3 Control action; its eventSource and whether it is used on buckets at all are to check (bucket tags are GetBucketTagging, under s3:GetBucket*).",
+      "note": "Kept by iam.aws.a (6be8db6): Cloud Control's AWS::S3::Bucket read handler calls it with the caller's credentials, so it appears as this role's event with invokedBy cloudcontrolapi.amazonaws.com, and grantedVsUsed counts it. Its eventSource and exact name are still for boto3.aws.a to check.",
       "roles": [
         "read-s3-list",
         "s3-set-cors"

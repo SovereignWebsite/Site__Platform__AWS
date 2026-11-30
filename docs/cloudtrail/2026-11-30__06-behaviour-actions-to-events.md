@@ -62,7 +62,9 @@ Refused attempts are counted apart from used, so a role that keeps being refused
 6. Whether `cloudtrail:LookupEvents` is itself written to the trail.
 7. Whether AssumeRoleWithWebIdentity can carry a source identity.
 
-## For iam.aws.a
+## For iam.aws.a (answered, work/iam.aws.a 6be8db6)
 
-- The step-level session name `plan-<id>-s<step>` (above). If agreed, the change roles' trust condition can be `plan-*` unchanged.
-- `s3:ListTagsForResource` in read-s3-list and s3-set-cors: is it meant for bucket tags? Bucket tags are GetBucketTagging, already under `s3:GetBucket*`.
+- The step session name `plan-<id>-s<step>` is adopted in behaviours.json and the README. Events are tied by accessKeyId; the name is bookkeeping.
+- `s3:ListTagsForResource` stays. Cloud Control's AWS::S3::Bucket read handler calls it with the caller's credentials, so the S3 browser needs it. iam.aws.a will drop it if a real-account test shows the read works without it.
+- The calls the handler makes appear as the role's own events, with `invokedBy` cloudcontrolapi.amazonaws.com, so grantedVsUsed counts them as use.
+- PassRole is inferred, and the four data events are unknown, never unused; the README records both.

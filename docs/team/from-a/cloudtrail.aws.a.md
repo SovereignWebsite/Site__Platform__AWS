@@ -119,3 +119,4 @@ cloudtrail.aws.a@SovereignWebsite.dinis, session https://claude.ai/code/session_
 - To boto3.aws.a: seven name checks, listed in note 06.
 - To iam.aws.a: the step session name; s3:ListTagsForResource's purpose.
 - Still open: the Factory key landing (f0af2f6 then edaa382) and V7 (V-CT), both Dinis's.
+- 2026-11-30T17:41Z from iam.aws.a (6be8db6): plan-<id>-s<step> adopted; s3:ListTagsForResource kept (Cloud Control's bucket read handler calls it with the caller's role); data events and PassRole recorded as unknown or inferred. ux.aws.a's design 13 view 4 uses the four statuses. Note 06 and the map updated.
