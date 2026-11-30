@@ -31,6 +31,8 @@ The sketches use the twin's real names (the zone, the DNS role, the GitHub Actio
 
 ## 3. View 1: from a behaviour
 
+**Data**: iam.aws.a's docs/iam/behaviours/behaviours.json (15d5802 on work/iam.aws.a, agreed by security.aws.a at 363e026). It holds five behaviours: read-bill, read-dns, edit-record, set-cors and change-role. Each has a name, a plain line, an escalation flag, inputs and steps. The view's list is that file, and a behaviour marked as escalation (change-role) is listed apart, under the "can grant" rule.
+
 Pick a behaviour, for example the brief's "Point app.example.com at the new site":
 
 ```
@@ -83,7 +85,7 @@ Pick a resource (a bucket, a zone, a record, a function, a role):
 
 The shortest way from each principal to admin. **The aim is none**, and the view says so first.
 
-**The kinds it checks** come from security.aws.a's escalation catalogue (docs/security/catalogue/escalation-catalogue.json, draft 0.1, 9b4f6dc on work/security.aws.a). Each kind is a word on every escalation edge, and a filter in this view:
+**The kinds it checks** come from security.aws.a's escalation catalogue (docs/security/catalogue/escalation-catalogue.json, now the single source, draft 0.2 at aff7518 on work/security.aws.a, with 8 kinds and 22 entries; iam.aws.a's escalation.json points to it). Each kind is a word on every escalation edge, and a filter in this view:
 - **grant**: changes what a principal may do;
 - **identity**: makes or takes over a principal, or changes who may become one;
 - **use**: becomes another principal;
@@ -93,7 +95,7 @@ The shortest way from each principal to admin. **The aim is none**, and the view
 - **secret**: reads values that are often credentials;
 - **cover-tracks**: weakens the record that shows what happened.
 
-**Always**, not only until review (security.aws.a: the catalogue will never be complete), a clean principal reads "None found among the 8 kinds we check (catalogue draft 0.1)", never a bare "none ✓". The count and version come from the catalogue file (8 kinds and 20 entries today), so the sentence stays true as the catalogue grows. Beside it, **[What we don't check]** opens a fixed list:
+**Always**, not only until review (security.aws.a: the catalogue will never be complete), a clean principal reads "None found among the 8 kinds we check (catalogue draft 0.2)", never a bare "none ✓". The count and version come from the catalogue file (8 kinds and 22 entries in 0.2), so the sentence stays true as the catalogue grows. Beside it, **[What we don't check]** opens a fixed list:
 - SCPs and other organisation policies;
 - resource policies in other accounts;
 - roles in other accounts;
