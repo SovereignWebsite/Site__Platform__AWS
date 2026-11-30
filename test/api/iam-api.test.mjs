@@ -50,7 +50,7 @@ ok(dns.lastUsed === null && read.boundary === null && dns.boundary === null && d
 ok((await api.role("demo-handler-role")).trust.statements[0].principals[0].kind === "service", "a service principal");
 ok(JSON.stringify(plain((await api.attached("sws-aws-platform-read")).items)) === JSON.stringify([{ name: "ViewOnlyAccess", arn: "arn:aws:iam::aws:policy/job-function/ViewOnlyAccess" }, { name: "SecurityAudit", arn: "arn:aws:iam::aws:policy/SecurityAudit" }]), "attached");
 const inl = await api.inline("sws-aws-platform-change");
-ok(JSON.stringify(plain(inl)) === JSON.stringify({ items: ["dns-role-trust-only", "s3-cors", "self-update"], next: null }), "inline");
+ok(JSON.stringify(plain(inl)) === JSON.stringify({ items: ["dns-role-trust-only", "dns-zones", "s3-cors", "self-update"], next: null }), "inline (dns-zones since template v2.2)");
 const su = await api.inlineDocument("sws-aws-platform-change", "self-update");
 ok(su.Statement.length === 4 && su.Statement[2].Condition["ForAnyValue:StringEquals"]["aws:CalledVia"] === "cloudformation.amazonaws.com", "inlineDocument as AWS wrote it");
 const pd = await api.policyDocument("arn:aws:iam::aws:policy/SecurityAudit");
@@ -100,6 +100,14 @@ ok((await IamApi.all((next) => pagedApi.inline("r", { next, max: 2 }))).items.jo
 await rejects(IamApi(async () => xml("<ErrorResponse><Error><Type>Sender</Type><Code>Throttling</Code><Message>Rate exceeded</Message></Error><RequestId>x</RequestId></ErrorResponse>", 400)).roles(),
   (e) => e.code === "Throttling" && e.status === 400 && e.message === "Throttling: Rate exceeded", "Query error shape");
 await rejects(IamApi(async () => Promise.reject(new TypeError("Failed to fetch"))).roles(), (e) => e instanceof TypeError, "a CORS refusal passes through");
+
+// ---- linear parsing and a body cap (security R-023, as cfn-api.js) ----
+for (const a of ["<ListRolesResponse><ListRolesResult><Roles>" + "<member><RoleName>x".repeat(60000), "<Roles><member>" + "<Arn ".repeat(60000), "<Code>".repeat(100000)]) {
+  const t0 = Date.now();
+  try { await IamApi(async () => new Response(a, { status: a.startsWith("<Code>") ? 400 : 200 })).roles(); } catch (e) { /* refused is fine */ }
+  ok(Date.now() - t0 < 300, "an unclosed tag in " + (a.length >> 10) + " KB parsed in " + (Date.now() - t0) + " ms");
+}
+await rejects(IamApi(async () => new Response("<X>" + "a".repeat(4 * 1024 * 1024) + "</X>")).roles(), (e) => e.code === "TooLarge", "an answer over 4 MB is refused before parsing");
 
 // ---- contract ----
 const docj = JSON.parse(readFileSync(new URL("../../site/api/iam.openapi.json", import.meta.url), "utf8"));

@@ -99,12 +99,28 @@
   <button type="button" role="tab" id="tab-accounts" data-tab="accounts" aria-controls="step2">Accounts</button>
   <button type="button" role="tab" id="tab-s3" data-tab="s3" aria-controls="step4">S3</button>
   <button type="button" role="tab" id="tab-plans" data-tab="plans" aria-controls="step3">Plans</button>
+  <button type="button" role="tab" id="tab-costs" data-tab="costs" aria-controls="console-costs">Costs</button>
+  <button type="button" role="tab" id="tab-stacks" data-tab="stacks" aria-controls="console-stacks">Stacks and DNS</button>
+  <button type="button" role="tab" id="tab-iam" data-tab="iam" aria-controls="console-iam">Access and IAM</button>
+  <button type="button" role="tab" id="tab-lambda" data-tab="lambda" aria-controls="console-lambda">Lambda</button>
+  <button type="button" role="tab" id="tab-cloudfront" data-tab="cloudfront" aria-controls="console-cloudfront">CloudFront</button>
+  <button type="button" role="tab" id="tab-activity" data-tab="activity" aria-controls="console-activity">Activity</button>
+  <button type="button" role="tab" id="tab-feedback" data-tab="feedback" aria-controls="feedback">Feedback</button>
   <button type="button" role="tab" id="tab-about" data-tab="about" aria-controls="about">How it works</button>
 </nav>
 
 <section class="panel" id="step2" data-panel="accounts" role="tabpanel" aria-labelledby="tab-accounts" hidden>
   <div class="panel-head"><h2>Your AWS accounts</h2><p class="small">Kept in this browser only, sealed with its key; never on the page or in any repository.</p></div>
   <p id="identity-warning" class="warning" hidden></p>
+  <div id="first-steps" class="card first-steps" hidden>
+    <h3>Start here: connect your first AWS account</h3>
+    <ol>
+      <li><strong>Add it below</strong>: a name for you, and its 12-digit account ID (top right of the AWS console).</li>
+      <li><strong>Set it up once</strong>: download its template and create one CloudFormation stack in that account. It makes two roles that trust only your Google account through this site; no AWS key is made.</li>
+      <li><strong>Read it</strong>: press the account's Read button. From then on S3, Costs, Stacks, IAM and the other tabs work on it.</li>
+    </ol>
+    <p class="small">No AWS account to hand, or want to look first? <button type="button" id="first-steps-twin" class="linkish">Try everything on the twin</button>: a synthetic AWS in this page, nothing real touched.</p>
+  </div>
   <ul class="grid" id="accounts"></ul>
   <p id="twin-add-note" class="small" hidden>Your own AWS account cannot be added inside the twin: <button type="button" id="twin-add-leave" class="linkish">leave the twin</button> and sign in with Google to add it.</p>
   <form id="add-account" class="card add-card">
@@ -150,6 +166,53 @@
   </details>
 </section>
 
+<section class="panel console" id="console-costs" data-panel="costs" role="tabpanel" aria-labelledby="tab-costs" hidden>
+  <div class="panel-head"><h2>Costs</h2><p class="small">This month so far, by service and by region, the last 30 days, the forecast to the month end and your budgets. Read with the read role (Cost Explorer and Budgets). Reads only.</p></div>
+  <div class="row console-controls"></div>
+  <p class="status" role="status"></p>
+  <div class="console-body"></div>
+</section>
+
+<section class="panel console" id="console-stacks" data-panel="stacks" role="tabpanel" aria-labelledby="tab-stacks" hidden>
+  <div class="panel-head"><h2>Stacks and DNS</h2><p class="small">Each CloudFormation stack in a region and what it made, its outputs and latest events; and your Route 53 zones with their records. Reads only.</p></div>
+  <div class="row console-controls"></div>
+  <p class="status" role="status"></p>
+  <div class="console-body"></div>
+</section>
+
+<section class="panel console" id="console-iam" data-panel="iam" role="tabpanel" aria-labelledby="tab-iam" hidden>
+  <div class="panel-head"><h2>Access and IAM</h2><p class="small">Who can use this site on the account and what they can do; then every role, who may assume it, when it was last used, and the policies attached to it. Reads only.</p></div>
+  <div class="row console-controls"></div>
+  <p class="status" role="status"></p>
+  <div class="console-body"></div>
+</section>
+
+<section class="panel console" id="console-lambda" data-panel="lambda" role="tabpanel" aria-labelledby="tab-lambda" hidden>
+  <div class="panel-head"><h2>Lambda</h2><p class="small">Functions in a region with their recent runs from CloudWatch Logs, and the Firehose streams with where they write. Reads only.</p></div>
+  <div class="row console-controls"></div>
+  <p class="status" role="status"></p>
+  <div class="console-body"></div>
+</section>
+
+<section class="panel console" id="console-cloudfront" data-panel="cloudfront" role="tabpanel" aria-labelledby="tab-cloudfront" hidden>
+  <div class="panel-head"><h2>CloudFront</h2><p class="small">Distributions, their domains and aliases, and the origins behind them. Reads only.</p></div>
+  <div class="row console-controls"></div>
+  <p class="status" role="status"></p>
+  <div class="console-body"></div>
+</section>
+
+<section class="panel console" id="console-activity" data-panel="activity" role="tabpanel" aria-labelledby="tab-activity" hidden>
+  <div class="panel-head"><h2>Activity</h2><p class="small">What was done in the account, from CloudTrail's event history (the last 90 days, one region at a time): what this site's browser sessions did, changes only, or everything. Reads only.</p></div>
+  <div class="row console-controls"></div>
+  <p class="status" role="status"></p>
+  <div class="console-body"></div>
+</section>
+
+<section class="panel" id="feedback" data-panel="feedback" role="tabpanel" aria-labelledby="tab-feedback" hidden>
+  <div class="panel-head"><h2>Feedback</h2><p class="small">Tell the agents what to fix or build next, and share parts of your account so they know what is there. Nothing is sent until you press Send.</p></div>
+  <div class="feedback-body"></div>
+</section>
+
 <section class="panel" id="about" data-panel="about" role="tabpanel" aria-labelledby="tab-about">
   <div class="panel-head"><h2>How it works</h2></div>
   <ul class="explain">
@@ -180,7 +243,24 @@ A sovereign website, made with the <a href="https://sovereignwebsite.org/">open 
 <script src="app.js"></script>
 <script src="zip.js"></script>
 <script src="highlight.js"></script>
+<script src="data/extract.js"></script>
+<script src="data/links.js"></script>
+<script src="data/view.js"></script>
 <script src="s3.js"></script>
+<script src="api/all.js"></script>
+<script src="api/costs-api.js"></script>
+<script src="api/cfn-api.js"></script>
+<script src="api/route53-api.js"></script>
+<script src="api/route53-changes.js"></script>
+<script src="api/iam-api.js"></script>
+<script src="api/lambda-api.js"></script>
+<script src="api/firehose-api.js"></script>
+<script src="api/logs-api.js"></script>
+<script src="api/cloudfront-api.js"></script>
+<script src="api/cloudtrail-api.js"></script>
+<script src="billing.js"></script>
+<script src="consoles.js"></script>
+<script src="feedback.js"></script>
 <script src="mask.js"></script>
 </body>
 </html>
