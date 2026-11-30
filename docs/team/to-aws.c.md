@@ -40,7 +40,7 @@ The console-only design (iam b81f757, roles-narrow and lock-down packs) is v-nex
 - docs/iam/roles/platform.json -> stack sws-aws-platform: the everyday role policies; afterwards changed from the site by roles-admin.
 - Foundation parameters: GoogleClientId, AdminClientId (must differ), DailySub, ChangeSub (may equal DailySub for now), AdminSub (must differ from both; Advanced Protection first), AlarmEmail. Platform stack: none.
 - CI step: iam's P-IAM-003, "Dinis chose option A". Open with boto3.aws.a: the STS region for the alarm, and whether EventBridge needs a trail.
-- /iam/ pages: land 0 to the latest conductor commit on this branch (catalogue at 05fbcc1, v3.1 diagram).
+- /iam/ pages: land every site/iam/ commit on this branch up to 7b39abc (catalogue at 05fbcc1, v3.1 diagram).
 
 ## 2a. Not cleared: P-IAM-004 (web-only P1 to P3)
 
