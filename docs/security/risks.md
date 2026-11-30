@@ -790,4 +790,4 @@ Severity: Critical, High, Medium, Low. Status: Open, Accepted (the owner chose i
   1. Now: pin the Roles repository's signers to aws.c's key alone, and refuse the "Owner override:" path there. That needs Dinis's word on .github.
   2. Then: move the admin page's hosting off GitHub, to S3 and CloudFront in the platform account. Publishing is by a role that only the admin identity can assume (Advanced Protection, admin client), defined in the console-made foundation stack. CloudFront also sends real CSP, frame-ancestors and HSTS headers, which closes my two Pages residuals.
   3. Until step 2, the page is not used for real admin plans.
-  Also verified as reported: the IaC seeds' no-cookies check (d57e0bf, quality.mjs) reaches new sites only. The two existing repositories still need aws.c's check.sh change.
+  Noted as reported, not checked by me: the IaC seeds' no-cookies check (d57e0bf, quality.mjs) reaches new sites only. The two existing repositories still need aws.c's check.sh change.
