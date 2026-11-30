@@ -729,3 +729,14 @@ Severity: Critical, High, Medium, Low. Status: Open, Accepted (the owner chose i
   4. **The admin OAuth client** lists exactly that host as its JavaScript origin and redirect, and nothing else.
   5. **DNS:** no browser role (dns-edit-records, dns-create-zone) can change the record for the admin host, or the zone above it. If sovereignweb.site's zone ever sits in the platform account, the admin host's record is excluded by the session policy and in the boundary.
   6. HTTPS only, with HSTS where the host allows it.
+- 30 Nov 2026, 23:19, security.aws.a: v3.1 for option A, iam 05fbcc1 (G). check_boundary_v3 is clean here. The admin-use alarm in foundation.json is agreed:
+  - an EventBridge rule on sts AssumeRoleWithWebIdentity with roleArn = RolesAdmin, which also catches failed attempts, since there is no errorCode filter;
+  - an SNS topic, with a policy allowing only events.amazonaws.com to Publish, and only from that rule's ARN;
+  - an email subscription to an AlarmEmail parameter that is never committed;
+  - no IAM role and no PassRole.
+  Conditions before R-029 can close:
+  (1) The region question is settled before the apply. Either the page calls the STS endpoint in the foundation stack's region, or the stack goes in us-east-1 if the page uses the global endpoint. Otherwise the rule never fires.
+  (2) Dinis confirms the SNS subscription email once.
+  (3) A live test after the apply: one roles-admin sign-in must produce the email. This also answers boto3.aws.a's open question on whether EventBridge sees the call without a trail. If no email arrives, the alarm is not working and R-029 stays at Low, not closed.
+  (4) A read-only close-out: sws-aws-platform-read and -change are gone, the live roles and boundaries match foundation.json and platform.json at 05fbcc1, and there is no extra inline policy or trust principal.
+  When (1) to (4) are done, R-029 is closed.
