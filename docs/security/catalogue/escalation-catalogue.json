@@ -1,6 +1,6 @@
 {
  "name": "AWS escalation catalogue",
- "version": "0.1-draft",
+ "version": "0.2-draft",
  "author": "security.aws.a@SovereignWebsite.dinis",
  "date": "2026-11-30",
  "for": "conductor.aws.a's brief docs/team/specs/2026-11-30__aws-behaviour-policies.md (a48bcea), item 4; with iam.aws.a",
@@ -424,6 +424,41 @@
    ],
    "effect": "Not an escalation. It hides one. CloudTrail is the ground truth for granted against used, so these are drawn apart, in their own colour.",
    "severity": "high"
+  },
+  {
+   "id": "cfn-macro-or-custom-resource",
+   "kind": "hijack",
+   "actions": [
+    "cloudformation:CreateChangeSet | cloudformation:CreateStack | cloudformation:UpdateStack"
+   ],
+   "requires": [
+    "a template with a Transform, a macro, or a custom resource (ServiceToken to a Lambda function or SNS topic already in the account)"
+   ],
+   "effect": "Runs Lambda code already in the account, with that function's own rights, whatever the caller or the stack's service role holds.",
+   "severity": "depends on target",
+   "narrowed_by": [
+    "cloudformation:ResourceTypes (declared by the caller, so a layer only)",
+    "the site refusing Transforms and non-RolePolicy resources (P-IAM-003 v3.1)"
+   ],
+   "note": "From iam.aws.a's catalogue and the P-IAM-003 v3.1 residual."
+  },
+  {
+   "id": "notebook-presigned-url",
+   "kind": "hijack",
+   "actions": [
+    "sagemaker:CreatePresignedNotebookInstanceUrl"
+   ],
+   "requires": [
+    "a notebook instance that already has a role"
+   ],
+   "effect": "Opens a running notebook's terminal, and so its role's credentials.",
+   "severity": "depends on target",
+   "narrowed_by": [
+    "resource ARN",
+    "aws:ResourceTag"
+   ],
+   "note": "From iam.aws.a's catalogue (sagemaker-notebook)."
   }
- ]
+ ],
+ "merged_from": "iam.aws.a's docs/iam/behaviours/escalation.json at 15d5802 (19 entries). Every action in it is here; its two entries not already covered are added below. This file is the one source the graph and check_behaviours.py read."
 }
