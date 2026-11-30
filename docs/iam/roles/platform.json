@@ -272,6 +272,10 @@
           "UPSERT",
           "DELETE"
          ]
+        },
+        "Null": {
+         "route53:ChangeResourceRecordSetsRecordTypes": "false",
+         "route53:ChangeResourceRecordSetsActions": "false"
         }
        }
       },

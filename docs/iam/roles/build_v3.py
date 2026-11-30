@@ -31,9 +31,7 @@ COMMON_DENIES = [
                 "iam:DetachRolePolicy", "iam:DeletePolicy", "iam:DeletePolicyVersion", "iam:SetDefaultPolicyVersion",
                 "iam:AddClientIDToOpenIDConnectProvider", "iam:UpdateOpenIDConnectProviderThumbprint",
                 "organizations:*", "account:*"]},
-    {"Sid": "NeverOtherRoles", "Effect": "Deny",
-     "Action": ["sts:AssumeRole", "sts:AssumeRoleWithWebIdentity", "sts:AssumeRoleWithSAML"],
-     "NotResource": f"arn:aws:iam::{A}:role/sws-aws-platform-*"},
+    {"Sid": "NeverAssumeRoles", "Effect": "Deny", "Action": "sts:AssumeRole*", "Resource": "*"},
     {"Sid": "NeverRolesAdminItself", "Effect": "Deny", "Action": ["iam:PutRolePolicy", "iam:DeleteRolePolicy"],
      "Resource": f"arn:aws:iam::{A}:role/sws-aws-platform-roles-admin"},
     {"Sid": "NeverTheFoundationStack", "Effect": "Deny", "Action": "cloudformation:*",
@@ -42,6 +40,10 @@ COMMON_DENIES = [
      "Resource": "*", "Condition": {"Null": {"cloudformation:RoleArn": "false"}}},
     {"Sid": "NeverImports", "Effect": "Deny", "Action": "cloudformation:CreateChangeSet",
      "Resource": "*", "Condition": {"Null": {"cloudformation:ImportResourceTypes": "false"}}},
+    {"Sid": "NeverChangeSetsBeyondRolePolicies", "Effect": "Deny", "Action": "cloudformation:CreateChangeSet",
+     "Resource": "*", "Condition": {"ForAnyValue:StringNotEquals": {"cloudformation:ResourceTypes": ["AWS::IAM::RolePolicy"]}}},
+    {"Sid": "NeverChangeSetsWithoutResourceTypes", "Effect": "Deny", "Action": "cloudformation:CreateChangeSet",
+     "Resource": "*", "Condition": {"Null": {"cloudformation:ResourceTypes": "true"}}},
 ]
 
 def trust(admin):

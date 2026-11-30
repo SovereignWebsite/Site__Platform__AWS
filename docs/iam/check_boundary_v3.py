@@ -24,7 +24,7 @@ IAM_READ = ("iam:get", "iam:list", "iam:generate", "iam:simulate")
 ROLES_ADMIN_WRITES = {"iam:putrolepolicy", "iam:deleterolepolicy"}
 MUST_DENY = ["iam:create*", "iam:updateassumerolepolicy", "iam:passrole", "iam:putrolepermissionsboundary",
              "iam:deleterolepermissionsboundary", "iam:createpolicyversion", "iam:setdefaultpolicyversion",
-             "iam:deletepolicy", "organizations:*", "account:*"]
+             "iam:deletepolicy", "iam:createservicelinkedrole", "sts:assumerole*", "organizations:*", "account:*"]
 
 def known_actions():
     p = json.load(open(os.path.join(os.path.dirname(cfnlint.__file__), "data", "AdditionalSpecs", "Policies.json")))
@@ -71,7 +71,12 @@ def main(fpath, ppath=None, cpath=None):
                 if st.get("Resource") == "*" and not st.get("Condition"): denies += acts
                 continue
             who = lst(((st.get("Condition") or {}).get("ArnEquals") or {}).get("aws:PrincipalArn", []))
-            if who and arn_of[name] not in who: continue  # a shared boundary's slice for another role
+            shared = len([n for n, rr in roles.items() if (rr["Properties"].get("PermissionsBoundary") or {}).get("Ref") == ref]) > 1
+            if who and who != [arn_of[name]]:
+                if shared and len(who) == 1 and who[0] in arn_of.values(): continue  # another role's slice
+                problems.append(f"{ref}/{st.get('Sid')}: an Allow must name exactly its own role"); continue
+            if shared and not who:
+                problems.append(f"{ref}/{st.get('Sid')}: a shared boundary's Allow names no role (aws:PrincipalArn): it would widen every role"); continue
             allows += acts
         for need in MUST_DENY:
             if not any(fnmatch.fnmatchcase(need, d) or need == d for d in denies):

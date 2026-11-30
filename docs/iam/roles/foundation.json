@@ -90,16 +90,10 @@
        ]
       },
       {
-       "Sid": "NeverOtherRoles",
+       "Sid": "NeverAssumeRoles",
        "Effect": "Deny",
-       "Action": [
-        "sts:AssumeRole",
-        "sts:AssumeRoleWithWebIdentity",
-        "sts:AssumeRoleWithSAML"
-       ],
-       "NotResource": {
-        "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-*"
-       }
+       "Action": "sts:AssumeRole*",
+       "Resource": "*"
       },
       {
        "Sid": "NeverRolesAdminItself",
@@ -139,6 +133,30 @@
        "Condition": {
         "Null": {
          "cloudformation:ImportResourceTypes": "false"
+        }
+       }
+      },
+      {
+       "Sid": "NeverChangeSetsBeyondRolePolicies",
+       "Effect": "Deny",
+       "Action": "cloudformation:CreateChangeSet",
+       "Resource": "*",
+       "Condition": {
+        "ForAnyValue:StringNotEquals": {
+         "cloudformation:ResourceTypes": [
+          "AWS::IAM::RolePolicy"
+         ]
+        }
+       }
+      },
+      {
+       "Sid": "NeverChangeSetsWithoutResourceTypes",
+       "Effect": "Deny",
+       "Action": "cloudformation:CreateChangeSet",
+       "Resource": "*",
+       "Condition": {
+        "Null": {
+         "cloudformation:ResourceTypes": "true"
         }
        }
       }
@@ -239,16 +257,10 @@
        ]
       },
       {
-       "Sid": "NeverOtherRoles",
+       "Sid": "NeverAssumeRoles",
        "Effect": "Deny",
-       "Action": [
-        "sts:AssumeRole",
-        "sts:AssumeRoleWithWebIdentity",
-        "sts:AssumeRoleWithSAML"
-       ],
-       "NotResource": {
-        "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-*"
-       }
+       "Action": "sts:AssumeRole*",
+       "Resource": "*"
       },
       {
        "Sid": "NeverRolesAdminItself",
@@ -288,6 +300,30 @@
        "Condition": {
         "Null": {
          "cloudformation:ImportResourceTypes": "false"
+        }
+       }
+      },
+      {
+       "Sid": "NeverChangeSetsBeyondRolePolicies",
+       "Effect": "Deny",
+       "Action": "cloudformation:CreateChangeSet",
+       "Resource": "*",
+       "Condition": {
+        "ForAnyValue:StringNotEquals": {
+         "cloudformation:ResourceTypes": [
+          "AWS::IAM::RolePolicy"
+         ]
+        }
+       }
+      },
+      {
+       "Sid": "NeverChangeSetsWithoutResourceTypes",
+       "Effect": "Deny",
+       "Action": "cloudformation:CreateChangeSet",
+       "Resource": "*",
+       "Condition": {
+        "Null": {
+         "cloudformation:ResourceTypes": "true"
         }
        }
       }
@@ -368,16 +404,10 @@
        ]
       },
       {
-       "Sid": "NeverOtherRoles",
+       "Sid": "NeverAssumeRoles",
        "Effect": "Deny",
-       "Action": [
-        "sts:AssumeRole",
-        "sts:AssumeRoleWithWebIdentity",
-        "sts:AssumeRoleWithSAML"
-       ],
-       "NotResource": {
-        "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-*"
-       }
+       "Action": "sts:AssumeRole*",
+       "Resource": "*"
       },
       {
        "Sid": "NeverRolesAdminItself",
@@ -417,6 +447,30 @@
        "Condition": {
         "Null": {
          "cloudformation:ImportResourceTypes": "false"
+        }
+       }
+      },
+      {
+       "Sid": "NeverChangeSetsBeyondRolePolicies",
+       "Effect": "Deny",
+       "Action": "cloudformation:CreateChangeSet",
+       "Resource": "*",
+       "Condition": {
+        "ForAnyValue:StringNotEquals": {
+         "cloudformation:ResourceTypes": [
+          "AWS::IAM::RolePolicy"
+         ]
+        }
+       }
+      },
+      {
+       "Sid": "NeverChangeSetsWithoutResourceTypes",
+       "Effect": "Deny",
+       "Action": "cloudformation:CreateChangeSet",
+       "Resource": "*",
+       "Condition": {
+        "Null": {
+         "cloudformation:ResourceTypes": "true"
         }
        }
       }
@@ -498,16 +552,10 @@
        ]
       },
       {
-       "Sid": "NeverOtherRoles",
+       "Sid": "NeverAssumeRoles",
        "Effect": "Deny",
-       "Action": [
-        "sts:AssumeRole",
-        "sts:AssumeRoleWithWebIdentity",
-        "sts:AssumeRoleWithSAML"
-       ],
-       "NotResource": {
-        "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-*"
-       }
+       "Action": "sts:AssumeRole*",
+       "Resource": "*"
       },
       {
        "Sid": "NeverRolesAdminItself",
@@ -547,6 +595,30 @@
        "Condition": {
         "Null": {
          "cloudformation:ImportResourceTypes": "false"
+        }
+       }
+      },
+      {
+       "Sid": "NeverChangeSetsBeyondRolePolicies",
+       "Effect": "Deny",
+       "Action": "cloudformation:CreateChangeSet",
+       "Resource": "*",
+       "Condition": {
+        "ForAnyValue:StringNotEquals": {
+         "cloudformation:ResourceTypes": [
+          "AWS::IAM::RolePolicy"
+         ]
+        }
+       }
+      },
+      {
+       "Sid": "NeverChangeSetsWithoutResourceTypes",
+       "Effect": "Deny",
+       "Action": "cloudformation:CreateChangeSet",
+       "Resource": "*",
+       "Condition": {
+        "Null": {
+         "cloudformation:ResourceTypes": "true"
         }
        }
       }
@@ -629,16 +701,10 @@
        ]
       },
       {
-       "Sid": "NeverOtherRoles",
+       "Sid": "NeverAssumeRoles",
        "Effect": "Deny",
-       "Action": [
-        "sts:AssumeRole",
-        "sts:AssumeRoleWithWebIdentity",
-        "sts:AssumeRoleWithSAML"
-       ],
-       "NotResource": {
-        "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-*"
-       }
+       "Action": "sts:AssumeRole*",
+       "Resource": "*"
       },
       {
        "Sid": "NeverRolesAdminItself",
@@ -678,6 +744,30 @@
        "Condition": {
         "Null": {
          "cloudformation:ImportResourceTypes": "false"
+        }
+       }
+      },
+      {
+       "Sid": "NeverChangeSetsBeyondRolePolicies",
+       "Effect": "Deny",
+       "Action": "cloudformation:CreateChangeSet",
+       "Resource": "*",
+       "Condition": {
+        "ForAnyValue:StringNotEquals": {
+         "cloudformation:ResourceTypes": [
+          "AWS::IAM::RolePolicy"
+         ]
+        }
+       }
+      },
+      {
+       "Sid": "NeverChangeSetsWithoutResourceTypes",
+       "Effect": "Deny",
+       "Action": "cloudformation:CreateChangeSet",
+       "Resource": "*",
+       "Condition": {
+        "Null": {
+         "cloudformation:ResourceTypes": "true"
         }
        }
       }
@@ -760,16 +850,10 @@
        ]
       },
       {
-       "Sid": "NeverOtherRoles",
+       "Sid": "NeverAssumeRoles",
        "Effect": "Deny",
-       "Action": [
-        "sts:AssumeRole",
-        "sts:AssumeRoleWithWebIdentity",
-        "sts:AssumeRoleWithSAML"
-       ],
-       "NotResource": {
-        "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-*"
-       }
+       "Action": "sts:AssumeRole*",
+       "Resource": "*"
       },
       {
        "Sid": "NeverRolesAdminItself",
@@ -809,6 +893,30 @@
        "Condition": {
         "Null": {
          "cloudformation:ImportResourceTypes": "false"
+        }
+       }
+      },
+      {
+       "Sid": "NeverChangeSetsBeyondRolePolicies",
+       "Effect": "Deny",
+       "Action": "cloudformation:CreateChangeSet",
+       "Resource": "*",
+       "Condition": {
+        "ForAnyValue:StringNotEquals": {
+         "cloudformation:ResourceTypes": [
+          "AWS::IAM::RolePolicy"
+         ]
+        }
+       }
+      },
+      {
+       "Sid": "NeverChangeSetsWithoutResourceTypes",
+       "Effect": "Deny",
+       "Action": "cloudformation:CreateChangeSet",
+       "Resource": "*",
+       "Condition": {
+        "Null": {
+         "cloudformation:ResourceTypes": "true"
         }
        }
       }
@@ -894,16 +1002,10 @@
        ]
       },
       {
-       "Sid": "NeverOtherRoles",
+       "Sid": "NeverAssumeRoles",
        "Effect": "Deny",
-       "Action": [
-        "sts:AssumeRole",
-        "sts:AssumeRoleWithWebIdentity",
-        "sts:AssumeRoleWithSAML"
-       ],
-       "NotResource": {
-        "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-*"
-       }
+       "Action": "sts:AssumeRole*",
+       "Resource": "*"
       },
       {
        "Sid": "NeverRolesAdminItself",
@@ -943,6 +1045,30 @@
        "Condition": {
         "Null": {
          "cloudformation:ImportResourceTypes": "false"
+        }
+       }
+      },
+      {
+       "Sid": "NeverChangeSetsBeyondRolePolicies",
+       "Effect": "Deny",
+       "Action": "cloudformation:CreateChangeSet",
+       "Resource": "*",
+       "Condition": {
+        "ForAnyValue:StringNotEquals": {
+         "cloudformation:ResourceTypes": [
+          "AWS::IAM::RolePolicy"
+         ]
+        }
+       }
+      },
+      {
+       "Sid": "NeverChangeSetsWithoutResourceTypes",
+       "Effect": "Deny",
+       "Action": "cloudformation:CreateChangeSet",
+       "Resource": "*",
+       "Condition": {
+        "Null": {
+         "cloudformation:ResourceTypes": "true"
         }
        }
       }
@@ -1031,16 +1157,10 @@
        ]
       },
       {
-       "Sid": "NeverOtherRoles",
+       "Sid": "NeverAssumeRoles",
        "Effect": "Deny",
-       "Action": [
-        "sts:AssumeRole",
-        "sts:AssumeRoleWithWebIdentity",
-        "sts:AssumeRoleWithSAML"
-       ],
-       "NotResource": {
-        "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-*"
-       }
+       "Action": "sts:AssumeRole*",
+       "Resource": "*"
       },
       {
        "Sid": "NeverRolesAdminItself",
@@ -1080,6 +1200,30 @@
        "Condition": {
         "Null": {
          "cloudformation:ImportResourceTypes": "false"
+        }
+       }
+      },
+      {
+       "Sid": "NeverChangeSetsBeyondRolePolicies",
+       "Effect": "Deny",
+       "Action": "cloudformation:CreateChangeSet",
+       "Resource": "*",
+       "Condition": {
+        "ForAnyValue:StringNotEquals": {
+         "cloudformation:ResourceTypes": [
+          "AWS::IAM::RolePolicy"
+         ]
+        }
+       }
+      },
+      {
+       "Sid": "NeverChangeSetsWithoutResourceTypes",
+       "Effect": "Deny",
+       "Action": "cloudformation:CreateChangeSet",
+       "Resource": "*",
+       "Condition": {
+        "Null": {
+         "cloudformation:ResourceTypes": "true"
         }
        }
       }
@@ -1160,16 +1304,10 @@
        ]
       },
       {
-       "Sid": "NeverOtherRoles",
+       "Sid": "NeverAssumeRoles",
        "Effect": "Deny",
-       "Action": [
-        "sts:AssumeRole",
-        "sts:AssumeRoleWithWebIdentity",
-        "sts:AssumeRoleWithSAML"
-       ],
-       "NotResource": {
-        "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-*"
-       }
+       "Action": "sts:AssumeRole*",
+       "Resource": "*"
       },
       {
        "Sid": "NeverRolesAdminItself",
@@ -1209,6 +1347,30 @@
        "Condition": {
         "Null": {
          "cloudformation:ImportResourceTypes": "false"
+        }
+       }
+      },
+      {
+       "Sid": "NeverChangeSetsBeyondRolePolicies",
+       "Effect": "Deny",
+       "Action": "cloudformation:CreateChangeSet",
+       "Resource": "*",
+       "Condition": {
+        "ForAnyValue:StringNotEquals": {
+         "cloudformation:ResourceTypes": [
+          "AWS::IAM::RolePolicy"
+         ]
+        }
+       }
+      },
+      {
+       "Sid": "NeverChangeSetsWithoutResourceTypes",
+       "Effect": "Deny",
+       "Action": "cloudformation:CreateChangeSet",
+       "Resource": "*",
+       "Condition": {
+        "Null": {
+         "cloudformation:ResourceTypes": "true"
         }
        }
       }
@@ -1290,16 +1452,10 @@
        ]
       },
       {
-       "Sid": "NeverOtherRoles",
+       "Sid": "NeverAssumeRoles",
        "Effect": "Deny",
-       "Action": [
-        "sts:AssumeRole",
-        "sts:AssumeRoleWithWebIdentity",
-        "sts:AssumeRoleWithSAML"
-       ],
-       "NotResource": {
-        "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-*"
-       }
+       "Action": "sts:AssumeRole*",
+       "Resource": "*"
       },
       {
        "Sid": "NeverRolesAdminItself",
@@ -1339,6 +1495,30 @@
        "Condition": {
         "Null": {
          "cloudformation:ImportResourceTypes": "false"
+        }
+       }
+      },
+      {
+       "Sid": "NeverChangeSetsBeyondRolePolicies",
+       "Effect": "Deny",
+       "Action": "cloudformation:CreateChangeSet",
+       "Resource": "*",
+       "Condition": {
+        "ForAnyValue:StringNotEquals": {
+         "cloudformation:ResourceTypes": [
+          "AWS::IAM::RolePolicy"
+         ]
+        }
+       }
+      },
+      {
+       "Sid": "NeverChangeSetsWithoutResourceTypes",
+       "Effect": "Deny",
+       "Action": "cloudformation:CreateChangeSet",
+       "Resource": "*",
+       "Condition": {
+        "Null": {
+         "cloudformation:ResourceTypes": "true"
         }
        }
       }
@@ -1407,6 +1587,10 @@
           "UPSERT",
           "DELETE"
          ]
+        },
+        "Null": {
+         "route53:ChangeResourceRecordSetsRecordTypes": "false",
+         "route53:ChangeResourceRecordSetsActions": "false"
         }
        }
       },
@@ -1443,16 +1627,10 @@
        ]
       },
       {
-       "Sid": "NeverOtherRoles",
+       "Sid": "NeverAssumeRoles",
        "Effect": "Deny",
-       "Action": [
-        "sts:AssumeRole",
-        "sts:AssumeRoleWithWebIdentity",
-        "sts:AssumeRoleWithSAML"
-       ],
-       "NotResource": {
-        "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-*"
-       }
+       "Action": "sts:AssumeRole*",
+       "Resource": "*"
       },
       {
        "Sid": "NeverRolesAdminItself",
@@ -1492,6 +1670,30 @@
        "Condition": {
         "Null": {
          "cloudformation:ImportResourceTypes": "false"
+        }
+       }
+      },
+      {
+       "Sid": "NeverChangeSetsBeyondRolePolicies",
+       "Effect": "Deny",
+       "Action": "cloudformation:CreateChangeSet",
+       "Resource": "*",
+       "Condition": {
+        "ForAnyValue:StringNotEquals": {
+         "cloudformation:ResourceTypes": [
+          "AWS::IAM::RolePolicy"
+         ]
+        }
+       }
+      },
+      {
+       "Sid": "NeverChangeSetsWithoutResourceTypes",
+       "Effect": "Deny",
+       "Action": "cloudformation:CreateChangeSet",
+       "Resource": "*",
+       "Condition": {
+        "Null": {
+         "cloudformation:ResourceTypes": "true"
         }
        }
       }
@@ -1585,16 +1787,10 @@
        ]
       },
       {
-       "Sid": "NeverOtherRoles",
+       "Sid": "NeverAssumeRoles",
        "Effect": "Deny",
-       "Action": [
-        "sts:AssumeRole",
-        "sts:AssumeRoleWithWebIdentity",
-        "sts:AssumeRoleWithSAML"
-       ],
-       "NotResource": {
-        "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-*"
-       }
+       "Action": "sts:AssumeRole*",
+       "Resource": "*"
       },
       {
        "Sid": "NeverRolesAdminItself",
@@ -1634,6 +1830,30 @@
        "Condition": {
         "Null": {
          "cloudformation:ImportResourceTypes": "false"
+        }
+       }
+      },
+      {
+       "Sid": "NeverChangeSetsBeyondRolePolicies",
+       "Effect": "Deny",
+       "Action": "cloudformation:CreateChangeSet",
+       "Resource": "*",
+       "Condition": {
+        "ForAnyValue:StringNotEquals": {
+         "cloudformation:ResourceTypes": [
+          "AWS::IAM::RolePolicy"
+         ]
+        }
+       }
+      },
+      {
+       "Sid": "NeverChangeSetsWithoutResourceTypes",
+       "Effect": "Deny",
+       "Action": "cloudformation:CreateChangeSet",
+       "Resource": "*",
+       "Condition": {
+        "Null": {
+         "cloudformation:ResourceTypes": "true"
         }
        }
       }
@@ -1735,16 +1955,10 @@
        ]
       },
       {
-       "Sid": "NeverOtherRoles",
+       "Sid": "NeverAssumeRoles",
        "Effect": "Deny",
-       "Action": [
-        "sts:AssumeRole",
-        "sts:AssumeRoleWithWebIdentity",
-        "sts:AssumeRoleWithSAML"
-       ],
-       "NotResource": {
-        "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-*"
-       }
+       "Action": "sts:AssumeRole*",
+       "Resource": "*"
       },
       {
        "Sid": "NeverRolesAdminItself",
@@ -1784,6 +1998,30 @@
        "Condition": {
         "Null": {
          "cloudformation:ImportResourceTypes": "false"
+        }
+       }
+      },
+      {
+       "Sid": "NeverChangeSetsBeyondRolePolicies",
+       "Effect": "Deny",
+       "Action": "cloudformation:CreateChangeSet",
+       "Resource": "*",
+       "Condition": {
+        "ForAnyValue:StringNotEquals": {
+         "cloudformation:ResourceTypes": [
+          "AWS::IAM::RolePolicy"
+         ]
+        }
+       }
+      },
+      {
+       "Sid": "NeverChangeSetsWithoutResourceTypes",
+       "Effect": "Deny",
+       "Action": "cloudformation:CreateChangeSet",
+       "Resource": "*",
+       "Condition": {
+        "Null": {
+         "cloudformation:ResourceTypes": "true"
         }
        }
       }
@@ -1840,13 +2078,32 @@
         "cloudformation:DescribeStackEvents",
         "cloudformation:GetTemplate",
         "cloudformation:GetTemplateSummary",
-        "cloudformation:CreateChangeSet",
         "cloudformation:DescribeChangeSet",
         "cloudformation:ExecuteChangeSet",
         "cloudformation:DeleteChangeSet"
        ],
        "Resource": {
         "Fn::Sub": "arn:aws:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/sws-aws-platform/*"
+       }
+      },
+      {
+       "Sid": "ChangeSetsOfRolePoliciesOnly",
+       "Effect": "Allow",
+       "Action": [
+        "cloudformation:CreateChangeSet"
+       ],
+       "Resource": {
+        "Fn::Sub": "arn:aws:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/sws-aws-platform/*"
+       },
+       "Condition": {
+        "ForAllValues:StringEquals": {
+         "cloudformation:ResourceTypes": [
+          "AWS::IAM::RolePolicy"
+         ]
+        },
+        "Null": {
+         "cloudformation:ResourceTypes": "false"
+        }
        }
       },
       {
@@ -1903,16 +2160,10 @@
        ]
       },
       {
-       "Sid": "NeverOtherRoles",
+       "Sid": "NeverAssumeRoles",
        "Effect": "Deny",
-       "Action": [
-        "sts:AssumeRole",
-        "sts:AssumeRoleWithWebIdentity",
-        "sts:AssumeRoleWithSAML"
-       ],
-       "NotResource": {
-        "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-*"
-       }
+       "Action": "sts:AssumeRole*",
+       "Resource": "*"
       },
       {
        "Sid": "NeverRolesAdminItself",
@@ -1952,6 +2203,30 @@
        "Condition": {
         "Null": {
          "cloudformation:ImportResourceTypes": "false"
+        }
+       }
+      },
+      {
+       "Sid": "NeverChangeSetsBeyondRolePolicies",
+       "Effect": "Deny",
+       "Action": "cloudformation:CreateChangeSet",
+       "Resource": "*",
+       "Condition": {
+        "ForAnyValue:StringNotEquals": {
+         "cloudformation:ResourceTypes": [
+          "AWS::IAM::RolePolicy"
+         ]
+        }
+       }
+      },
+      {
+       "Sid": "NeverChangeSetsWithoutResourceTypes",
+       "Effect": "Deny",
+       "Action": "cloudformation:CreateChangeSet",
+       "Resource": "*",
+       "Condition": {
+        "Null": {
+         "cloudformation:ResourceTypes": "true"
         }
        }
       }
@@ -2004,13 +2279,32 @@
           "cloudformation:DescribeStackEvents",
           "cloudformation:GetTemplate",
           "cloudformation:GetTemplateSummary",
-          "cloudformation:CreateChangeSet",
           "cloudformation:DescribeChangeSet",
           "cloudformation:ExecuteChangeSet",
           "cloudformation:DeleteChangeSet"
          ],
          "Resource": {
           "Fn::Sub": "arn:aws:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/sws-aws-platform/*"
+         }
+        },
+        {
+         "Sid": "ChangeSetsOfRolePoliciesOnly",
+         "Effect": "Allow",
+         "Action": [
+          "cloudformation:CreateChangeSet"
+         ],
+         "Resource": {
+          "Fn::Sub": "arn:aws:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/sws-aws-platform/*"
+         },
+         "Condition": {
+          "ForAllValues:StringEquals": {
+           "cloudformation:ResourceTypes": [
+            "AWS::IAM::RolePolicy"
+           ]
+          },
+          "Null": {
+           "cloudformation:ResourceTypes": "false"
+          }
          }
         },
         {

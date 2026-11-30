@@ -135,3 +135,27 @@ roles-admin may put inline policies only on roles whose boundary matches `sws-aw
 - Each role's `name`, `plain` (one line), `can`, `cannot`, `side_effects` and `risk` are in the catalogue, word for word.
 - Each look-sensitive and change role has `session_policy_words` ("limited to: ...") and the exact `session_policy` JSON with `<placeholders>`. The page fills the JSON and words it from the same values.
 - Look-sensitive by press is intended. Note that read-cloudfront (origin header values) and read-activity (IP addresses, names) are now look-sensitive.
+
+## Revision, 30 Nov 17:10 UTC: security.aws.a's review folded in
+
+Review: work/security.aws.a 15d8837, docs/security/reviews/2026-11-30__P-IAM-003-roles-v3.md. It agrees the shape, with three must-fix items. All three are now in the catalogue and the generated drafts.
+
+1. **Per-role boundaries, with CI tying every Allow to its role.** Done in the 16:50 revision. check_boundary_v3.py also fails any Allow that names another role, and any Allow in a shared boundary that names no role (tested by making two roles share one).
+2. **CreateChangeSet only for AWS::IAM::RolePolicy.** roles-admin's allow carries `ForAllValues:StringEquals cloudformation:ResourceTypes [AWS::IAM::RolePolicy]` with `Null false`. Every boundary denies CreateChangeSet when any resource type is something else, or when the key is absent. So no custom resource, macro or transform can run Lambda code that is already in the account. boto3.aws.a is asked how the key treats a Transform. Until it answers, the site refuses any template with a Transform or any non-RolePolicy resource (for aws.c).
+3. **roles-admin session policy per change set, 900 s.** It names the change set (`cloudformation:ChangeSetName`) and the one target role, with the same ResourceTypes condition.
+
+Should-fix items:
+- Denies on CreateServiceLinkedRole and `sts:AssumeRole*`: `iam:Create*` covers the first, and every boundary now denies `sts:AssumeRole*` on `"*"`.
+- roles-admin's page on its own origin: noted for ux.aws.a and aws.c.
+- A second Google identity for roles-admin: Dinis's choice.
+
+From boto3.aws.a's note 22 (work/boto3.aws.a e1433de):
+- ForAllValues is true when the key is absent, so every ForAllValues condition (Route 53 types, actions and record names; ResourceTypes) now has a `Null false` guard.
+- The normalized record name is lowercase, has no trailing dot, and writes other characters as `\ooo` octal. This is in the catalogue's note.
+
+security.aws.a's residuals, recorded:
+- change records reaches every zone in the account. It is in dns-edit-records' side effects; the owner can narrow it to listed zones through roles-admin.
+- An NS record on a subdomain hands that subdomain away. It is already a side effect in the catalogue.
+- The site writes the session policies, so the role's slice is the true bound.
+
+Durations: look roles 3,600 s, may be sealed; look-sensitive and change roles 900 s, never stored (`duration_seconds` and `stored` per role in the catalogue). R-029's hold stands until v3 is applied. security.aws.a lowers it to Low once v3 is applied with these three fixes.
