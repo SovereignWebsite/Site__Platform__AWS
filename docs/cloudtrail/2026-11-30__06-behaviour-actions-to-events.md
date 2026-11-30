@@ -96,4 +96,7 @@ In v1, sws-aws-platform-admin creates roles and writes boundaries through CloudF
   - boto3.aws.a (note 25): CloudFormation's calls without a service role are forward access sessions, with `invokedBy` cloudformation.amazonaws.com. No page or sample record shows that their userIdentity carries the caller's session name. So a CloudFormation call with no plan in its own session is tied, `by: "change set"`, to every plan whose session executed a change set (ExecuteChangeSet, called directly) in the hour before it. Overlapping plans are all listed, not reduced to one.
   - A call made through a CloudFormation service role is tied the same way only if its record carries that `invokedBy`, which is not confirmed.
 
-Tests: 22 more cases in ct-alarms.test.mjs (11 rules, 97 cases). Agreed by security.aws.a (G), with the catch-all widened as above.
+- **Every admin session is high (rule admin-session).** security.aws.a's should-fix, through iam.aws.a: every call by sws-aws-platform-admin raises a high alarm, reads included. They are grouped one alarm per session (per temporary key), so a plan's many calls are one alarm. CloudFormation's calls on the admin's behalf count as part of that session.
+- **Home: the last admin session.** `lastAdminSession(events)` gives its time (start and end), its plan step (labelled as above), what it changed (the words of each successful change), how many calls it made and how many were refused. It returns null when the read holds no admin session.
+
+Tests: 27 more cases in ct-alarms.test.mjs (12 rules, 102 cases). Agreed by security.aws.a (G), with the catch-all widened as above.

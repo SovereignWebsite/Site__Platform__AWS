@@ -65,6 +65,24 @@
     return !!k && k[u.accessKeyId] === m[1];
   }
 
+  // The admin's sessions, oldest first: { key, start, end, events, changes }. A session is one temporary key; a call
+  // with no key (should not happen for an assumed role) is its own session.
+  function adminSessions(events) {
+    var by = Object.create(null), order = [];
+    events.forEach(function (e, i) {
+      if (e.who.kind !== "role" || e.who.name !== ADMIN_ROLE) return;
+      var u = (e.raw && e.raw.userIdentity) || {}, k = u.accessKeyId || ("event:" + i);
+      if (!by[k]) { by[k] = { key: k, events: [] }; order.push(k); }
+      by[k].events.push(e);
+    });
+    return order.map(function (k) {
+      var s = by[k], times = s.events.map(function (e) { return e.time; });
+      s.start = Math.min.apply(null, times); s.end = Math.max.apply(null, times);
+      s.changes = s.events.filter(function (e) { return e.change && !e.failed; }).map(function (e) { return e.words; });
+      return s;
+    }).sort(function (a, b) { return a.start - b.start; });
+  }
+
   var RULES = [
     { id: "iam-trust-or-permissions", level: "high",
       words: "Someone changed who may use, or what may be done by, the hub's roles or the DNS role.",
@@ -72,6 +90,12 @@
     { id: "planned-lockdown", level: "low",
       words: "A deny-only lockdown policy was attached to a role in an approved plan step, by that step's own sign-in.",
       match: function (e, ctx) { return hubRoles(e) && plannedLockdown(e, ctx); } },
+    { id: "admin-session", level: "high",
+      words: "The admin role was used. Every admin session is shown, with the plan step it named and what it changed.",
+      // P-IAM-004 (security.aws.a's should-fix, via iam.aws.a): every call by sws-aws-platform-admin is high, reads
+      // included. One alarm per session (its temporary key), so a plan's many calls are one alarm, not hundreds.
+      // CloudFormation's own calls on the admin's behalf count too: they are the admin's session at work.
+      group: function (events) { return adminSessions(events).map(function (s) { return s.events; }); } },
     { id: "hub-stack-change-applied", level: "high",
       words: "The hub's own stack was changed or deleted (R-008: a change set can rewrite the change role).",
       match: function (e) { return !e.failed && hubStack(e); } },
@@ -147,6 +171,10 @@
     var m = /^arn:aws:sts::\d{12}:assumed-role\/[^/]+\/(.+)$/.exec((u && u.arn) || ""), p = m ? PLAN.exec(m[1]) : null;
     return p ? { plan: p[1], step: p[2] ? Number(p[2]) : null } : null;
   }
+  function changeSetsOf(events) {
+    return events.filter(function (e) { return e.service === "cloudformation" && e.action === "ExecuteChangeSet" && !e.failed; })
+      .map(function (e) { var s = planOfSession(e.raw && e.raw.userIdentity); return s && { time: e.time, plan: s.plan, step: s.step }; }).filter(Boolean);
+  }
   function plansOf(g, ctx) {
     var out = [], seen = Object.create(null);
     function add(x) { var k = x.plan + "/" + x.step + "/" + x.cloudformation + "/" + x.by; if (!seen[k]) { seen[k] = 1; out.push(x); } }
@@ -175,8 +203,7 @@
       if (approved[p.roleSessionName] !== 1 || typeof p.roleArn !== "string" || !c || typeof c.accessKeyId !== "string") return;
       (ctx.stepKeys[p.roleSessionName] = ctx.stepKeys[p.roleSessionName] || Object.create(null))[c.accessKeyId] = p.roleArn.split("/").pop();
     });
-    ctx.changeSets = events.filter(function (e) { return e.service === "cloudformation" && e.action === "ExecuteChangeSet" && !e.failed; })
-      .map(function (e) { var s = planOfSession(e.raw && e.raw.userIdentity); return s && { time: e.time, plan: s.plan, step: s.step }; }).filter(Boolean);
+    ctx.changeSets = changeSetsOf(events);
     events.forEach(function (e) { var b = e.service === "cloudtrail" && e.raw && e.raw.requestParameters && e.raw.requestParameters.s3BucketName; if (typeof b === "string") ctx.trailBuckets[b] = 1; });
     RULES.forEach(function (r) {
       var groups = r.group ? r.group(events) : events.filter(function (e) { return r.match(e, ctx); }).map(function (e) { return [e]; });
@@ -185,5 +212,14 @@
     return alarms.sort(function (a, b) { return b.time - a.time; });
   }
 
-  root.CloudTrailAlarms = { run: run, rules: RULES.map(function (r) { return { id: r.id, level: r.level, words: r.words }; }) };
+  // For Home: the last admin session, { time, plans, changes, refused, calls } or null. plans come labelled as in alarms.
+  function lastAdminSession(events, opts) {
+    var all = adminSessions(events);
+    if (!all.length) return null;
+    var s = all[all.length - 1], ctx = { changeSets: changeSetsOf(events) };
+    return { time: s.end, start: s.start, plans: plansOf(s.events, ctx), changes: s.changes,
+      refused: s.events.filter(function (e) { return e.failed; }).length, calls: s.events.length };
+  }
+
+  root.CloudTrailAlarms = { run: run, lastAdminSession: lastAdminSession, rules: RULES.map(function (r) { return { id: r.id, level: r.level, words: r.words }; }) };
 })(typeof window !== "undefined" ? window : globalThis);

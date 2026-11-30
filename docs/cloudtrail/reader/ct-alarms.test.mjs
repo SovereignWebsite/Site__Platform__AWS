@@ -128,14 +128,14 @@ for (const [name, params] of [["CreateRole", { roleName: "sws-aws-platform-read-
   ["CreatePolicy", { policyName: "sws-aws-platform-boundary-read" }], ["CreatePolicyVersion", { policyArn: BOUNDARY }], ["DeletePolicyVersion", { policyArn: BOUNDARY, versionId: "v1" }],
   ["DeletePolicy", { policyArn: BOUNDARY }], ["PutRolePermissionsBoundary", { roleName: "sws-aws-platform-read-dns", permissionsBoundary: BOUNDARY }],
   ["UpdateAssumeRolePolicy", { roleName: "sws-aws-platform-read-dns" }]])
-  eq(ids([...quiet, byAdmin(name, params, true)]), ["iam-trust-or-permissions"], "v1 admin: " + name);
-const cfnAlarm = alarms([...quiet, byAdmin("CreateRole", { roleName: "sws-aws-platform-read-dns", permissionsBoundary: BOUNDARY }, true)])[0];
+  eq(ids([...quiet, byAdmin(name, params, true)]), ["admin-session", "iam-trust-or-permissions"], "v1 admin: " + name);
+const cfnAlarm = alarms([...quiet, byAdmin("CreateRole", { roleName: "sws-aws-platform-read-dns", permissionsBoundary: BOUNDARY }, true)]).find((a) => a.rule === "iam-trust-or-permissions");
 eq([cfnAlarm.level, cfnAlarm.plans], ["high", [{ plan: "a1b2c3", step: 1, cloudformation: true, by: "session name" }]], "a change set's call names its plan step, marked as made by CloudFormation");
-eq(alarms([...quiet, byAdmin("CreatePolicy", { policyName: "sws-aws-platform-boundary-x" }, false)])[0].plans, [{ plan: "a1b2c3", step: 1, cloudformation: false, by: "session name" }], "a direct call names its plan step");
-eq(ids([...quiet, byAdmin("CreateRole", { roleName: "outsider-role" }, true)]), ["iam-trust-or-permissions"], "the admin creating a role outside sws-aws-platform-*: still high");
+eq(alarms([...quiet, byAdmin("CreatePolicy", { policyName: "sws-aws-platform-boundary-x" }, false)]).find((a) => a.rule === "iam-trust-or-permissions").plans, [{ plan: "a1b2c3", step: 1, cloudformation: false, by: "session name" }], "a direct call names its plan step");
+eq(ids([...quiet, byAdmin("CreateRole", { roleName: "outsider-role" }, true)]), ["admin-session", "iam-trust-or-permissions"], "the admin creating a role outside sws-aws-platform-*: still high");
 eq(alarms([...quiet, byAdmin("CreateAccessKey", { userName: "someone" }, false)]).filter((a) => a.rule === "iam-trust-or-permissions").map((a) => a.level), ["high"], "the admin creating an access key directly (any iam write): high");
-eq(ids([...quiet, byAdmin("CreateOpenIDConnectProvider", { url: "https://token.example.com" }, true)]), ["iam-trust-or-permissions"], "the admin adding an OIDC provider: high");
-eq(ids([...quiet, byAdmin("GetRole", { roleName: "sws-aws-platform-read" }, false, { readOnly: true }), byAdmin("ListRoles", {}, false, { readOnly: true })]), [], "the admin's Get and List reads: quiet");
+eq(ids([...quiet, byAdmin("CreateOpenIDConnectProvider", { url: "https://token.example.com" }, true)]), ["admin-session", "iam-trust-or-permissions"], "the admin adding an OIDC provider: high");
+eq(ids([...quiet, byAdmin("GetRole", { roleName: "sws-aws-platform-read" }, false, { readOnly: true }), byAdmin("ListRoles", {}, false, { readOnly: true })]), ["admin-session"], "the admin's Get and List reads: no IAM-change alarm, but the session is still high");
 eq(ids([...quiet, rec({ eventName: "CreatePolicy", requestParameters: { policyName: "sws-aws-platform-boundary-y" } })]), ["iam-trust-or-permissions"], "anyone creating a platform policy: high");
 eq(ids([...quiet, rec({ eventName: "CreatePolicy", requestParameters: { policyName: "someone-elses-policy" } })]), [], "another team's policy, not by the admin: quiet");
 eq(ids([...quiet, byAdmin("CreateRole", { roleName: "sws-aws-platform-x" }, true, { errorCode: "AccessDenied" })]).includes("iam-trust-or-permissions"), false, "a refused create does not fire the change rule");
@@ -150,6 +150,20 @@ eq(iamOnly([...quiet, exec("plan-a1b2c3-s2", "2026-11-22T11:00:00Z"), fasCreate(
 eq(iamOnly([...quiet, exec("plan-a1b2c3-s2", "2026-11-22T09:00:00Z"), fasCreate("2026-11-22T11:02:00Z")]).plans, [], "a change set more than an hour before: no tie");
 eq(iamOnly([...quiet, exec("plan-a1b2c3-s2", "2026-11-22T11:00:00Z"), exec("plan-d4e5f6-s1", "2026-11-22T11:01:00Z"), fasCreate("2026-11-22T11:02:00Z")]).plans.map((p) => p.plan).sort(), ["a1b2c3", "d4e5f6"], "two plans' change sets in the hour: both listed");
 eq(iamOnly([...quiet, fasCreate("2026-11-22T10:58:00Z"), exec("plan-a1b2c3-s2", "2026-11-22T11:00:00Z")]).plans, [], "a change set after the call: no tie");
+// security.aws.a via iam.aws.a: every admin call is high, one alarm per session; Home shows the last admin session
+const s1 = [byAdmin("DescribeStacks", {}, false, { eventSource: "cloudformation.amazonaws.com", readOnly: true, eventTime: "2026-11-22T12:00:00Z" }),
+  byAdmin("ExecuteChangeSet", { stackName: "sws-aws-platform", changeSetName: "c" }, false, { eventSource: "cloudformation.amazonaws.com", eventTime: "2026-11-22T12:01:00Z" }),
+  byAdmin("CreateRole", { roleName: "sws-aws-platform-read-dns" }, true, { eventTime: "2026-11-22T12:02:00Z" })];
+const adminAlarms = alarms([...quiet, ...s1]).filter((a) => a.rule === "admin-session");
+eq([adminAlarms.length, adminAlarms[0].level, adminAlarms[0].events.length], [1, "high", 3], "one admin session, three calls (a read among them): one high alarm");
+const s2 = byAdmin("DescribeStacks", {}, false, { eventSource: "cloudformation.amazonaws.com", readOnly: true, eventTime: "2026-11-22T13:00:00Z",
+  userIdentity: Object.assign(asAdmin("plan-z9y8x7-s1", false), { accessKeyId: "ASIAADMIN2" }) });
+eq(alarms([...quiet, ...s1, s2]).filter((a) => a.rule === "admin-session").length, 2, "two admin keys: two sessions, two alarms");
+const last = AL.lastAdminSession(R.read({ Records: [...quiet, ...s1, s2] }).events);
+eq([last.plans.map((p) => p.plan + "-s" + p.step), last.calls, last.changes.length], [["z9y8x7-s1"], 1, 0], "Home: the last admin session is the later key, a read only");
+const first = AL.lastAdminSession(R.read({ Records: [...quiet, ...s1] }).events);
+eq([first.plans.map((p) => p.plan + "/" + p.by + "/" + p.cloudformation).sort(), first.changes.length, first.time], [["a1b2c3/session name/false", "a1b2c3/session name/true"], 2, Date.parse("2026-11-22T12:02:00Z")], "Home: plan step, what it changed (2 changes), and when");
+eq(AL.lastAdminSession(R.read({ Records: quiet }).events), null, "no admin session: nothing to show");
 
 const story = [...quiet,
   rec({ eventSource: "cloudformation.amazonaws.com", awsRegion: "eu-west-2", eventName: "CreateChangeSet", eventTime: "2026-11-22T12:00:00Z", sourceIPAddress: "198.51.100.66", requestParameters: { stackName: "sws-aws-platform", changeSetName: "x" } }),
@@ -159,5 +173,5 @@ const got = alarms(story);
 eq(got.map((a) => a.rule), ["iam-trust-or-permissions", "hub-stack-change-applied", "new-network"], "R-008 story, newest first");
 if (got.some((a) => !a.words || !a.events.length || !a.level)) fail("alarm without words, events or level");
 eq(got[2].events[0].action, "CreateChangeSet", "new-network names the first call from that network");
-eq(AL.rules.length, 11, "eleven rules listed");
-console.log("ok ct-alarms: 11 rules, 97 cases (21 for R-021, 23 for the templates bucket, 11 for planned lockdowns, 22 for v1's admin), R-008 story gives 3 alarms newest first");
+eq(AL.rules.length, 12, "twelve rules listed");
+console.log("ok ct-alarms: 12 rules, 102 cases (21 for R-021, 23 for the templates bucket, 11 for planned lockdowns, 27 for v1's admin), R-008 story gives 3 alarms newest first");
