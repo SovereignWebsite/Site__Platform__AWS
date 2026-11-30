@@ -8,7 +8,8 @@
   "Carries its own permissions boundary, sws-aws-platform-boundary-<id>, made in the console and changeable by no browser role",
   "Every boundary denies: creating any IAM thing, changing any trust, passing a role, changing or removing a boundary or policy version, writing or attaching policies (roles-narrow: only the deny-only lockdown packs), assuming any role, organizations and account actions, and every change set and stack write",
   "Credentials: look roles last 1 hour and may be kept sealed for that hour; look-sensitive roles are got on a press, 900 s, never stored; change roles are got for one plan, 900 s, session name plan-<id>-s<step>, never stored",
-  "Every role, boundary, trust, role policy and lockdown pack is created and changed only by Dinis, in the AWS console, on stack sws-aws-platform. The browser can only narrow (roles-narrow) and use"
+  "Every role, boundary, trust, role policy and lockdown pack is created and changed only by Dinis, in the AWS console, on stack sws-aws-platform. The browser can only narrow (roles-narrow) and use",
+  "Any role Dinis makes by hand in the console never carries a policy named sws-aws-platform-boundary-* (security.aws.a, 56225c3); roles-narrow's targets are also named by ARN, so such a role is out of reach twice over"
  ],
  "risk_levels": {
   "look": "Reads only. Cannot change anything in the account.",
@@ -1201,8 +1202,9 @@
    "side_effects": [
     "A pack takes effect at once for new requests by that role, including sessions already running",
     "Only the console removes a pack",
-    "At most 10 managed policies may be attached to a role by default (an IAM quota, raisable); the page refuses an eleventh",
-    "The freeze pack stops a role completely until Dinis removes it in the console"
+    "At most 20 managed policies may be attached to a role by default, raisable to 25 (IAM quotas page, via boto3.aws.a note 24); with seven packs this is not a practical limit",
+    "The freeze pack stops a role completely until Dinis removes it in the console",
+    "A lockdown lives outside the stack: if a console update replaces a role (a new RoleName, Path or logical ID), the new role comes back without its packs. The page re-reads the packs after every stack update and warns before an update whose change set shows a role Replacement (boto3.aws.a note 24)"
    ],
    "actions": [
     "iam:AttachRolePolicy"
