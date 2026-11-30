@@ -1,6 +1,6 @@
 # AWS behaviour policies
 
-iam.aws.a, 30 Nov 2026. Items 2 and 4 of conductor.aws.a's brief docs/team/specs/2026-11-30__aws-behaviour-policies.md (a48bcea, work/conductor.aws.a-2), from Dinis's "start with what you want to do ... walk backwards ... the exact permissions that I need for this exact time". For security.aws.a's review. Nothing here is in the account. "Behaviour" is the short form, never "ABP" (that is the site's Agent Behaviour Policy).
+iam.aws.a, 30 Nov 2026. Items 2 and 4 (with security.aws.a) of conductor.aws.a's brief docs/team/specs/2026-11-30__aws-behaviour-policies.md (a48bcea, work/conductor.aws.a-2), from Dinis's "start with what you want to do ... walk backwards ... the exact permissions that I need for this exact time". For security.aws.a's review. Nothing here is in the account. "Behaviour" is the short form, never "ABP" (that is the site's Agent Behaviour Policy).
 
 ## The shape (behaviours.json)
 
@@ -26,28 +26,45 @@ demand     { actions: [...], resource: ARN with <placeholders>, conditions?: IAM
 | set-cors | read-s3-list: that bucket's CORS; s3-set-cors: CORS on that bucket through Cloud Control; read-s3-list: read it back |
 | change-role (escalation) | read-iam: that role's policy; roles-admin: one change set, run as cfn-roles; read-iam: read it back |
 
-## The escalation catalogue (escalation.json)
+## The escalation catalogue: security.aws.a's file, the one source
 
-These are actions that can grant permissions, of three kinds:
-- **direct:** grants rights by itself;
-- **pass-role:** hands a role's rights to a service the caller controls;
-- **code execution:** runs the caller's code with someone else's rights.
+`docs/security/catalogue/escalation-catalogue.json` (security.aws.a, work/security.aws.a 9b4f6dc). It has 20 edge kinds in eight kinds (grant, identity, use, pass-role, hijack, resource-policy, secret, cover-tracks), each with severity, requires, narrowed_by and confirm. My first draft (escalation.json, 19 entries) is withdrawn in its favour, at a.conductor.aws's proposal. The graph, ux.aws.a and aws.c read security's file. This checker reads it too (`--escalation PATH` until it is on dev).
 
-It has 19 entries, from the IAM User Guide and the publicly known AWS privilege-escalation methods. Each entry has its actions, the condition under which it escalates (`when`), and why. security.aws.a owns it with iam.aws.a and extends it. The graph draws each as an escalation edge, never mixed with reads.
+**Matching.** A principal or a step holds an entry when it holds one action from each of the entry's groups. Wildcards count either way round: `s3:GetBucket*` in a policy, `organizations:*` in the catalogue. Groups come from the entry's `match_groups` when it has one. That field is proposed to security.aws.a, because "holds every action in actions" would miss real paths: PutRolePolicy alone is already `put-inline-policy`. Until then they are derived:
+- for kind pass-role, `[iam:PassRole]` and `[the service actions]`;
+- for every other kind, one group of all its actions;
+- `a | b` items join their group.
+
+**Where each kind may be:**
+- **secret:** only in look-sensitive and admin roles (got on a press, never stored).
+- **Every other kind:** only in roles-admin and cfn-roles. In a step, only in roles-admin's step of a behaviour marked `escalation`.
+
+**Today:**
+- **secret:** read-s3-objects, read-lambda and read-logs, as intended. roles-admin also holds it, through cloudformation:GetTemplate.
+- **pass-to-cloudformation and change-what-runs:** roles-admin, by design (v3.1).
+- **put-inline-policy:** cfn-roles, by design.
 
 ## The check (check_behaviours.py)
 
-`python3 -I docs/iam/behaviours/check_behaviours.py [--policies]`. It needs no cfn-lint and makes no AWS call.
+`python3 -I docs/iam/behaviours/check_behaviours.py [--escalation PATH] [--policies] [--json]`. It needs no cfn-lint and makes no AWS call.
 1. **Role:** each step's role is a v3 role, and the duration lies between 900 s and the role's cap.
-2. **Fit:** every demanded action, on its demanded resource, fits one of the role's statements. Where both name a condition key, the demand's values must be a subset of the role's (an MX record under dns-edit-records fails).
-3. **Escalations in steps:** no step demands an escalation, except a roles-admin step of an escalation behaviour.
-4. **Escalations in roles:** no role other than roles-admin and cfn-roles holds an escalation action at all.
-5. **Size:** each step's session policy fits 2,048 characters with realistic placeholder lengths. The largest is change-role step 2, at about 1,200.
+2. **Fit:** every demanded action, on its demanded resource, fits one of the role's statements. Where both name a condition key, the demand's values must be a subset of the role's.
+3. **Escalations:** every role's and every step's escalation edges sit where the rules above allow.
+4. **Size:** each step's session policy fits 2,048 characters with realistic placeholder lengths.
 
-It is clean today. Six injected faults are caught: an MX record, a read role demanding a change, PassRole in an everyday step, a change step for an hour, a read role holding UpdateFunctionCode, and a step under the wrong role.
+`--json` gives design 13 one result per step: `{behaviour, step, role, ok, reasons[]}`. The reasons are in plain words, for example "Step 2 demands route53:ChangeResourceRecordSets on ..., which Edit DNS records does not allow". It also gives `role_edges` for the graph.
+
+It is clean today. Seven injected faults are caught:
+- an MX record;
+- a read role demanding a change;
+- a change role able to pass a role to CloudFormation;
+- a change step for an hour;
+- a read role holding UpdateFunctionCode;
+- a look role holding s3:GetObject;
+- change-role not marked escalation.
 
 ## Next
 
 - **CloudTrail (item 3, cloudtrail.aws.a and boto3.aws.a):** map each demanded action to its eventSource and eventName, marking data events (s3:GetObject, among others) that are not logged by default. Then "granted against used" is honest.
-- **The graph (item 5):** read behaviours.json, ../roles/catalogue.json and escalation.json as they are.
+- **The graph (item 5):** read behaviours.json, ../roles/catalogue.json and security.aws.a's escalation catalogue as they are, and `--json` for the fit results.
 - **SG API deployment (item 7, with lambda.aws.a):** its deploy, update, invoke and read-logs behaviours, written in this shape. It brings the first `later` roles (lambda-deploy and lambda-invoke) under review, since both are code-execution escalations.

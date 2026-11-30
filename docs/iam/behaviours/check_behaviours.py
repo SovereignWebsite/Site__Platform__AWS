@@ -7,13 +7,16 @@ duration, inside its role. The check:
   2. every demanded action, on its demanded resource, is allowed by one of the role's statements (the catalogue's
      statements are the role's policy and boundary), and where both name a condition key with the same operator,
      the demand's values are a subset of the role's;
-  3. no step demands an escalation action (escalation.json) unless the behaviour is marked escalation, and then
-     only through roles-admin;
-  4. no role outside roles-admin and cfn-roles holds an escalation action at all;
-  5. each step's session policy, with placeholders filled at realistic lengths, fits 2,048 characters.
-With --policies it prints each step's session policy, as the page would send it.
+  3. escalations, from security.aws.a's catalogue (docs/security/catalogue/escalation-catalogue.json, the one
+     source): a step's demands, and a role's statements, are matched against each entry's groups (match_groups:
+     all groups needed, any one action per group; derived when the entry has none, see groups()). Kind "secret"
+     is allowed only in look-sensitive and admin roles (got on a press, never stored); every other kind only in roles-admin and cfn-roles, and in
+     a step only when the behaviour is marked escalation and the step is roles-admin's;
+  4. each step's session policy, with placeholders filled at realistic lengths, fits 2,048 characters.
+--policies prints each step's session policy, as the page would send it. --json prints one result per step:
+{behaviour, step, role, ok, reasons[]}, the reasons in plain words for design 13.
 
-Usage: python3 -I docs/iam/behaviours/check_behaviours.py [--policies]
+Usage: python3 -I docs/iam/behaviours/check_behaviours.py [--escalation PATH] [--policies] [--json]
 Exit 0 when clean. Written by iam.aws.a, 30 Nov 2026.
 """
 import fnmatch, json, os, sys
@@ -25,6 +28,26 @@ SAMPLE = {"<account>": "123456789012", "<region>": "eu-west-2", "<zone>": "Z0123
           "<changeset>": "plan-2026-11-30T17-40-00Z-0123abcd"}
 ROLE_SAMPLE = {"${AWS::AccountId}": "123456789012", "${AWS::Region}": "eu-west-2"}
 ESCALATION_HOLDERS = {"roles-admin", "cfn-roles"}
+DEFAULT_ESCALATION = os.path.join(HERE, "..", "..", "security", "catalogue", "escalation-catalogue.json")
+
+def groups(entry):
+    """An entry's match groups: all needed, any one action per group. Uses entry['match_groups'] when present (the
+    shape proposed to security.aws.a); otherwise derives them: for kind pass-role, [iam:PassRole] and [the service
+    actions]; for any other kind, one group of all its actions (holding any one is enough). 'a | b' items join the
+    group they are in."""
+    if entry.get("match_groups"): return [[a.lower() for a in g] for g in entry["match_groups"]]
+    acts = [x.strip().lower() for a in entry["actions"] for x in a.split("|")]
+    if entry["kind"] == "pass-role":
+        return [["iam:passrole"], [a for a in acts if a != "iam:passrole"]]
+    return [acts]
+
+def holds(patterns, action):
+    """A policy action pattern (maybe with *) covers a catalogue action (maybe with *), either way round."""
+    return any(fnmatch.fnmatchcase(action, p) or fnmatch.fnmatchcase(p, action) for p in patterns)
+
+def edges(patterns, catalogue):
+    pats = [p.lower() for p in patterns]
+    return [e for e in catalogue if all(any(holds(pats, a) for a in g) for g in groups(e))]
 
 def fill(o, table):
     if isinstance(o, dict): return {k: fill(v, table) for k, v in o.items()}
@@ -49,50 +72,65 @@ def conditions_fit(role_cond, demand_cond):
             if not set(map(str, lst(dv))) <= set(map(str, lst(rv))): return False
     return True
 
-def main(print_policies=False):
+def main(print_policies=False, as_json=False, esc_path=DEFAULT_ESCALATION):
     roles = {r["id"]: r for r in json.load(open(os.path.join(HERE, "..", "roles", "catalogue.json")))["roles"]}
     beh = json.load(open(os.path.join(HERE, "behaviours.json")))["behaviours"]
-    esc = json.load(open(os.path.join(HERE, "escalation.json")))["entries"]
-    esc_actions = {a.lower(): e["id"] for e in esc for a in e["actions"]}
-    def escalation_of(action):
-        return next((i for a, i in esc_actions.items() if fnmatch.fnmatchcase(action.lower(), a) or fnmatch.fnmatchcase(a, action.lower())), None)
-    problems = []
+    if not os.path.exists(esc_path): sys.exit(f"no escalation catalogue at {esc_path} (security.aws.a's; pass --escalation PATH)")
+    esc = json.load(open(esc_path))["entries"]
+    problems, results, holders = [], [], {}
+
+    def allowed(role_id, role, entry, behaviour=None):
+        if entry["kind"] == "secret": return role.get("risk") in ("look-sensitive", "admin")  # got on a press, never stored
+        if role_id not in ESCALATION_HOLDERS: return False
+        return behaviour is None or (behaviour.get("escalation") and role_id == "roles-admin")
 
     for rid, r in roles.items():
         if r.get("status") != "v3": continue
-        for st in r["statements"]:
-            for a in lst(st["Action"]):
-                e = escalation_of(a)
-                if e and rid not in ESCALATION_HOLDERS: problems.append(f"role {rid}: holds {a}, an escalation ({e})")
+        for e in edges([a for st in r["statements"] for a in lst(st["Action"])], esc):
+            holders.setdefault(rid, []).append(e["id"])
+            if not allowed(rid, r, e): problems.append(f"role {rid}: holds {e['id']} ({e['kind']}), not allowed for a {r.get('risk')} role")
 
     for b in beh:
         for s in b["steps"]:
-            where = f"{b['id']} step {s['n']}"
+            where = f"{b['id']} step {s['n']}"; reasons = []
             r = roles.get(s["role"])
-            if not r or r.get("status") != "v3": problems.append(f"{where}: role {s['role']} is not a v3 role"); continue
+            if not r or r.get("status") != "v3":
+                problems.append(f"{where}: role {s['role']} is not a v3 role")
+                results.append({"behaviour": b["id"], "step": s["n"], "role": s["role"], "ok": False, "reasons": [f"Step {s['n']} asks for {s['role']}, which is not a role in this template"]}); continue
+            rname = r.get("name", s["role"])
             if not 900 <= s["duration_seconds"] <= r.get("duration_seconds", 3600):
                 problems.append(f"{where}: {s['duration_seconds']} s is outside 900 s to the role's {r.get('duration_seconds')} s")
+                reasons.append(f"Step {s['n']} asks for {s['duration_seconds'] // 60} minutes, longer than {rname} allows")
             stmts = fill(r["statements"], ROLE_SAMPLE)
             for d in s["demands"]:
                 res = fill(d["resource"], SAMPLE)
                 for a in d["actions"]:
                     ok = any(any(covers(p, a) for p in lst(st["Action"])) and any(covers(p, res) for p in lst(st["Resource"]))
                              and conditions_fit(st.get("Condition"), fill(d.get("conditions"), SAMPLE)) for st in stmts)
-                    if not ok: problems.append(f"{where}: {a} on {d['resource']} is outside role {s['role']}")
-                    e = escalation_of(a)
-                    if e and not (b.get("escalation") and s["role"] == "roles-admin"):
-                        problems.append(f"{where}: demands {a}, an escalation ({e}), outside an escalation behaviour's roles-admin step")
+                    if not ok:
+                        problems.append(f"{where}: {a} on {d['resource']} is outside role {s['role']}")
+                        reasons.append(f"Step {s['n']} demands {a} on {d['resource']}, which {rname} does not allow")
+            for e in edges([a for d in s["demands"] for a in d["actions"]], esc):
+                if not allowed(s["role"], r, e, b):
+                    problems.append(f"{where}: demands {e['id']} ({e['kind']}) outside where the catalogue allows it")
+                    reasons.append(f"Step {s['n']} demands an escalation ({e['effect'].rstrip('.')}), which only a marked change-a-role behaviour may do")
             sp = session_policy(s)
             size = len(json.dumps(fill(sp, SAMPLE), separators=(",", ":")))
-            if size > 2048: problems.append(f"{where}: session policy is {size} characters, over 2,048")
+            if size > 2048:
+                problems.append(f"{where}: session policy is {size} characters, over 2,048")
+                reasons.append(f"Step {s['n']}'s limits are too long for AWS ({size} of 2,048 characters)")
+            results.append({"behaviour": b["id"], "step": s["n"], "role": s["role"], "ok": not reasons, "reasons": reasons})
             if print_policies: print(f"--- {where} as {s['role']} for {s['duration_seconds']} s ({size} chars)\n{json.dumps(sp)}")
-        print(f"{b['id']}: {len(b['steps'])} steps" + (" (escalation)" if b.get("escalation") else ""))
+        if not as_json: print(f"{b['id']}: {len(b['steps'])} steps" + (" (escalation)" if b.get("escalation") else ""))
 
-    holders = sorted({rid for rid, r in roles.items() if r.get("status") == "v3" for st in r["statements"] for a in lst(st["Action"]) if escalation_of(a)})
-    print(f"roles holding an escalation action: {', '.join(holders) or 'none'}")
+    if as_json:
+        print(json.dumps({"ok": not problems, "steps": results, "role_edges": holders}, indent=1)); return 1 if problems else 0
+    for rid, ids in holders.items(): print(f"role {rid} holds: {', '.join(ids)}")
     for x in problems: print("PROBLEM", x)
     print("clean" if not problems else f"{len(problems)} problem(s)")
     return 1 if problems else 0
 
 if __name__ == "__main__":
-    sys.exit(main("--policies" in sys.argv))
+    a = sys.argv[1:]
+    path = a[a.index("--escalation") + 1] if "--escalation" in a else DEFAULT_ESCALATION
+    sys.exit(main("--policies" in a, "--json" in a, path))
