@@ -1,0 +1,295 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  SovereignWebsite AWS platform v3 DRAFT, foundation (iam.aws.a, P-IAM-003; not for apply until security.aws.a has
+  reviewed it and aws.c has written template v3 from it). Stack sws-aws-platform-foundation, applied by the owner in
+  the console only. It holds what the site must never change: the one permissions boundary, every platform role with
+  its trust policy and boundary, and roles-admin's own rights. No platform role has any action on this stack.
+
+Parameters:
+  GoogleClientId:
+    Type: String
+    Description: The OAuth client ID (Web) of the everyday site, ending .apps.googleusercontent.com
+    AllowedPattern: "^[0-9A-Za-z-]+\\.apps\\.googleusercontent\\.com$"
+  AdminClientId:
+    Type: String
+    Description: A second OAuth client ID, used only on the roles-admin page. Must differ from GoogleClientId.
+    AllowedPattern: "^[0-9A-Za-z-]+\\.apps\\.googleusercontent\\.com$"
+  GoogleSub:
+    Type: String
+    Description: The owner's Google account subject (the numeric "sub"; not a secret)
+    AllowedPattern: "^[0-9]{5,40}$"
+  AdminSub:
+    Type: String
+    Description: The Google subject allowed to hold roles-admin. The owner's own sub, or a second identity the owner keeps for this alone.
+    AllowedPattern: "^[0-9]{5,40}$"
+
+Rules:
+  TwoClients:
+    Assertions:
+      - Assert: !Not [!Equals [!Ref GoogleClientId, !Ref AdminClientId]]
+        AssertDescription: roles-admin needs its own OAuth client, not the everyday site's
+
+Resources:
+  # The one boundary. Every statement that allows something names the role it is for (aws:PrincipalArn), so the single
+  # policy is as tight as one boundary per role: roles-admin can narrow a role or restore it, never move rights from
+  # one role to another. Changing this policy is a console act on this stack.
+  Boundary:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      ManagedPolicyName: sws-aws-platform-boundary
+      Description: The most any sws-aws-platform-* role may do, role by role, whatever its own policies say (P-IAM-003)
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: ReadResources
+            Effect: Allow
+            Action: [cloudformation:DescribeStacks, cloudformation:DescribeStackEvents, cloudformation:ListExports,
+              cloudformation:ListImports, cloudformation:ListStackResources, cloudformation:ListStacks,
+              cloudformation:ListResources, cloudformation:GetResource,
+              cloudfront:GetDistribution, cloudfront:ListDistributions, cloudfront:ListFunctions,
+              cloudtrail:LookupEvents,
+              firehose:DescribeDeliveryStream, firehose:ListDeliveryStreams,
+              iam:GetOpenIDConnectProvider, iam:GetPolicy, iam:GetPolicyVersion, iam:GetRole, iam:GetRolePolicy,
+              iam:ListAttachedRolePolicies, iam:ListOpenIDConnectProviders, iam:ListRolePolicies, iam:ListRoles,
+              lambda:GetFunctionConfiguration, lambda:ListFunctions,
+              logs:DescribeLogGroups,
+              route53:GetHostedZone, route53:ListHostedZones, route53:ListResourceRecordSets,
+              "s3:GetBucket*", s3:GetAccelerateConfiguration, s3:GetAnalyticsConfiguration, s3:GetEncryptionConfiguration,
+              s3:GetIntelligentTieringConfiguration, s3:GetInventoryConfiguration, s3:GetLifecycleConfiguration,
+              s3:GetMetricsConfiguration, s3:GetReplicationConfiguration, s3:ListBucket, s3:ListAllMyBuckets,
+              s3:ListTagsForResource]
+            Resource: "*"
+            Condition:
+              ArnEquals: { aws:PrincipalArn: !Sub "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-read-resources" }
+          - Sid: ReadContents
+            Effect: Allow
+            Action: [s3:GetObject, logs:FilterLogEvents]
+            Resource: "*"
+            Condition:
+              ArnEquals: { aws:PrincipalArn: !Sub "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-read-contents" }
+          - Sid: ReadCosts
+            Effect: Allow
+            Action: [ce:GetCostAndUsage, ce:GetCostForecast, ce:GetDimensionValues,
+              budgets:ViewBudget, budgets:DescribeBudgetAction, budgets:DescribeBudgetActionsForAccount]
+            Resource: "*"
+            Condition:
+              ArnEquals: { aws:PrincipalArn: !Sub "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-read-costs" }
+          - Sid: DnsPublicZones
+            Effect: Allow
+            Action: route53:CreateHostedZone
+            Resource: "*"
+            Condition:
+              ArnEquals: { aws:PrincipalArn: !Sub "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-change-dns" }
+              "Null": { route53:VPCs: "true" }
+          - Sid: DnsRecordsOfFourTypes
+            Effect: Allow
+            Action: route53:ChangeResourceRecordSets
+            Resource: arn:aws:route53:::hostedzone/*
+            Condition:
+              ArnEquals: { aws:PrincipalArn: !Sub "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-change-dns" }
+              ForAllValues:StringEquals:
+                route53:ChangeResourceRecordSetsRecordTypes: [NS, A, CNAME, TXT]
+                route53:ChangeResourceRecordSetsActions: [CREATE, UPSERT, DELETE]
+          - Sid: DnsReadBack
+            Effect: Allow
+            Action: [route53:GetChange, route53:GetHostedZone, route53:ListResourceRecordSets]
+            Resource: "*"
+            Condition:
+              ArnEquals: { aws:PrincipalArn: !Sub "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-change-dns" }
+          - Sid: BucketCorsThroughCloudControl
+            Effect: Allow
+            Action: [s3:PutBucketCORS, "s3:GetBucket*", s3:GetAccelerateConfiguration, s3:GetAnalyticsConfiguration,
+              s3:GetEncryptionConfiguration, s3:GetIntelligentTieringConfiguration, s3:GetInventoryConfiguration,
+              s3:GetLifecycleConfiguration, s3:GetMetricsConfiguration, s3:GetReplicationConfiguration, s3:ListBucket,
+              s3:ListTagsForResource,
+              cloudformation:GetResource, cloudformation:UpdateResource, cloudformation:GetResourceRequestStatus]
+            Resource: "*"
+            Condition:
+              ArnEquals: { aws:PrincipalArn: !Sub "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-change-s3-cors" }
+          - Sid: RolesAdminThePlatformStack
+            Effect: Allow
+            Action: [cloudformation:DescribeStacks, cloudformation:DescribeStackEvents, cloudformation:GetTemplate,
+              cloudformation:GetTemplateSummary, cloudformation:CreateChangeSet, cloudformation:DescribeChangeSet,
+              cloudformation:ExecuteChangeSet, cloudformation:DeleteChangeSet]
+            Resource: !Sub "arn:aws:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/sws-aws-platform/*"
+            Condition:
+              ArnEquals: { aws:PrincipalArn: !Sub "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-roles-admin" }
+          - Sid: RolesAdminValidate
+            Effect: Allow
+            Action: cloudformation:ValidateTemplate
+            Resource: "*"
+            Condition:
+              ArnEquals: { aws:PrincipalArn: !Sub "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-roles-admin" }
+          - Sid: RolesAdminInlinePoliciesOnBoundedRoles
+            Effect: Allow
+            Action: [iam:PutRolePolicy, iam:DeleteRolePolicy, iam:GetRolePolicy]
+            Resource: !Sub "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-*"
+            Condition:
+              ArnEquals: { aws:PrincipalArn: !Sub "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-roles-admin" }
+              ForAnyValue:StringEquals: { aws:CalledVia: cloudformation.amazonaws.com }
+              StringEquals: { iam:PermissionsBoundary: !Sub "arn:aws:iam::${AWS::AccountId}:policy/sws-aws-platform-boundary" }
+          # Belt and braces: none of these is allowed above, and these denies hold even if an allow is widened later.
+          - Sid: NeverIdentityOrTheCap
+            Effect: Deny
+            Action: [iam:CreateRole, iam:DeleteRole, iam:UpdateRole, iam:UpdateAssumeRolePolicy, iam:PassRole,
+              iam:PutRolePermissionsBoundary, iam:DeleteRolePermissionsBoundary, iam:AttachRolePolicy, iam:DetachRolePolicy,
+              iam:CreatePolicy, iam:CreatePolicyVersion, iam:DeletePolicy, iam:DeletePolicyVersion, iam:SetDefaultPolicyVersion,
+              iam:CreateUser, iam:CreateAccessKey, iam:CreateLoginProfile, iam:CreateOpenIDConnectProvider,
+              iam:AddClientIDToOpenIDConnectProvider, iam:UpdateOpenIDConnectProviderThumbprint]
+            Resource: "*"
+          - Sid: NeverRolesAdminItself
+            Effect: Deny
+            Action: [iam:PutRolePolicy, iam:DeleteRolePolicy]
+            Resource: !Sub "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-roles-admin"
+          - Sid: NeverTheFoundationStack
+            Effect: Deny
+            Action: "cloudformation:*"
+            Resource: !Sub "arn:aws:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/sws-aws-platform-foundation/*"
+          - Sid: NeverChangeSetsWithAServiceRoleOrImports
+            Effect: Deny
+            Action: cloudformation:CreateChangeSet
+            Resource: "*"
+            Condition:
+              "Null": { cloudformation:RoleArn: "false" }
+          - Sid: NeverImports
+            Effect: Deny
+            Action: cloudformation:CreateChangeSet
+            Resource: "*"
+            Condition:
+              "Null": { cloudformation:ImportResourceTypes: "false" }
+
+  # Every role: the same trust shape, the boundary, a one-hour cap. Their rights live in stack sws-aws-platform as
+  # AWS::IAM::RolePolicy resources, which only roles-admin can change, and only up to the boundary.
+  ReadResources:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: sws-aws-platform-read-resources
+      PermissionsBoundary: !Ref Boundary
+      Description: Read the account's resources (not object or log contents, not costs) from the AWS platform site
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Federated: accounts.google.com }
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                accounts.google.com:aud: !Ref GoogleClientId
+                accounts.google.com:sub: !Ref GoogleSub
+  ReadContents:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: sws-aws-platform-read-contents
+      PermissionsBoundary: !Ref Boundary
+      Description: Open an S3 object or read log events, one at a time, from the AWS platform site
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Federated: accounts.google.com }
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                accounts.google.com:aud: !Ref GoogleClientId
+                accounts.google.com:sub: !Ref GoogleSub
+  ReadCosts:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: sws-aws-platform-read-costs
+      PermissionsBoundary: !Ref Boundary
+      Description: Cost Explorer and Budgets reads (Cost Explorer charges per call) from the AWS platform site
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Federated: accounts.google.com }
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                accounts.google.com:aud: !Ref GoogleClientId
+                accounts.google.com:sub: !Ref GoogleSub
+  ChangeDns:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: sws-aws-platform-change-dns
+      PermissionsBoundary: !Ref Boundary
+      Description: One approved DNS plan at a time (public zones; NS, A, CNAME, TXT records)
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Federated: accounts.google.com }
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                accounts.google.com:aud: !Ref GoogleClientId
+                accounts.google.com:sub: !Ref GoogleSub
+  ChangeS3Cors:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: sws-aws-platform-change-s3-cors
+      PermissionsBoundary: !Ref Boundary
+      Description: One approved bucket CORS plan at a time, through Cloud Control
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Federated: accounts.google.com }
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                accounts.google.com:aud: !Ref GoogleClientId
+                accounts.google.com:sub: !Ref GoogleSub
+  RolesAdmin:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: sws-aws-platform-roles-admin
+      PermissionsBoundary: !Ref Boundary
+      Description: Change the other platform roles' rights through stack sws-aws-platform, never past the boundary
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Federated: accounts.google.com }
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                accounts.google.com:aud: !Ref AdminClientId
+                accounts.google.com:sub: !Ref AdminSub
+      Policies:
+        - PolicyName: roles-admin
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: ThePlatformStack
+                Effect: Allow
+                Action: [cloudformation:DescribeStacks, cloudformation:DescribeStackEvents, cloudformation:GetTemplate,
+                  cloudformation:GetTemplateSummary, cloudformation:CreateChangeSet, cloudformation:DescribeChangeSet,
+                  cloudformation:ExecuteChangeSet, cloudformation:DeleteChangeSet]
+                Resource: !Sub "arn:aws:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/sws-aws-platform/*"
+              - Sid: Validate
+                Effect: Allow
+                Action: cloudformation:ValidateTemplate
+                Resource: "*"
+              - Sid: InlinePoliciesThroughCloudFormation
+                Effect: Allow
+                Action: [iam:PutRolePolicy, iam:DeleteRolePolicy, iam:GetRolePolicy]
+                Resource: !Sub "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-*"
+                Condition:
+                  ForAnyValue:StringEquals: { aws:CalledVia: cloudformation.amazonaws.com }
+                  StringEquals: { iam:PermissionsBoundary: !Ref Boundary }
+
+Outputs:
+  BoundaryArn: { Value: !Ref Boundary }
+  ReadResourcesArn: { Value: !GetAtt ReadResources.Arn }
+  ReadContentsArn: { Value: !GetAtt ReadContents.Arn }
+  ReadCostsArn: { Value: !GetAtt ReadCosts.Arn }
+  ChangeDnsArn: { Value: !GetAtt ChangeDns.Arn }
+  ChangeS3CorsArn: { Value: !GetAtt ChangeS3Cors.Arn }
+  RolesAdminArn: { Value: !GetAtt RolesAdmin.Arn }

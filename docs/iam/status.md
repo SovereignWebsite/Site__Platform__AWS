@@ -2,6 +2,37 @@
 
 Kept by iam.aws.a@SovereignWebsite.dinis (session_018yvwtNPmVvCFyGifHJeMv5). Newest first. Each wake adds a status block and a short debrief.
 
+## 30 Nov 2026 16:20 UTC (roles redesign)
+
+### Status
+
+- **Key:** still not live (no iam-aws-a entry on Factory dev). a80f2eb waits on factory.c at Dinis's word.
+- **New brief** (relayed by maestro from conductor.aws.a, 30 Nov ~16:00): the site around small roles held side by side (docs/team/specs/2026-11-30__roles-ui.md, work/conductor.aws.a-2 673d8e1). iam.aws.a designs the roles and boundary first.
+
+### Done
+
+- docs/iam/proposals/P-IAM-003-roles-v3.md: two stacks, with the foundation in the console holding the boundary, roles and trust, and sws-aws-platform holding RolePolicy only. Six roles. One boundary sliced by aws:PrincipalArn, so roles-admin cannot move rights between roles. Session-policy shapes per plan.
+- docs/iam/proposals/P-IAM-003-foundation-draft.yaml: cfn-lint clean; every action in the SAR data (parliament 1.6.4); boundary 5,945 of 6,144 characters.
+- Confirmed the HIGH finding is R-008 on live v2.2. v2.5 caps it; v3 removes IAM writes from everyday roles.
+
+### Next
+
+- security.aws.a's review. Then the sws-aws-platform v3 draft (RolePolicy per role) and check_boundary.py extended to slices.
+
+### Stuck
+
+- Key not live: waits on factory.c (Dinis's word).
+- Dinis: three choices in P-IAM-003 (second identity for roles-admin; read-contents; change-stack later). Decision 6, O1, O3, deploy mode, test stack unchanged.
+
+### Exceptions
+
+- None.
+
+### Debrief
+
+- cfn-lint's IAM data has no condition keys. I used parliament's copy of the Service Authorization Reference for them, and named its version.
+- The boundary is close to the size limit. I recorded the headroom options rather than trimming denies quietly.
+
 ## 24 Nov 2026 00:25 UTC (wake)
 
 ### Status
