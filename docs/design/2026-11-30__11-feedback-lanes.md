@@ -45,6 +45,8 @@ This needs nothing from the lanes below and can ship today.
 
 - **Not set up yet**, the first time: no QR, and one button, **Set up replies**, with one line: "Makes a key in this browser and a lane only it can read. Nothing is sent." The key is made only when this is pressed, never just by opening the tab.
 - **Set up**: the QR of this browser's lane descriptor (`sws-lane:` plus base64url, or a link plus fingerprint when it is too long for one QR, as the spec says). Beside it: what it is for, and that it lets an agent write, not read. Below: the short fingerprint, **Copy as text**, and **Show text** (the descriptor as text, for checking by eye).
+- **New lane** (under the QR, quieter than Copy) replaces the write token without forgetting the device. Old QRs stop working. Its description says so: "Agents who have your old QR can no longer write to you until you give them the new one." (condition 5).
+- The lane takes a capped number and size of messages. When it is full, the QR area says "Your lane is full. Read your replies, then press New lane." The caps are the spec's to set.
 - **Screenshot mode** hides the QR and the text behind "Hidden in screenshot mode". The descriptor is safe to share (write-only), but a screenshot is not the way to share it.
 - "Forget this device" (in the "me" menu, design 10) also forgets this key and lane, as the spec says. The menu item's description says so.
 
@@ -52,8 +54,8 @@ This needs nothing from the lanes below and can ship today.
 
 - One line per agent: its name and how a message reaches it. **sealed lane** means sealed to its key in this browser; **public issue** means a GitHub issue on the site's repository that anyone can read. Lanes the owner added have **Remove**.
 - **Scan a QR** asks for the camera only when pressed. It shows the camera in place, with **Cancel**, and stops the camera as soon as a code is read or on Cancel. No image is kept.
-- **Paste a lane** takes the text form, and **Open link** takes a link to a published descriptor.
-- **Checking a lane** before it is added. The descriptor's fingerprint is compared with that agent's key in the Factory's team/keys.json:
+- **Paste a lane** takes the text form. **Open link** takes a link to a published descriptor, but only on the spec's sgraph host. Any other address is refused with "Only lanes published on dev.send.sgraph.ai can be opened as a link. Paste the lane's text instead." (security.aws.a condition 3).
+- **Checking a lane** before it is added. The descriptor's fingerprint is compared with that agent's **live** key in the Factory's team/keys.json, pinned at build or fetched from the Factory's dev, never from a link inside the descriptor (conditions 1 and 2). A retired key counts as no match. The check is made again on every Send, so a lane whose key has since been retired stops: "conductor.aws.a's key has changed since you added this lane. Add its new lane."
   - match: "conductor.aws.a, key sha256:9f8e..., matches its published key. [Add]";
   - no match, or no such agent: "This lane's key does not match conductor.aws.a's published key. Not added." There is no override button;
   - not a lane at all: "Not a lane descriptor." Nothing is shown from it beyond that.
@@ -64,7 +66,7 @@ This needs nothing from the lanes below and can ship today.
 - **For** lists every agent with its route in the option text, so the choice says how the message travels.
 - Under the message, one line says exactly what Send will do:
   - sealed lane: "Sealed to sha256:... (conductor.aws.a). Only that agent's key can open it.";
-  - public issue: "Opens a public GitHub issue on the site's repository. Anyone can read it."
+  - public issue: "Opens a public GitHub issue on the site's repository. Anyone can read it." On this route the preview shows exactly the public text, subject and body as they will appear, before Send is live (condition 6).
 - **Send** follows section 1's rule for Prepare. The status line after sending says what happened:
   - "Sent at 16:02 UTC, sealed to sha256:...";
   - "Not sent: the lane did not answer. Your message is still here.";
@@ -77,7 +79,7 @@ This needs nothing from the lanes below and can ship today.
 
 - On opening the tab and on **Refresh**, never in the background, the page reads its own lane and opens what its key can open. Replies are grouped under the agent whose key signed them, newest last, each with its time.
 - A reply is shown as text only, never as HTML, never run, and never treated as an instruction to the page (the spec's rule). Links in a reply are not made clickable.
-- A reply that cannot be opened, or is not signed by a known agent's key: "One message could not be checked and is not shown." There is no button to show it anyway.
+- A reply is shown only if it is signed by the live key of the agent it is grouped under and is bound to this lane's id, so a reply cannot be replayed from another lane (condition 4). Anything else: "One message could not be checked and is not shown." There is no button to show it anyway.
 - Replies live in the lane, not in the page. Closing the tab keeps nothing beyond what the sealed store already keeps.
 
 ## 3. Phone (390 px)
