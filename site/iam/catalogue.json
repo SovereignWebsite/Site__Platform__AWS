@@ -1244,7 +1244,7 @@
         "arn:aws:iam::${AWS::AccountId}:policy/sws-aws-platform-lockdown-no-lambda-config-reads"
        ]
       },
-      "StringLike": {
+      "ArnLike": {
        "iam:PermissionsBoundary": "arn:aws:iam::${AWS::AccountId}:policy/sws-aws-platform-boundary-*"
       }
      }
@@ -1267,7 +1267,7 @@
      }
     ]
    },
-   "note": "Proposal for Dinis to choose. Attach-only, at security.aws.a's condition (catalogue 0.5, cbe70d3): detaching a deny gives rights back, so it is a grant edge and stays console-only. Targets only roles carrying a platform boundary (iam:PermissionsBoundary), never itself; packs live in the console stack and are proven deny-only by the checker. iam:PolicyARN and iam:PermissionsBoundary on AttachRolePolicy are in the Service Authorization Reference data (parliament 1.6.4); boto3.aws.a confirms from the live reference. CloudTrail: AttachRolePolicy is an IAM management event (cloudtrail.aws.a maps it). Targets are the named everyday roles, not a wildcard (security.aws.a, review of 842cb96), so console-only roles are out of reach by name as well as by boundary. If a console stack update would strip an out-of-stack lockdown, the page warns Dinis before he applies it (security.aws.a).",
+   "note": "Proposal for Dinis to choose. Attach-only, at security.aws.a's condition (catalogue 0.5, cbe70d3): detaching a deny gives rights back, so it is a grant edge and stays console-only. Targets only roles carrying a platform boundary (iam:PermissionsBoundary), never itself; packs live in the console stack and are proven deny-only by the checker. iam:PolicyARN and iam:PermissionsBoundary on AttachRolePolicy are in the Service Authorization Reference data (parliament 1.6.4); Both confirmed on the live Service Authorization Reference (boto3.aws.a, note 24 addendum, b1c698f); both are ARN-type, so they use Arn operators. CloudTrail: AttachRolePolicy is an IAM management event (cloudtrail.aws.a maps it). Targets are the named everyday roles, not a wildcard (security.aws.a, review of 842cb96), so console-only roles are out of reach by name as well as by boundary. If a console stack update would strip an out-of-stack lockdown, the page warns Dinis before he applies it (security.aws.a).",
    "role_name": "sws-aws-platform-roles-narrow",
    "boundary": "sws-aws-platform-boundary-roles-narrow",
    "duration_seconds": 900,
