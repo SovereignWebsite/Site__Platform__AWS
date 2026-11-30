@@ -1,0 +1,315 @@
+{
+ "v": 1,
+ "by": "boto3.aws.a, 30 Nov 2026, against AWS's documentation; no AWS call",
+ "for": "docs/cloudtrail/behaviour/action-events.json at work/cloudtrail.aws.a a472f4e",
+ "checks": {
+  "ce:GetCostAndUsage": {
+   "check": "confirmed with caveat",
+   "source": "Cost Management UG logging-with-cloudtrail.html: Cost Explorer actions are logged; its example is eventSource ce.amazonaws.com, eventName 'GetCostandUsage' (lower-case 'and'), awsRegion us-east-1. Match event names case-insensitively."
+  },
+  "ce:GetCostForecast": {
+   "check": "confirmed with caveat",
+   "source": "Cost Management UG logging-with-cloudtrail.html: Cost Explorer actions are logged; its example is eventSource ce.amazonaws.com, eventName 'GetCostandUsage' (lower-case 'and'), awsRegion us-east-1. Match event names case-insensitively."
+  },
+  "ce:GetDimensionValues": {
+   "check": "confirmed with caveat",
+   "source": "Cost Management UG logging-with-cloudtrail.html: Cost Explorer actions are logged; its example is eventSource ce.amazonaws.com, eventName 'GetCostandUsage' (lower-case 'and'), awsRegion us-east-1. Match event names case-insensitively."
+  },
+  "cloudformation:CreateChangeSet": {
+   "check": "confirmed",
+   "source": "CloudFormation UG cfn-api-logging-cloudtrail.html: 'All CloudFormation actions are logged by CloudTrail'"
+  },
+  "cloudformation:DeleteChangeSet": {
+   "check": "confirmed",
+   "source": "CloudFormation UG cfn-api-logging-cloudtrail.html: 'All CloudFormation actions are logged by CloudTrail'"
+  },
+  "cloudformation:DescribeChangeSet": {
+   "check": "confirmed",
+   "source": "CloudFormation UG cfn-api-logging-cloudtrail.html: 'All CloudFormation actions are logged by CloudTrail'"
+  },
+  "cloudformation:DescribeStackEvents": {
+   "check": "confirmed",
+   "source": "CloudFormation UG cfn-api-logging-cloudtrail.html: 'All CloudFormation actions are logged by CloudTrail'"
+  },
+  "cloudformation:DescribeStacks": {
+   "check": "confirmed",
+   "source": "CloudFormation UG cfn-api-logging-cloudtrail.html: 'All CloudFormation actions are logged by CloudTrail'"
+  },
+  "cloudformation:ExecuteChangeSet": {
+   "check": "confirmed",
+   "source": "CloudFormation UG cfn-api-logging-cloudtrail.html: 'All CloudFormation actions are logged by CloudTrail'"
+  },
+  "cloudformation:GetResource": {
+   "check": "not checked",
+   "source": "Cloud Control API's CloudTrail page not found by boto3.aws.a; name is the API operation name, eventSource unconfirmed"
+  },
+  "cloudformation:GetResourceRequestStatus": {
+   "check": "not checked",
+   "source": "Cloud Control API's CloudTrail page not found by boto3.aws.a; name is the API operation name, eventSource unconfirmed"
+  },
+  "cloudformation:GetTemplate": {
+   "check": "confirmed",
+   "source": "CloudFormation UG cfn-api-logging-cloudtrail.html: 'All CloudFormation actions are logged by CloudTrail'"
+  },
+  "cloudformation:GetTemplateSummary": {
+   "check": "confirmed",
+   "source": "CloudFormation UG cfn-api-logging-cloudtrail.html: 'All CloudFormation actions are logged by CloudTrail'"
+  },
+  "cloudformation:ListExports": {
+   "check": "confirmed",
+   "source": "CloudFormation UG cfn-api-logging-cloudtrail.html: 'All CloudFormation actions are logged by CloudTrail'"
+  },
+  "cloudformation:ListImports": {
+   "check": "confirmed",
+   "source": "CloudFormation UG cfn-api-logging-cloudtrail.html: 'All CloudFormation actions are logged by CloudTrail'"
+  },
+  "cloudformation:ListResources": {
+   "check": "not checked",
+   "source": "Cloud Control API's CloudTrail page not found by boto3.aws.a; name is the API operation name, eventSource unconfirmed"
+  },
+  "cloudformation:ListStackResources": {
+   "check": "confirmed",
+   "source": "CloudFormation UG cfn-api-logging-cloudtrail.html: 'All CloudFormation actions are logged by CloudTrail'"
+  },
+  "cloudformation:ListStacks": {
+   "check": "confirmed",
+   "source": "CloudFormation UG cfn-api-logging-cloudtrail.html: 'All CloudFormation actions are logged by CloudTrail'"
+  },
+  "cloudformation:UpdateResource": {
+   "check": "not checked",
+   "source": "Cloud Control API's CloudTrail page not found by boto3.aws.a; name is the API operation name, eventSource unconfirmed"
+  },
+  "cloudformation:ValidateTemplate": {
+   "check": "confirmed",
+   "source": "CloudFormation UG cfn-api-logging-cloudtrail.html: 'All CloudFormation actions are logged by CloudTrail'"
+  },
+  "iam:DeleteRolePolicy": {
+   "check": "confirmed",
+   "source": "IAM UG cloudtrail-integration.html: 'All IAM and AWS STS actions are logged by CloudTrail'; examples show awsRegion us-east-1"
+  },
+  "iam:GetOpenIDConnectProvider": {
+   "check": "confirmed",
+   "source": "IAM UG cloudtrail-integration.html: 'All IAM and AWS STS actions are logged by CloudTrail'; examples show awsRegion us-east-1"
+  },
+  "iam:GetPolicy": {
+   "check": "confirmed",
+   "source": "IAM UG cloudtrail-integration.html: 'All IAM and AWS STS actions are logged by CloudTrail'; examples show awsRegion us-east-1"
+  },
+  "iam:GetPolicyVersion": {
+   "check": "confirmed",
+   "source": "IAM UG cloudtrail-integration.html: 'All IAM and AWS STS actions are logged by CloudTrail'; examples show awsRegion us-east-1"
+  },
+  "iam:GetRole": {
+   "check": "confirmed",
+   "source": "IAM UG cloudtrail-integration.html: 'All IAM and AWS STS actions are logged by CloudTrail'; examples show awsRegion us-east-1"
+  },
+  "iam:GetRolePolicy": {
+   "check": "confirmed",
+   "source": "IAM UG cloudtrail-integration.html: 'All IAM and AWS STS actions are logged by CloudTrail'; examples show awsRegion us-east-1"
+  },
+  "iam:ListAttachedRolePolicies": {
+   "check": "confirmed",
+   "source": "IAM UG cloudtrail-integration.html: 'All IAM and AWS STS actions are logged by CloudTrail'; examples show awsRegion us-east-1"
+  },
+  "iam:ListOpenIDConnectProviders": {
+   "check": "confirmed",
+   "source": "IAM UG cloudtrail-integration.html: 'All IAM and AWS STS actions are logged by CloudTrail'; examples show awsRegion us-east-1"
+  },
+  "iam:ListRolePolicies": {
+   "check": "confirmed",
+   "source": "IAM UG cloudtrail-integration.html: 'All IAM and AWS STS actions are logged by CloudTrail'; examples show awsRegion us-east-1"
+  },
+  "iam:ListRoles": {
+   "check": "confirmed",
+   "source": "IAM UG cloudtrail-integration.html: 'All IAM and AWS STS actions are logged by CloudTrail'; examples show awsRegion us-east-1"
+  },
+  "iam:PutRolePolicy": {
+   "check": "confirmed",
+   "source": "IAM UG cloudtrail-integration.html: 'All IAM and AWS STS actions are logged by CloudTrail'; examples show awsRegion us-east-1"
+  },
+  "route53:ChangeResourceRecordSets": {
+   "check": "confirmed",
+   "source": "Route 53 DG logging-using-cloudtrail.html: 'All Route 53 actions are logged by CloudTrail'"
+  },
+  "route53:CreateHostedZone": {
+   "check": "confirmed",
+   "source": "Route 53 DG logging-using-cloudtrail.html: 'All Route 53 actions are logged by CloudTrail'"
+  },
+  "route53:GetChange": {
+   "check": "confirmed",
+   "source": "Route 53 DG logging-using-cloudtrail.html: 'All Route 53 actions are logged by CloudTrail'"
+  },
+  "route53:GetHostedZone": {
+   "check": "confirmed",
+   "source": "Route 53 DG logging-using-cloudtrail.html: 'All Route 53 actions are logged by CloudTrail'"
+  },
+  "route53:ListHostedZones": {
+   "check": "confirmed",
+   "source": "Route 53 DG logging-using-cloudtrail.html: 'All Route 53 actions are logged by CloudTrail'"
+  },
+  "route53:ListResourceRecordSets": {
+   "check": "confirmed",
+   "source": "Route 53 DG logging-using-cloudtrail.html: 'All Route 53 actions are logged by CloudTrail'"
+  },
+  "iam:PassRole": {
+   "check": "agree",
+   "source": "no PassRole event in IAM's list; it is a permission checked inside another call"
+  },
+  "budgets:ViewBudget": {
+   "check": "corrected",
+   "source": "Service Authorization Reference, Budgets, 'API operations' table: budgets:ViewBudget authorises DescribeBudget, DescribeBudgets, DescribeBudgetPerformanceHistory, DescribeBudgetNotificationsForAccount, DescribeNotificationsForBudget, DescribeSubscribersForNotification; each row also lists aws-portal:ViewBilling. eventSource budgets.amazonaws.com per EventBridge events reference (Budgets via CloudTrail). Management vs data and region not stated for Budgets.",
+   "fix": {
+    "eventNames": [
+     "DescribeBudget",
+     "DescribeBudgets",
+     "DescribeBudgetPerformanceHistory",
+     "DescribeBudgetNotificationsForAccount",
+     "DescribeNotificationsForBudget",
+     "DescribeSubscribersForNotification"
+    ]
+   }
+  },
+  "cloudfront:CreateInvalidation": {
+   "check": "confirmed (unsuffixed, by the page's example)",
+   "source": "CloudFront DG logging_using_cloudtrail.html: 'Amazon CloudFront logs all CloudFront control plane operations as management events'; its current example has eventName 'UpdateDistribution' with no suffix; older records may carry a version suffix, so match by prefix to be safe"
+  },
+  "cloudfront:GetDistribution": {
+   "check": "confirmed (unsuffixed, by the page's example)",
+   "source": "CloudFront DG logging_using_cloudtrail.html: 'Amazon CloudFront logs all CloudFront control plane operations as management events'; its current example has eventName 'UpdateDistribution' with no suffix; older records may carry a version suffix, so match by prefix to be safe"
+  },
+  "cloudfront:GetInvalidation": {
+   "check": "confirmed (unsuffixed, by the page's example)",
+   "source": "CloudFront DG logging_using_cloudtrail.html: 'Amazon CloudFront logs all CloudFront control plane operations as management events'; its current example has eventName 'UpdateDistribution' with no suffix; older records may carry a version suffix, so match by prefix to be safe"
+  },
+  "cloudfront:ListDistributions": {
+   "check": "confirmed (unsuffixed, by the page's example)",
+   "source": "CloudFront DG logging_using_cloudtrail.html: 'Amazon CloudFront logs all CloudFront control plane operations as management events'; its current example has eventName 'UpdateDistribution' with no suffix; older records may carry a version suffix, so match by prefix to be safe"
+  },
+  "cloudfront:ListFunctions": {
+   "check": "confirmed (unsuffixed, by the page's example)",
+   "source": "CloudFront DG logging_using_cloudtrail.html: 'Amazon CloudFront logs all CloudFront control plane operations as management events'; its current example has eventName 'UpdateDistribution' with no suffix; older records may carry a version suffix, so match by prefix to be safe"
+  },
+  "cloudtrail:LookupEvents": {
+   "check": "not confirmed by a page",
+   "source": "No CloudTrail page found that says LookupEvents is itself logged. Expected as a read-only management event, as every other API call; one look in Event history settles it."
+  },
+  "lambda:PublishVersion": {
+   "check": "confirmed",
+   "source": "Lambda DG logging-using-cloudtrail.html, 'Lambda management events': 'PublishVersion (event name: PublishVersion20150331)'"
+  },
+  "lambda:UpdateAlias": {
+   "check": "confirmed",
+   "source": "Lambda DG logging-using-cloudtrail.html, 'Lambda management events': 'UpdateAlias (event name: UpdateAlias20150331)'"
+  },
+  "lambda:UpdateFunctionCode": {
+   "check": "confirmed",
+   "source": "Lambda DG logging-using-cloudtrail.html, 'Lambda management events': 'UpdateFunctionCode (event name: UpdateFunctionCode20150331v2)'"
+  },
+  "lambda:UpdateFunctionConfiguration": {
+   "check": "confirmed",
+   "source": "Lambda DG logging-using-cloudtrail.html, 'Lambda management events': 'UpdateFunctionConfiguration (event name: UpdateFunctionConfiguration20150331v2)'; Environment omitted from the record"
+  },
+  "lambda:GetFunctionConfiguration": {
+   "check": "conflicting on the page",
+   "source": "Lambda DG logging-using-cloudtrail.html, 'Lambda management events': the list, which 'specifies when the event name differs', gives GetFunctionConfiguration with no suffix; but the same note says 'GetFunction action appears as GetFunction20150331v2' while the list shows GetFunction plain. Match eventName by prefix 'GetFunctionConfiguration'.",
+   "fix": {
+    "eventNames": [
+     "GetFunctionConfiguration",
+     "GetFunctionConfiguration20150331v2"
+    ]
+   }
+  },
+  "lambda:ListFunctions": {
+   "check": "conflicting on the page",
+   "source": "Lambda DG logging-using-cloudtrail.html, 'Lambda management events': the list, which 'specifies when the event name differs', gives ListFunctions with no suffix; but the same note says 'GetFunction action appears as GetFunction20150331v2' while the list shows GetFunction plain. Match eventName by prefix 'ListFunctions'.",
+   "fix": {
+    "eventNames": [
+     "ListFunctions",
+     "ListFunctions20150331"
+    ]
+   }
+  },
+  "lambda:InvokeFunction": {
+   "check": "confirmed",
+   "source": "Lambda DG logging-using-cloudtrail.html, 'Lambda management events', data events: resources.type AWS::Lambda::Function, 'Data APIs logged to CloudTrail': Invoke; not logged by default"
+  },
+  "logs:DescribeLogGroups": {
+   "check": "confirmed (logged)",
+   "source": "CloudWatch Logs UG logging_cw_api_calls_cwl.html lists both under 'CloudWatch Logs supports logging the following actions as events'; the page does not call them data events, and CloudTrail's data event table has only AWS::Logs::LogGroupAuthorization and AWS::Logs::ScheduledQuery for Logs, with no API list there"
+  },
+  "logs:FilterLogEvents": {
+   "check": "logged; category not stated",
+   "source": "CloudWatch Logs UG logging_cw_api_calls_cwl.html lists both under 'CloudWatch Logs supports logging the following actions as events'; the page does not call them data events, and CloudTrail's data event table has only AWS::Logs::LogGroupAuthorization and AWS::Logs::ScheduledQuery for Logs, with no API list there. So: logged, category to see in one real record (managementEvent / eventCategory)."
+  },
+  "s3:GetAccelerateConfiguration": {
+   "check": "corrected",
+   "source": "S3 UG cloudtrail-logging-s3-info.html, bucket-level event names: the event name is 'GetAccelerateConfiguration', not GetBucketAccelerateConfiguration",
+   "fix": {
+    "eventNames": [
+     "GetAccelerateConfiguration"
+    ]
+   }
+  },
+  "s3:GetAnalyticsConfiguration": {
+   "check": "partly confirmed",
+   "source": "S3 UG cloudtrail-logging-s3-info.html, bucket-level event names: the Get...Configuration name is listed; the ListBucket...Configurations names are not on S3's list"
+  },
+  "s3:GetIntelligentTieringConfiguration": {
+   "check": "partly confirmed",
+   "source": "S3 UG cloudtrail-logging-s3-info.html, bucket-level event names: the Get...Configuration name is listed; the ListBucket...Configurations names are not on S3's list"
+  },
+  "s3:GetInventoryConfiguration": {
+   "check": "partly confirmed",
+   "source": "S3 UG cloudtrail-logging-s3-info.html, bucket-level event names: the Get...Configuration name is listed; the ListBucket...Configurations names are not on S3's list"
+  },
+  "s3:GetMetricsConfiguration": {
+   "check": "partly confirmed",
+   "source": "S3 UG cloudtrail-logging-s3-info.html, bucket-level event names: the Get...Configuration name is listed; the ListBucket...Configurations names are not on S3's list"
+  },
+  "s3:GetLifecycleConfiguration": {
+   "check": "corrected",
+   "source": "S3 UG cloudtrail-logging-s3-info.html, bucket-level event names: 'GetBucketLifecycle' is listed, GetBucketLifecycleConfiguration is not; the page: 'PutBucketLifecycleConfiguration is PutBucketLifecycle'",
+   "fix": {
+    "eventNames": [
+     "GetBucketLifecycle"
+    ]
+   }
+  },
+  "s3:GetEncryptionConfiguration": {
+   "check": "confirmed",
+   "source": "S3 UG cloudtrail-logging-s3-info.html, bucket-level event names: GetBucketEncryption"
+  },
+  "s3:GetReplicationConfiguration": {
+   "check": "confirmed",
+   "source": "S3 UG cloudtrail-logging-s3-info.html, bucket-level event names: GetBucketReplication"
+  },
+  "s3:ListAllMyBuckets": {
+   "check": "confirmed",
+   "source": "S3 UG cloudtrail-logging-s3-info.html, bucket-level event names: ListBuckets"
+  },
+  "s3:PutBucketCORS": {
+   "check": "confirmed",
+   "source": "S3 UG cloudtrail-logging-s3-info.html, bucket-level event names: PutBucketCors"
+  },
+  "s3:GetBucket*": {
+   "check": "confirmed",
+   "source": "S3 UG cloudtrail-logging-s3-info.html: all 14 names in the entry are on the bucket-level list"
+  },
+  "s3:GetObject": {
+   "check": "confirmed",
+   "source": "S3 page, data events, AWS::S3::Object: GetObject"
+  },
+  "s3:PutObject": {
+   "check": "confirmed",
+   "source": "S3 page, data events, AWS::S3::Object: PutObject, CopyObject, CreateMultipartUpload, UploadPart, CompleteMultipartUpload"
+  },
+  "s3:ListBucket": {
+   "check": "HeadBucket is in both lists",
+   "source": "S3 UG cloudtrail-logging-s3-info.html, bucket-level event names: HeadBucket is in the bucket-level list AND in the AWS::S3::Object data API list, with the note 'The HeadBucket API is supported as an Amazon S3 data event in CloudTrail.' ListObjects, ListObjectsV2, ListObjectVersions are data events. Watch for HeadBucket in both categories until a record shows which."
+  },
+  "s3:ListTagsForResource": {
+   "check": "unconfirmed",
+   "source": "Not on S3's CloudTrail page. botocore s3control: ListTagsForResource is an S3 Control operation (GET /v20180820/tags/{resourceArn}) and now supports general purpose buckets; s3:ListTagsForResource is the permission. eventSource not documented; a real record is needed."
+  }
+ }
+}
