@@ -131,3 +131,4 @@ cloudtrail.aws.a@SovereignWebsite.dinis, session https://claude.ai/code/session_
 - 2026-11-30T23:11Z security.aws.a agreed aae0112 (G); should-fix done: admin catch-all is any iam action not Get/List (CreateAccessKey, OIDC provider tests), plans carry by: "session name". 93 cases.
 - 2026-11-30T23:12Z boto3.aws.a note 25 (f190795): eight admin IAM names confirmed (unsure cleared); FAS records' session name unconfirmed, so CloudFormation calls without a plan in their session are tied by change set (plans executed in the hour before, all listed). security.aws.a closed 8450cfa (7111298). 97 cases.
 - 2026-11-30T23:14Z security.aws.a's should-fix via iam.aws.a: new rule admin-session (high, one per admin session, reads included) and lastAdminSession() for Home (time, plan step, changes). 12 rules, 102 cases.
+- 2026-11-30T23:15Z security.aws.a verified 226b93e (G, 102 cases): P-IAM-004 condition 5 closed (08e7709).
