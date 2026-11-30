@@ -1187,34 +1187,33 @@
    "risk": "change",
    "status": "v3",
    "name": "Lock down a role",
-   "plain": "Attach or detach a console-made, deny-only lockdown pack on one platform role: it can only narrow",
+   "plain": "Attach a console-made, deny-only lockdown pack to one platform role: it can only narrow, and only the console undoes it",
    "can": [
-    "Attach one of the lockdown packs to one sws-aws-platform-* role, taking rights away",
-    "Detach a pack again, which returns the role to its console-approved level and never beyond"
+    "Attach one of the lockdown packs to one sws-aws-platform-* role that carries its platform boundary, taking rights away"
    ],
    "cannot": [
+    "Detach a pack: only Dinis, in the console, gives rights back",
     "Give any role a right it does not already have",
     "Attach any policy other than the named lockdown packs",
-    "Write, version or create any policy, change any trust or boundary",
-    "Lock down itself"
+    "Touch a role without a platform boundary, a console-only role, or itself",
+    "Write, version or create any policy, change any trust or boundary"
    ],
    "side_effects": [
     "A pack takes effect at once for new requests by that role, including sessions already running",
-    "At most 10 managed policies may be attached to a role by default (an IAM quota, raisable), so at most 10 packs per role",
-    "The freeze pack stops a role completely until detached"
+    "Only the console removes a pack",
+    "At most 10 managed policies may be attached to a role by default (an IAM quota, raisable); the page refuses an eleventh",
+    "The freeze pack stops a role completely until Dinis removes it in the console"
    ],
    "actions": [
-    "iam:AttachRolePolicy",
-    "iam:DetachRolePolicy"
+    "iam:AttachRolePolicy"
    ],
-   "resources": "role/sws-aws-platform-* except itself; only the lockdown pack ARNs (iam:PolicyARN)",
+   "resources": "role/sws-aws-platform-* carrying a sws-aws-platform-boundary-*, except itself; only the lockdown pack ARNs (iam:PolicyARN)",
    "statements": [
     {
-     "Sid": "OnlyLockdownPacks",
+     "Sid": "OnlyLockdownPacksOnBoundedRoles",
      "Effect": "Allow",
      "Action": [
-      "iam:AttachRolePolicy",
-      "iam:DetachRolePolicy"
+      "iam:AttachRolePolicy"
      ],
      "Resource": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-*",
      "Condition": {
@@ -1228,21 +1227,21 @@
         "arn:aws:iam::${AWS::AccountId}:policy/sws-aws-platform-lockdown-no-cost-reads",
         "arn:aws:iam::${AWS::AccountId}:policy/sws-aws-platform-lockdown-no-lambda-config-reads"
        ]
+      },
+      "StringLike": {
+       "iam:PermissionsBoundary": "arn:aws:iam::${AWS::AccountId}:policy/sws-aws-platform-boundary-*"
       }
      }
     }
    ],
    "use_case": "Take a right away from a role quickly, without the console; restore it the same way",
-   "session_policy_words": "limited to: pack <pack> on role <role>",
+   "session_policy_words": "limited to: attach pack <pack> to role <role>",
    "session_policy": {
     "Version": "2012-10-17",
     "Statement": [
      {
       "Effect": "Allow",
-      "Action": [
-       "iam:AttachRolePolicy",
-       "iam:DetachRolePolicy"
-      ],
+      "Action": "iam:AttachRolePolicy",
       "Resource": "arn:aws:iam::<account>:role/sws-aws-platform-<role>",
       "Condition": {
        "ArnEquals": {
@@ -1252,7 +1251,7 @@
      }
     ]
    },
-   "note": "Proposal for Dinis to choose (conductor.aws.a, 30 Nov). Optional: without DetachRolePolicy it is one-way, and only the console undoes a pack. Recommended: keep Detach, since it can only return a role to what the console approved. CloudTrail: AttachRolePolicy and DetachRolePolicy are IAM management events, logged by default (cloudtrail.aws.a to confirm the eventSource).",
+   "note": "Proposal for Dinis to choose. Attach-only, at security.aws.a's condition (catalogue 0.5, cbe70d3): detaching a deny gives rights back, so it is a grant edge and stays console-only. Targets only roles carrying a platform boundary (iam:PermissionsBoundary), never itself; packs live in the console stack and are proven deny-only by the checker. iam:PolicyARN and iam:PermissionsBoundary on AttachRolePolicy are in the Service Authorization Reference data (parliament 1.6.4); boto3.aws.a confirms from the live reference. CloudTrail: AttachRolePolicy is an IAM management event (cloudtrail.aws.a maps it).",
    "role_name": "sws-aws-platform-roles-narrow",
    "boundary": "sws-aws-platform-boundary-roles-narrow",
    "duration_seconds": 900,
@@ -1592,5 +1591,5 @@
    ]
   }
  ],
- "lockdown_packs_note": "Made in the console with the stack, deny-only (the checker refuses any Allow). roles-narrow may attach exactly these ARNs, so it can only narrow; detaching returns a role to its console-approved level, never beyond. A pack named like these but made outside the stack is never attachable: roles-narrow's condition lists exact ARNs, not a prefix."
+ "lockdown_packs_note": "Made in the console with the stack, deny-only (the checker refuses any Allow). roles-narrow may attach exactly these ARNs, so it can only narrow; only the console detaches one. A pack named like these but made outside the stack is never attachable: roles-narrow's condition lists exact ARNs, not a prefix."
 }
