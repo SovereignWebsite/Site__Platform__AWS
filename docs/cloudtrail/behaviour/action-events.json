@@ -1,0 +1,1006 @@
+{
+  "v": 1,
+  "title": "Catalogue actions to CloudTrail events",
+  "source": "iam.aws.a docs/iam/roles/catalogue.json at 6fca2ce (70 action entries, 20 roles)",
+  "by": "cloudtrail.aws.a, 30 Nov 2026. Names from AWS's documentation as known to the team; every entry not marked confirmed is for boto3.aws.a to check against AWS's pages. No AWS call was made.",
+  "kinds": {
+    "management": "Logged by default in Event history (90 days) and by any trail. Absence over the window is evidence of non-use.",
+    "data": "Not logged by default and never in Event history; logged only by a trail with a data event selector, at extra cost. Absence proves nothing unless that selector was on.",
+    "not-an-event": "A permission that never appears as its own event; its use is inferred from other events, as noted."
+  },
+  "actions": {
+    "budgets:ViewBudget": {
+      "eventSource": "budgets.amazonaws.com",
+      "eventNames": [
+        "DescribeBudgets",
+        "DescribeBudget",
+        "DescribeBudgetPerformanceHistory"
+      ],
+      "kind": "management",
+      "readOnly": true,
+      "logged_by_default": true,
+      "check": "to check",
+      "region": "us-east-1 (global service)",
+      "note": "A permission, not one API: it allows several Describe calls, so any of them counts as use.",
+      "roles": [
+        "read-billing"
+      ]
+    },
+    "ce:GetCostAndUsage": {
+      "eventSource": "ce.amazonaws.com",
+      "eventNames": [
+        "GetCostAndUsage"
+      ],
+      "kind": "management",
+      "readOnly": true,
+      "logged_by_default": true,
+      "check": "to check",
+      "region": "us-east-1 (global service)",
+      "roles": [
+        "read-billing"
+      ]
+    },
+    "ce:GetCostForecast": {
+      "eventSource": "ce.amazonaws.com",
+      "eventNames": [
+        "GetCostForecast"
+      ],
+      "kind": "management",
+      "readOnly": true,
+      "logged_by_default": true,
+      "check": "to check",
+      "region": "us-east-1 (global service)",
+      "roles": [
+        "read-billing"
+      ]
+    },
+    "ce:GetDimensionValues": {
+      "eventSource": "ce.amazonaws.com",
+      "eventNames": [
+        "GetDimensionValues"
+      ],
+      "kind": "management",
+      "readOnly": true,
+      "logged_by_default": true,
+      "check": "to check",
+      "region": "us-east-1 (global service)",
+      "roles": [
+        "read-billing"
+      ]
+    },
+    "cloudformation:CreateChangeSet": {
+      "eventSource": "cloudformation.amazonaws.com",
+      "eventNames": [
+        "CreateChangeSet"
+      ],
+      "kind": "management",
+      "readOnly": false,
+      "logged_by_default": true,
+      "check": "to check",
+      "roles": [
+        "roles-admin",
+        "stack-update"
+      ]
+    },
+    "cloudformation:DeleteChangeSet": {
+      "eventSource": "cloudformation.amazonaws.com",
+      "eventNames": [
+        "DeleteChangeSet"
+      ],
+      "kind": "management",
+      "readOnly": false,
+      "logged_by_default": true,
+      "check": "to check",
+      "roles": [
+        "roles-admin",
+        "stack-update"
+      ]
+    },
+    "cloudformation:DescribeChangeSet": {
+      "eventSource": "cloudformation.amazonaws.com",
+      "eventNames": [
+        "DescribeChangeSet"
+      ],
+      "kind": "management",
+      "readOnly": true,
+      "logged_by_default": true,
+      "check": "to check",
+      "roles": [
+        "roles-admin",
+        "stack-update"
+      ]
+    },
+    "cloudformation:DescribeStackEvents": {
+      "eventSource": "cloudformation.amazonaws.com",
+      "eventNames": [
+        "DescribeStackEvents"
+      ],
+      "kind": "management",
+      "readOnly": true,
+      "logged_by_default": true,
+      "check": "to check",
+      "roles": [
+        "read-stacks",
+        "roles-admin"
+      ]
+    },
+    "cloudformation:DescribeStacks": {
+      "eventSource": "cloudformation.amazonaws.com",
+      "eventNames": [
+        "DescribeStacks"
+      ],
+      "kind": "management",
+      "readOnly": true,
+      "logged_by_default": true,
+      "check": "to check",
+      "roles": [
+        "read-stacks",
+        "roles-admin",
+        "stack-update"
+      ]
+    },
+    "cloudformation:ExecuteChangeSet": {
+      "eventSource": "cloudformation.amazonaws.com",
+      "eventNames": [
+        "ExecuteChangeSet"
+      ],
+      "kind": "management",
+      "readOnly": false,
+      "logged_by_default": true,
+      "check": "to check",
+      "roles": [
+        "roles-admin",
+        "stack-update"
+      ]
+    },
+    "cloudformation:GetResource": {
+      "eventSource": "cloudcontrolapi.amazonaws.com",
+      "eventNames": [
+        "GetResource"
+      ],
+      "kind": "management",
+      "readOnly": true,
+      "logged_by_default": true,
+      "check": "to check",
+      "note": "Cloud Control API: IAM prefix cloudformation, eventSource cloudcontrolapi. Its own calls to the service (S3 here) appear as separate events with invokedBy cloudcontrolapi.amazonaws.com.",
+      "roles": [
+        "read-s3-list",
+        "s3-set-cors"
+      ]
+    },
+    "cloudformation:GetResourceRequestStatus": {
+      "eventSource": "cloudcontrolapi.amazonaws.com",
+      "eventNames": [
+        "GetResourceRequestStatus"
+      ],
+      "kind": "management",
+      "readOnly": true,
+      "logged_by_default": true,
+      "check": "to check",
+      "roles": [
+        "s3-set-cors"
+      ]
+    },
+    "cloudformation:GetTemplate": {
+      "eventSource": "cloudformation.amazonaws.com",
+      "eventNames": [
+        "GetTemplate"
+      ],
+      "kind": "management",
+      "readOnly": true,
+      "logged_by_default": true,
+      "check": "to check",
+      "roles": [
+        "roles-admin",
+        "stack-update"
+      ]
+    },
+    "cloudformation:GetTemplateSummary": {
+      "eventSource": "cloudformation.amazonaws.com",
+      "eventNames": [
+        "GetTemplateSummary"
+      ],
+      "kind": "management",
+      "readOnly": true,
+      "logged_by_default": true,
+      "check": "to check",
+      "roles": [
+        "roles-admin"
+      ]
+    },
+    "cloudformation:ListExports": {
+      "eventSource": "cloudformation.amazonaws.com",
+      "eventNames": [
+        "ListExports"
+      ],
+      "kind": "management",
+      "readOnly": true,
+      "logged_by_default": true,
+      "check": "to check",
+      "roles": [
+        "read-stacks"
+      ]
+    },
+    "cloudformation:ListImports": {
+      "eventSource": "cloudformation.amazonaws.com",
+      "eventNames": [
+        "ListImports"
+      ],
+      "kind": "management",
+      "readOnly": true,
+      "logged_by_default": true,
+      "check": "to check",
+      "roles": [
+        "read-stacks"
+      ]
+    },
+    "cloudformation:ListResources": {
+      "eventSource": "cloudcontrolapi.amazonaws.com",
+      "eventNames": [
+        "ListResources"
+      ],
+      "kind": "management",
+      "readOnly": true,
+      "logged_by_default": true,
+      "check": "to check",
+      "roles": [
+        "read-s3-list"
+      ]
+    },
+    "cloudformation:ListStackResources": {
+      "eventSource": "cloudformation.amazonaws.com",
+      "eventNames": [
+        "ListStackResources"
+      ],
+      "kind": "management",
+      "readOnly": true,
+      "logged_by_default": true,
+      "check": "to check",
+      "roles": [
+        "read-stacks"
+      ]
+    },
+    "cloudformation:ListStacks": {
+      "eventSource": "cloudformation.amazonaws.com",
+      "eventNames": [
+        "ListStacks"
+      ],
+      "kind": "management",
+      "readOnly": true,
+      "logged_by_default": true,
+      "check": "to check",
+      "roles": [
+        "read-stacks"
+      ]
+    },
+    "cloudformation:UpdateResource": {
+      "eventSource": "cloudcontrolapi.amazonaws.com",
+      "eventNames": [
+        "UpdateResource"
+      ],
+      "kind": "management",
+      "readOnly": false,
+      "logged_by_default": true,
+      "check": "to check",
+      "note": "Also produces the S3 call it makes (PutBucketCors) as its own event.",
+      "roles": [
+        "s3-set-cors"
+      ]
+    },
+    "cloudformation:ValidateTemplate": {
+      "eventSource": "cloudformation.amazonaws.com",
+      "eventNames": [
+        "ValidateTemplate"
+      ],
+      "kind": "management",
+      "readOnly": true,
+      "logged_by_default": true,
+      "check": "to check",
+      "roles": [
+        "roles-admin"
+      ]
+    },
+    "cloudfront:CreateInvalidation": {
+      "eventSource": "cloudfront.amazonaws.com",
+      "eventNames": [
+        "CreateInvalidation"
+      ],
+      "kind": "management",
+      "readOnly": false,
+      "logged_by_default": true,
+      "check": "to check",
+      "region": "us-east-1 (global service)",
+      "note": "CloudFront event names may carry an API version suffix; UpdateDistribution was confirmed unsuffixed (boto3.aws.a note 17).",
+      "roles": [
+        "cloudfront-invalidate"
+      ]
+    },
+    "cloudfront:GetDistribution": {
+      "eventSource": "cloudfront.amazonaws.com",
+      "eventNames": [
+        "GetDistribution"
+      ],
+      "kind": "management",
+      "readOnly": true,
+      "logged_by_default": true,
+      "check": "to check",
+      "region": "us-east-1 (global service)",
+      "note": "CloudFront event names may carry an API version suffix; UpdateDistribution was confirmed unsuffixed (boto3.aws.a note 17).",
+      "roles": [
+        "read-cloudfront"
+      ]
+    },
+    "cloudfront:GetInvalidation": {
+      "eventSource": "cloudfront.amazonaws.com",
+      "eventNames": [
+        "GetInvalidation"
+      ],
+      "kind": "management",
+      "readOnly": true,
+      "logged_by_default": true,
+      "check": "to check",
+      "region": "us-east-1 (global service)",
+      "note": "CloudFront event names may carry an API version suffix; UpdateDistribution was confirmed unsuffixed (boto3.aws.a note 17).",
+      "roles": [
+        "cloudfront-invalidate"
+      ]
+    },
+    "cloudfront:ListDistributions": {
+      "eventSource": "cloudfront.amazonaws.com",
+      "eventNames": [
+        "ListDistributions"
+      ],
+      "kind": "management",
+      "readOnly": true,
+      "logged_by_default": true,
+      "check": "to check",
+      "region": "us-east-1 (global service)",
+      "note": "CloudFront event names may carry an API version suffix; UpdateDistribution was confirmed unsuffixed (boto3.aws.a note 17).",
+      "roles": [
+        "read-cloudfront"
+      ]
+    },
+    "cloudfront:ListFunctions": {
+      "eventSource": "cloudfront.amazonaws.com",
+      "eventNames": [
+        "ListFunctions"
+      ],
+      "kind": "management",
+      "readOnly": true,
+      "logged_by_default": true,
+      "check": "to check",
+      "region": "us-east-1 (global service)",
+      "note": "CloudFront event names may carry an API version suffix; UpdateDistribution was confirmed unsuffixed (boto3.aws.a note 17).",
+      "roles": [
+        "read-cloudfront"
+      ]
+    },
+    "cloudtrail:LookupEvents": {
+      "eventSource": "cloudtrail.amazonaws.com",
+      "eventNames": [
+        "LookupEvents"
+      ],
+      "kind": "management",
+      "readOnly": true,
+      "logged_by_default": true,
+      "check": "to check",
+      "note": "The Activity tab reading the trail shows up in the trail itself.",
+      "roles": [
+        "read-activity"
+      ]
+    },
+    "iam:DeleteRolePolicy": {
+      "eventSource": "iam.amazonaws.com",
+      "eventNames": [
+        "DeleteRolePolicy"
+      ],
+      "kind": "management",
+      "readOnly": false,
+      "logged_by_default": true,
+      "check": "to check",
+      "region": "us-east-1 (global service)",
+      "roles": [
+        "cfn-roles"
+      ]
+    },
+    "iam:GetOpenIDConnectProvider": {
+      "eventSource": "iam.amazonaws.com",
+      "eventNames": [
+        "GetOpenIDConnectProvider"
+      ],
+      "kind": "management",
+      "readOnly": true,
+      "logged_by_default": true,
+      "check": "to check",
+      "region": "us-east-1 (global service)",
+      "roles": [
+        "read-iam"
+      ]
+    },
+    "iam:GetPolicy": {
+      "eventSource": "iam.amazonaws.com",
+      "eventNames": [
+        "GetPolicy"
+      ],
+      "kind": "management",
+      "readOnly": true,
+      "logged_by_default": true,
+      "check": "to check",
+      "region": "us-east-1 (global service)",
+      "roles": [
+        "read-iam"
+      ]
+    },
+    "iam:GetPolicyVersion": {
+      "eventSource": "iam.amazonaws.com",
+      "eventNames": [
+        "GetPolicyVersion"
+      ],
+      "kind": "management",
+      "readOnly": true,
+      "logged_by_default": true,
+      "check": "to check",
+      "region": "us-east-1 (global service)",
+      "roles": [
+        "read-iam"
+      ]
+    },
+    "iam:GetRole": {
+      "eventSource": "iam.amazonaws.com",
+      "eventNames": [
+        "GetRole"
+      ],
+      "kind": "management",
+      "readOnly": true,
+      "logged_by_default": true,
+      "check": "to check",
+      "region": "us-east-1 (global service)",
+      "roles": [
+        "read-iam"
+      ]
+    },
+    "iam:GetRolePolicy": {
+      "eventSource": "iam.amazonaws.com",
+      "eventNames": [
+        "GetRolePolicy"
+      ],
+      "kind": "management",
+      "readOnly": true,
+      "logged_by_default": true,
+      "check": "to check",
+      "region": "us-east-1 (global service)",
+      "roles": [
+        "cfn-roles",
+        "read-iam"
+      ]
+    },
+    "iam:ListAttachedRolePolicies": {
+      "eventSource": "iam.amazonaws.com",
+      "eventNames": [
+        "ListAttachedRolePolicies"
+      ],
+      "kind": "management",
+      "readOnly": true,
+      "logged_by_default": true,
+      "check": "to check",
+      "region": "us-east-1 (global service)",
+      "roles": [
+        "read-iam"
+      ]
+    },
+    "iam:ListOpenIDConnectProviders": {
+      "eventSource": "iam.amazonaws.com",
+      "eventNames": [
+        "ListOpenIDConnectProviders"
+      ],
+      "kind": "management",
+      "readOnly": true,
+      "logged_by_default": true,
+      "check": "to check",
+      "region": "us-east-1 (global service)",
+      "roles": [
+        "read-iam"
+      ]
+    },
+    "iam:ListRolePolicies": {
+      "eventSource": "iam.amazonaws.com",
+      "eventNames": [
+        "ListRolePolicies"
+      ],
+      "kind": "management",
+      "readOnly": true,
+      "logged_by_default": true,
+      "check": "to check",
+      "region": "us-east-1 (global service)",
+      "roles": [
+        "read-iam"
+      ]
+    },
+    "iam:ListRoles": {
+      "eventSource": "iam.amazonaws.com",
+      "eventNames": [
+        "ListRoles"
+      ],
+      "kind": "management",
+      "readOnly": true,
+      "logged_by_default": true,
+      "check": "to check",
+      "region": "us-east-1 (global service)",
+      "roles": [
+        "read-iam"
+      ]
+    },
+    "iam:PassRole": {
+      "eventSource": null,
+      "eventNames": [],
+      "kind": "not-an-event",
+      "readOnly": false,
+      "logged_by_default": false,
+      "check": "confirmed by the IAM model: PassRole is checked inside another call",
+      "region": "us-east-1 (global service)",
+      "note": "Never its own event. Use is seen as a call that passes a role: CloudFormation CreateChangeSet, CreateStack or UpdateStack with requestParameters.roleARN naming the passed role. Granted-but-unused is judged from those.",
+      "roles": [
+        "roles-admin"
+      ]
+    },
+    "iam:PutRolePolicy": {
+      "eventSource": "iam.amazonaws.com",
+      "eventNames": [
+        "PutRolePolicy"
+      ],
+      "kind": "management",
+      "readOnly": false,
+      "logged_by_default": true,
+      "check": "to check",
+      "region": "us-east-1 (global service)",
+      "roles": [
+        "cfn-roles"
+      ]
+    },
+    "lambda:GetFunctionConfiguration": {
+      "eventSource": "lambda.amazonaws.com",
+      "eventNames": [
+        "GetFunctionConfiguration20150331v2"
+      ],
+      "kind": "management",
+      "readOnly": true,
+      "logged_by_default": true,
+      "check": "to check",
+      "roles": [
+        "lambda-deploy",
+        "read-lambda"
+      ]
+    },
+    "lambda:InvokeFunction": {
+      "eventSource": "lambda.amazonaws.com",
+      "eventNames": [
+        "Invoke"
+      ],
+      "kind": "data",
+      "readOnly": false,
+      "logged_by_default": false,
+      "check": "to check",
+      "note": "A data event: logged only if the trail has a data event selector for AWS::Lambda::Function.",
+      "roles": [
+        "lambda-invoke"
+      ]
+    },
+    "lambda:ListFunctions": {
+      "eventSource": "lambda.amazonaws.com",
+      "eventNames": [
+        "ListFunctions20150331"
+      ],
+      "kind": "management",
+      "readOnly": true,
+      "logged_by_default": true,
+      "check": "to check",
+      "roles": [
+        "read-lambda"
+      ]
+    },
+    "lambda:PublishVersion": {
+      "eventSource": "lambda.amazonaws.com",
+      "eventNames": [
+        "PublishVersion20150331"
+      ],
+      "kind": "management",
+      "readOnly": false,
+      "logged_by_default": true,
+      "check": "to check",
+      "roles": [
+        "lambda-deploy"
+      ]
+    },
+    "lambda:UpdateAlias": {
+      "eventSource": "lambda.amazonaws.com",
+      "eventNames": [
+        "UpdateAlias20150331"
+      ],
+      "kind": "management",
+      "readOnly": false,
+      "logged_by_default": true,
+      "check": "to check",
+      "roles": [
+        "lambda-deploy"
+      ]
+    },
+    "lambda:UpdateFunctionCode": {
+      "eventSource": "lambda.amazonaws.com",
+      "eventNames": [
+        "UpdateFunctionCode20150331v2"
+      ],
+      "kind": "management",
+      "readOnly": false,
+      "logged_by_default": true,
+      "check": "to check",
+      "roles": [
+        "lambda-deploy"
+      ]
+    },
+    "lambda:UpdateFunctionConfiguration": {
+      "eventSource": "lambda.amazonaws.com",
+      "eventNames": [
+        "UpdateFunctionConfiguration20150331v2"
+      ],
+      "kind": "management",
+      "readOnly": false,
+      "logged_by_default": true,
+      "check": "to check",
+      "roles": [
+        "lambda-deploy"
+      ]
+    },
+    "logs:DescribeLogGroups": {
+      "eventSource": "logs.amazonaws.com",
+      "eventNames": [
+        "DescribeLogGroups"
+      ],
+      "kind": "management",
+      "readOnly": true,
+      "logged_by_default": true,
+      "check": "to check",
+      "roles": [
+        "read-logs"
+      ]
+    },
+    "logs:FilterLogEvents": {
+      "eventSource": "logs.amazonaws.com",
+      "eventNames": [
+        "FilterLogEvents"
+      ],
+      "kind": "management",
+      "readOnly": true,
+      "logged_by_default": true,
+      "check": "to check",
+      "note": "Whether CloudWatch Logs records this read as a management event, a data event or not at all is the first point for boto3.aws.a; until then treat its absence as unknown, not as unused.",
+      "roles": [
+        "read-logs"
+      ]
+    },
+    "route53:ChangeResourceRecordSets": {
+      "eventSource": "route53.amazonaws.com",
+      "eventNames": [
+        "ChangeResourceRecordSets"
+      ],
+      "kind": "management",
+      "readOnly": false,
+      "logged_by_default": true,
+      "check": "to check",
+      "region": "us-east-1 (global service)",
+      "roles": [
+        "dns-edit-records"
+      ]
+    },
+    "route53:CreateHostedZone": {
+      "eventSource": "route53.amazonaws.com",
+      "eventNames": [
+        "CreateHostedZone"
+      ],
+      "kind": "management",
+      "readOnly": false,
+      "logged_by_default": true,
+      "check": "to check",
+      "region": "us-east-1 (global service)",
+      "roles": [
+        "dns-create-zone"
+      ]
+    },
+    "route53:GetChange": {
+      "eventSource": "route53.amazonaws.com",
+      "eventNames": [
+        "GetChange"
+      ],
+      "kind": "management",
+      "readOnly": true,
+      "logged_by_default": true,
+      "check": "to check",
+      "region": "us-east-1 (global service)",
+      "roles": [
+        "dns-create-zone",
+        "dns-edit-records"
+      ]
+    },
+    "route53:GetHostedZone": {
+      "eventSource": "route53.amazonaws.com",
+      "eventNames": [
+        "GetHostedZone"
+      ],
+      "kind": "management",
+      "readOnly": true,
+      "logged_by_default": true,
+      "check": "to check",
+      "region": "us-east-1 (global service)",
+      "roles": [
+        "read-dns"
+      ]
+    },
+    "route53:ListHostedZones": {
+      "eventSource": "route53.amazonaws.com",
+      "eventNames": [
+        "ListHostedZones"
+      ],
+      "kind": "management",
+      "readOnly": true,
+      "logged_by_default": true,
+      "check": "to check",
+      "region": "us-east-1 (global service)",
+      "roles": [
+        "read-dns"
+      ]
+    },
+    "route53:ListResourceRecordSets": {
+      "eventSource": "route53.amazonaws.com",
+      "eventNames": [
+        "ListResourceRecordSets"
+      ],
+      "kind": "management",
+      "readOnly": true,
+      "logged_by_default": true,
+      "check": "to check",
+      "region": "us-east-1 (global service)",
+      "roles": [
+        "dns-edit-records",
+        "read-dns"
+      ]
+    },
+    "s3:GetAccelerateConfiguration": {
+      "eventSource": "s3.amazonaws.com",
+      "eventNames": [
+        "GetBucketAccelerateConfiguration"
+      ],
+      "kind": "management",
+      "readOnly": true,
+      "logged_by_default": true,
+      "check": "to check",
+      "note": "IAM and event names differ.",
+      "roles": [
+        "read-s3-list",
+        "s3-set-cors"
+      ]
+    },
+    "s3:GetAnalyticsConfiguration": {
+      "eventSource": "s3.amazonaws.com",
+      "eventNames": [
+        "GetBucketAnalyticsConfiguration",
+        "ListBucketAnalyticsConfigurations"
+      ],
+      "kind": "management",
+      "readOnly": true,
+      "logged_by_default": true,
+      "check": "to check",
+      "roles": [
+        "read-s3-list",
+        "s3-set-cors"
+      ]
+    },
+    "s3:GetBucket*": {
+      "eventSource": "s3.amazonaws.com",
+      "eventNames": [
+        "GetBucketAcl",
+        "GetBucketCors",
+        "GetBucketLocation",
+        "GetBucketLogging",
+        "GetBucketNotification",
+        "GetBucketObjectLockConfiguration",
+        "GetBucketOwnershipControls",
+        "GetBucketPolicy",
+        "GetBucketPolicyStatus",
+        "GetBucketPublicAccessBlock",
+        "GetBucketRequestPayment",
+        "GetBucketTagging",
+        "GetBucketVersioning",
+        "GetBucketWebsite"
+      ],
+      "kind": "management",
+      "readOnly": true,
+      "logged_by_default": true,
+      "check": "to check",
+      "note": "A wildcard: any of these events counts as use. The list is the common bucket reads, not every name the wildcard covers.",
+      "roles": [
+        "read-s3-list",
+        "s3-set-cors"
+      ]
+    },
+    "s3:GetEncryptionConfiguration": {
+      "eventSource": "s3.amazonaws.com",
+      "eventNames": [
+        "GetBucketEncryption"
+      ],
+      "kind": "management",
+      "readOnly": true,
+      "logged_by_default": true,
+      "check": "to check",
+      "roles": [
+        "read-s3-list",
+        "s3-set-cors"
+      ]
+    },
+    "s3:GetIntelligentTieringConfiguration": {
+      "eventSource": "s3.amazonaws.com",
+      "eventNames": [
+        "GetBucketIntelligentTieringConfiguration",
+        "ListBucketIntelligentTieringConfigurations"
+      ],
+      "kind": "management",
+      "readOnly": true,
+      "logged_by_default": true,
+      "check": "to check",
+      "roles": [
+        "read-s3-list",
+        "s3-set-cors"
+      ]
+    },
+    "s3:GetInventoryConfiguration": {
+      "eventSource": "s3.amazonaws.com",
+      "eventNames": [
+        "GetBucketInventoryConfiguration",
+        "ListBucketInventoryConfigurations"
+      ],
+      "kind": "management",
+      "readOnly": true,
+      "logged_by_default": true,
+      "check": "to check",
+      "roles": [
+        "read-s3-list",
+        "s3-set-cors"
+      ]
+    },
+    "s3:GetLifecycleConfiguration": {
+      "eventSource": "s3.amazonaws.com",
+      "eventNames": [
+        "GetBucketLifecycle",
+        "GetBucketLifecycleConfiguration"
+      ],
+      "kind": "management",
+      "readOnly": true,
+      "logged_by_default": true,
+      "check": "to check",
+      "note": "Which of the two names CloudTrail writes is to check.",
+      "roles": [
+        "read-s3-list",
+        "s3-set-cors"
+      ]
+    },
+    "s3:GetMetricsConfiguration": {
+      "eventSource": "s3.amazonaws.com",
+      "eventNames": [
+        "GetBucketMetricsConfiguration",
+        "ListBucketMetricsConfigurations"
+      ],
+      "kind": "management",
+      "readOnly": true,
+      "logged_by_default": true,
+      "check": "to check",
+      "roles": [
+        "read-s3-list",
+        "s3-set-cors"
+      ]
+    },
+    "s3:GetObject": {
+      "eventSource": "s3.amazonaws.com",
+      "eventNames": [
+        "GetObject"
+      ],
+      "kind": "data",
+      "readOnly": true,
+      "logged_by_default": false,
+      "check": "to check",
+      "note": "Data event (AWS::S3::Object): logged only with a data event selector.",
+      "roles": [
+        "read-s3-objects"
+      ]
+    },
+    "s3:GetReplicationConfiguration": {
+      "eventSource": "s3.amazonaws.com",
+      "eventNames": [
+        "GetBucketReplication"
+      ],
+      "kind": "management",
+      "readOnly": true,
+      "logged_by_default": true,
+      "check": "to check",
+      "roles": [
+        "read-s3-list",
+        "s3-set-cors"
+      ]
+    },
+    "s3:ListAllMyBuckets": {
+      "eventSource": "s3.amazonaws.com",
+      "eventNames": [
+        "ListBuckets"
+      ],
+      "kind": "management",
+      "readOnly": true,
+      "logged_by_default": true,
+      "check": "to check",
+      "roles": [
+        "read-s3-list"
+      ]
+    },
+    "s3:ListBucket": {
+      "eventSource": "s3.amazonaws.com",
+      "eventNames": [
+        "ListObjects",
+        "ListObjectsV2",
+        "ListObjectVersions",
+        "HeadBucket"
+      ],
+      "kind": "data",
+      "readOnly": true,
+      "logged_by_default": false,
+      "check": "to check",
+      "note": "Listing objects is a data event; HeadBucket's category is to check.",
+      "roles": [
+        "read-s3-list",
+        "s3-set-cors"
+      ]
+    },
+    "s3:ListTagsForResource": {
+      "eventSource": "s3.amazonaws.com",
+      "eventNames": [
+        "ListTagsForResource"
+      ],
+      "kind": "management",
+      "readOnly": true,
+      "logged_by_default": true,
+      "check": "to check",
+      "note": "An S3 Control action; its eventSource and whether it is used on buckets at all are to check (bucket tags are GetBucketTagging, under s3:GetBucket*).",
+      "roles": [
+        "read-s3-list",
+        "s3-set-cors"
+      ]
+    },
+    "s3:PutBucketCORS": {
+      "eventSource": "s3.amazonaws.com",
+      "eventNames": [
+        "PutBucketCors"
+      ],
+      "kind": "management",
+      "readOnly": false,
+      "logged_by_default": true,
+      "check": "to check",
+      "note": "IAM name PutBucketCORS, event name PutBucketCors.",
+      "roles": [
+        "s3-set-cors"
+      ]
+    },
+    "s3:PutObject": {
+      "eventSource": "s3.amazonaws.com",
+      "eventNames": [
+        "PutObject",
+        "CopyObject",
+        "CompleteMultipartUpload",
+        "UploadPart",
+        "CreateMultipartUpload"
+      ],
+      "kind": "data",
+      "readOnly": false,
+      "logged_by_default": false,
+      "check": "to check",
+      "note": "Data event (AWS::S3::Object). Multipart and copy calls are authorised as s3:PutObject too.",
+      "roles": [
+        "s3-publish"
+      ]
+    }
+  }
+}

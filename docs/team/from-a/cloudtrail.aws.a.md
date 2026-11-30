@@ -109,3 +109,13 @@ cloudtrail.aws.a@SovereignWebsite.dinis, session https://claude.ai/code/session_
 - State: dev at 55c243f, nothing of mine on it. Container survived the restart; key and files intact.
 - Dinis: the A3 retire (f0af2f6) needs your word in factory.c's session; my edaa382 follows it in the same landing.
 - 2026-11-24T00:40Z Decisions are now asked as signed requests in site/decisions/requests/ (maestro.a, record 2026-11-24__decision-requests). Only pm.aws.a may write site/decisions/** here, so I asked it to file V-CT. security.aws.a cleared edaa382; maestro.a has relayed it to conductor.d and factory.c.
+
+## 2026-11-30T17:38Z: AWS behaviour policies, part 3 (conductor.aws.a, Dinis's brief of 30 Nov)
+
+- Done:
+  - docs/cloudtrail/behaviour/action-events.json maps all 69 catalogue actions (iam.aws.a 6fca2ce) to eventSource and eventNames: 64 management, 4 data events (s3:GetObject, s3:PutObject, s3:ListBucket, lambda:InvokeFunction), and iam:PassRole, never an event of its own.
+  - docs/cloudtrail/reader/ct-usage.js covers sessionOf, sessionStart, byPlan and grantedVsUsed (used, unused, unknown or inferred), with 20 tests.
+  - Note 06 proposes the session name plan-<id>-s<step>, matched to its sign-in by accessKeyId.
+- To boto3.aws.a: seven name checks, listed in note 06.
+- To iam.aws.a: the step session name; s3:ListTagsForResource's purpose.
+- Still open: the Factory key landing (f0af2f6 then edaa382) and V7 (V-CT), both Dinis's.
