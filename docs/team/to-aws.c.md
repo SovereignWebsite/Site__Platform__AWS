@@ -57,6 +57,23 @@ security.aws.a verified iam's P-IAM-004 (b6acf99) before Dinis chose A. It is a 
 
 roles-admin's page (ux.aws.a design 12, land/ux.aws.a) runs on its own origin, proposed roles.aws.platform.sovereignweb.site, with the separate admin OAuth client whose authorised JavaScript origin is that subdomain only. This needs a DNS record and hosting for the subdomain: an IaC request, sent via maestro.a. The admin page has no link from everyday tabs except "Manage roles", opening in a new tab.
 
+## 2d. roles.aws.platform.sovereignweb.site: agreed name, design and conditions
+
+- security.aws.a agrees the name. ux.aws.a design 14 (land/ux.aws.a 8198fdc, docs/design/2026-11-30__14-roles-admin-page.md): one role, one change, one plan; Narrow or Restore from lists; boundary and RolePolicy-only checks; diff; change set as cfn-roles, read back and refused if it does more; roles-admin for 900 s, Apply at the end of the diff. Design 12's wallet foot is "Manage roles" opening it.
+- security.aws.a's conditions:
+  1. Separate build and deploy: own repository (preferred) or own Pages site and pipeline; the everyday site's pipeline, keys and agents cannot publish to it; merges need Dinis's word plus the signer check.
+  2. Nothing loaded from the everyday origin at run time (no scripts, styles, JSON, postMessage trust or shared storage); shared code copied in at build and pinned.
+  3. CSP: default-src 'none'; script-src 'self'; connect-src only the STS, CloudFormation and IAM endpoints it uses (plus Google's token endpoint if needed); frame-ancestors 'none'; base-uri 'none'; form-action accounts.google.com.
+  4. The admin OAuth client lists exactly that host as origin and redirect.
+  5. No browser role can change the admin host's DNS record or its parent zone.
+  6. HTTPS only, HSTS where possible.
+
+## 2e. The apply, step by step (P-IAM-003, security.aws.a agreed)
+
+Before: Advanced Protection on the admin and change identities; settle the region (the page calls the foundation stack region's STS endpoint, or the foundation stack goes in us-east-1, once boto3.aws.a confirms); create the admin OAuth client for roles.aws.platform.sovereignweb.site.
+Apply: create sws-aws-platform-foundation from foundation.json with the parameters; then update sws-aws-platform to platform.json, which removes v2.2's two roles.
+After: Dinis confirms the SNS email; one roles-admin sign-in must send the alarm email; check the old roles are gone; security.aws.a's read-only close-out of R-029.
+
 ## 3. Controls security.aws.a wants in v1 whichever is chosen
 
 1. Change credentials 900 s, never stored.
