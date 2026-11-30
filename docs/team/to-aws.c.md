@@ -67,6 +67,7 @@ roles-admin's page (ux.aws.a design 12, land/ux.aws.a) runs on its own origin, p
   4. The admin OAuth client lists exactly that host as origin and redirect.
   5. No browser role can change the admin host's DNS record or its parent zone.
   6. HTTPS only, HSTS where possible.
+- From a.factory (SovereignWebsite__IaC 653c404, new repository Site__Platform__AWS__Roles, keeper aws.c): GitHub Pages cannot send headers, so frame-ancestors cannot be enforced from the meta CSP. The page must refuse to act when framed (window.top !== window.self) until hosting can set headers. Neither origin may ever set a cookie (sovereignweb.site is not on the Public Suffix List, so a parent-domain cookie would be shared). Moving the admin page into the new repository is aws.c's work once Org apply creates it.
 
 ## 2e. The apply, step by step (P-IAM-003, security.aws.a agreed)
 
