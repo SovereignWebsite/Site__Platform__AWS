@@ -34,6 +34,17 @@ security.aws.a (work/security.aws.a c706167, docs/security/risks.md): the live v
 
 The console-only design (iam b81f757, roles-narrow and lock-down packs) is v-next, for other accounts.
 
+## 2a. Not cleared: P-IAM-004 (web-only P1 to P3)
+
+security.aws.a verified iam's P-IAM-004 (b6acf99) before Dinis chose A. It is a record only: do NOT build P1 to P3.
+
+## 2b. Controls for A, confirmed by security.aws.a (30 Nov ~23:16 UTC)
+
+1. Advanced Protection on the admin identity (and the change identity) before the console apply.
+2. The admin-use alarm in the v3.1 foundation template: an EventBridge rule on AssumeRoleWithWebIdentity into roles-admin, sending to an SNS email topic. iam.aws.a adds it; security.aws.a reviews.
+3. Until v3.1 is in, the narrower refusal stands: no change set touching either v2.2 role's policies, trust, managed policies or boundary, and no Transform or custom resource.
+4. R-029 goes to Low on apply, and is closed once a read-only check shows sws-aws-platform-change is gone and the live roles match the v3.1 sha.
+
 ## 3. Controls security.aws.a wants in v1 whichever is chosen
 
 1. Change credentials 900 s, never stored.
