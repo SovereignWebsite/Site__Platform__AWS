@@ -1,10 +1,10 @@
 {
  "name": "AWS escalation catalogue",
- "version": "0.2-draft",
+ "version": "0.3-draft",
  "author": "security.aws.a@SovereignWebsite.dinis",
  "date": "2026-11-30",
  "for": "conductor.aws.a's brief docs/team/specs/2026-11-30__aws-behaviour-policies.md (a48bcea), item 4; with iam.aws.a",
- "how_to_read": "Each entry is an edge kind the graph draws as can-escalate-to, never mixed with reads. A principal gets the edge if it holds every action in 'actions' (any one where a list item has ' | '), plus whatever 'requires' names, on resources that are not excluded by a condition in 'narrowed_by'. An action can be in several entries. Severity 'depends on target' takes the target role's own worst edge. 'confirm' means boto3.aws.a should check the AWS documentation before the graph relies on it.",
+ "how_to_read": "Each entry is an edge kind the graph draws as can-escalate-to, never mixed with reads. A principal gets the edge when, for every group in 'match_groups', it holds at least one action in that group (groups are AND, actions within a group are OR), on resources that no condition in 'narrowed_by' excludes. 'actions' lists every action the entry concerns, including helpers that are not required. 'requires' names what the graph must also find, for example a role to pass that holds more than the caller; without it the edge is drawn as possible, not proven. When in doubt the groups over-report: for example, pass-to-cloudformation counts CreateChangeSet alone, although it also needs ExecuteChangeSet, because a missed path costs more than a false edge. Wildcards and NotAction in a principal's policy are expanded before matching. Severity 'depends on target' takes the target role's own worst edge. 'confirm' means boto3.aws.a should check the AWS documentation before the graph relies on it.",
  "sources": "The AWS IAM User Guide and Service Authorization Reference for the actions and condition keys, and long-standing public research on IAM privilege escalation paths. Nothing here was tested against an account.",
  "kinds": {
   "grant": "changes what a principal may do",
@@ -48,6 +48,13 @@
     "aws:CalledVia",
     "aws:PrincipalArn",
     "resource ARN"
+   ],
+   "match_groups": [
+    [
+     "iam:PutRolePolicy",
+     "iam:PutUserPolicy",
+     "iam:PutGroupPolicy"
+    ]
    ]
   },
   {
@@ -64,6 +71,13 @@
     "iam:PolicyARN",
     "iam:PermissionsBoundary",
     "resource ARN"
+   ],
+   "match_groups": [
+    [
+     "iam:AttachRolePolicy",
+     "iam:AttachUserPolicy",
+     "iam:AttachGroupPolicy"
+    ]
    ]
   },
   {
@@ -77,6 +91,12 @@
    "severity": "critical",
    "narrowed_by": [
     "resource ARN"
+   ],
+   "match_groups": [
+    [
+     "iam:CreatePolicyVersion",
+     "iam:SetDefaultPolicyVersion"
+    ]
    ]
   },
   {
@@ -93,6 +113,14 @@
    "narrowed_by": [
     "iam:PermissionsBoundary",
     "resource ARN"
+   ],
+   "match_groups": [
+    [
+     "iam:DeleteRolePermissionsBoundary",
+     "iam:DeleteUserPermissionsBoundary",
+     "iam:PutRolePermissionsBoundary",
+     "iam:PutUserPermissionsBoundary"
+    ]
    ]
   },
   {
@@ -112,6 +140,14 @@
    "narrowed_by": [
     "iam:PermissionsBoundary",
     "resource ARN"
+   ],
+   "match_groups": [
+    [
+     "iam:CreateUser",
+     "iam:CreateRole",
+     "iam:CreateGroup",
+     "iam:AddUserToGroup"
+    ]
    ]
   },
   {
@@ -130,6 +166,17 @@
    "severity": "critical",
    "narrowed_by": [
     "resource ARN"
+   ],
+   "match_groups": [
+    [
+     "iam:CreateAccessKey",
+     "iam:CreateLoginProfile",
+     "iam:UpdateLoginProfile",
+     "iam:CreateServiceSpecificCredential",
+     "iam:ResetServiceSpecificCredential",
+     "iam:UploadSSHPublicKey",
+     "iam:DeactivateMFADevice"
+    ]
    ]
   },
   {
@@ -143,6 +190,11 @@
    "narrowed_by": [
     "resource ARN",
     "aws:CalledVia"
+   ],
+   "match_groups": [
+    [
+     "iam:UpdateAssumeRolePolicy"
+    ]
    ]
   },
   {
@@ -159,6 +211,15 @@
    "severity": "critical",
    "narrowed_by": [
     "resource ARN"
+   ],
+   "match_groups": [
+    [
+     "iam:CreateOpenIDConnectProvider",
+     "iam:AddClientIDToOpenIDConnectProvider",
+     "iam:UpdateOpenIDConnectProviderThumbprint",
+     "iam:CreateSAMLProvider",
+     "iam:UpdateSAMLProvider"
+    ]
    ]
   },
   {
@@ -178,6 +239,13 @@
     "resource ARN",
     "sts:RoleSessionName",
     "sts:SourceIdentity"
+   ],
+   "match_groups": [
+    [
+     "sts:AssumeRole",
+     "sts:AssumeRoleWithWebIdentity",
+     "sts:AssumeRoleWithSAML"
+    ]
    ]
   },
   {
@@ -197,6 +265,19 @@
     "iam:PassedToService",
     "iam:AssociatedResourceARN",
     "resource ARN of the passed role"
+   ],
+   "match_groups": [
+    [
+     "iam:PassRole"
+    ],
+    [
+     "lambda:CreateFunction"
+    ],
+    [
+     "lambda:InvokeFunction",
+     "lambda:CreateEventSourceMapping",
+     "lambda:AddPermission"
+    ]
    ]
   },
   {
@@ -219,6 +300,16 @@
     "iam:PassedToService",
     "iam:AssociatedResourceARN",
     "resource ARN of the passed role"
+   ],
+   "match_groups": [
+    [
+     "iam:PassRole"
+    ],
+    [
+     "ec2:RunInstances",
+     "ec2:AssociateIamInstanceProfile",
+     "ec2:ReplaceIamInstanceProfileAssociation"
+    ]
    ]
   },
   {
@@ -242,7 +333,18 @@
     "iam:AssociatedResourceARN",
     "resource ARN of the passed role"
    ],
-   "note": "This is the platform's own cfn-roles design (P-IAM-003 v3.1): bounded by cfn-roles' boundary and cloudformation:RoleArn."
+   "note": "This is the platform's own cfn-roles design (P-IAM-003 v3.1): bounded by cfn-roles' boundary and cloudformation:RoleArn.",
+   "match_groups": [
+    [
+     "iam:PassRole"
+    ],
+    [
+     "cloudformation:CreateStack",
+     "cloudformation:UpdateStack",
+     "cloudformation:CreateChangeSet",
+     "cloudformation:CreateStackSet"
+    ]
+   ]
   },
   {
    "id": "pass-to-compute-jobs",
@@ -269,6 +371,22 @@
     "iam:PassedToService",
     "iam:AssociatedResourceARN",
     "resource ARN of the passed role"
+   ],
+   "match_groups": [
+    [
+     "iam:PassRole"
+    ],
+    [
+     "glue:CreateDevEndpoint",
+     "glue:CreateJob",
+     "ecs:RunTask",
+     "codebuild:CreateProject",
+     "sagemaker:CreateNotebookInstance",
+     "sagemaker:CreateTrainingJob",
+     "sagemaker:CreateProcessingJob",
+     "datapipeline:CreatePipeline",
+     "apprunner:CreateService"
+    ]
    ]
   },
   {
@@ -291,7 +409,18 @@
     "iam:AssociatedResourceARN",
     "resource ARN of the passed role"
    ],
-   "confirm": true
+   "confirm": true,
+   "match_groups": [
+    [
+     "iam:PassRole"
+    ],
+    [
+     "states:CreateStateMachine",
+     "scheduler:CreateSchedule",
+     "events:PutTargets",
+     "ssm:CreateAssociation"
+    ]
+   ]
   },
   {
    "id": "change-what-runs",
@@ -320,7 +449,23 @@
     "aws:ResourceTag"
    ],
    "confirm": true,
-   "note": "Whether reusing a stack's existing service role on UpdateStack checks iam:PassRole again: boto3.aws.a to confirm. CodeBuild StartBuild can override the buildspec."
+   "note": "Whether reusing a stack's existing service role on UpdateStack checks iam:PassRole again: boto3.aws.a to confirm. CodeBuild StartBuild can override the buildspec.",
+   "match_groups": [
+    [
+     "lambda:UpdateFunctionCode",
+     "lambda:UpdateFunctionConfiguration",
+     "lambda:PublishLayerVersion",
+     "glue:UpdateDevEndpoint",
+     "codebuild:UpdateProject",
+     "codebuild:StartBuild",
+     "ecs:UpdateService",
+     "ecs:RegisterTaskDefinition",
+     "ec2:ModifyInstanceAttribute",
+     "states:UpdateStateMachine",
+     "cloudformation:UpdateStack",
+     "cloudformation:CreateChangeSet"
+    ]
+   ]
   },
   {
    "id": "run-on-a-host",
@@ -343,6 +488,17 @@
     "resource ARN",
     "aws:ResourceTag",
     "ssm:resourceTag"
+   ],
+   "match_groups": [
+    [
+     "ssm:SendCommand",
+     "ssm:StartSession",
+     "ssm:StartAutomationExecution",
+     "ec2-instance-connect:SendSSHPublicKey",
+     "ecs:ExecuteCommand",
+     "states:StartExecution",
+     "lambda:InvokeFunction"
+    ]
    ]
   },
   {
@@ -368,6 +524,23 @@
    "narrowed_by": [
     "resource ARN",
     "aws:ResourceTag"
+   ],
+   "match_groups": [
+    [
+     "s3:PutBucketPolicy",
+     "s3:PutBucketAcl",
+     "s3:PutObjectAcl",
+     "kms:PutKeyPolicy",
+     "kms:CreateGrant",
+     "lambda:AddPermission",
+     "sns:AddPermission",
+     "sqs:AddPermission",
+     "secretsmanager:PutResourcePolicy",
+     "ecr:SetRepositoryPolicy",
+     "logs:PutResourcePolicy",
+     "s3:PutBucketPublicAccessBlock",
+     "s3:DeleteBucketPolicy"
+    ]
    ]
   },
   {
@@ -392,7 +565,26 @@
    ],
    "effect": "Reads values that are often credentials (environment variables, user data, parameters, templates, objects, logs). An edge to whatever those credentials open, which the graph cannot know.",
    "severity": "high",
-   "note": "Matches the look-sensitive level in design 12 and the catalogue: got on a press, never stored."
+   "note": "Matches the look-sensitive level in design 12 and the catalogue: got on a press, never stored.",
+   "match_groups": [
+    [
+     "secretsmanager:GetSecretValue",
+     "ssm:GetParameter",
+     "ssm:GetParameters",
+     "ssm:GetParametersByPath",
+     "kms:Decrypt",
+     "lambda:GetFunction",
+     "lambda:GetFunctionConfiguration",
+     "lambda:ListFunctions",
+     "ec2:DescribeInstanceAttribute",
+     "codebuild:BatchGetProjects",
+     "ecs:DescribeTaskDefinition",
+     "cloudformation:GetTemplate",
+     "s3:GetObject",
+     "logs:FilterLogEvents",
+     "logs:GetLogEvents"
+    ]
+   ]
   },
   {
    "id": "organisation-and-sso",
@@ -405,7 +597,16 @@
     "identitystore:*"
    ],
    "effect": "Changes accounts, permission sets or who belongs to them, above IAM.",
-   "severity": "critical"
+   "severity": "critical",
+   "match_groups": [
+    [
+     "organizations:*",
+     "account:*",
+     "sso:*",
+     "sso-admin:*",
+     "identitystore:*"
+    ]
+   ]
   },
   {
    "id": "blind-the-trail",
@@ -423,7 +624,21 @@
     "s3:PutBucketLifecycleConfiguration"
    ],
    "effect": "Not an escalation. It hides one. CloudTrail is the ground truth for granted against used, so these are drawn apart, in their own colour.",
-   "severity": "high"
+   "severity": "high",
+   "match_groups": [
+    [
+     "cloudtrail:StopLogging",
+     "cloudtrail:DeleteTrail",
+     "cloudtrail:UpdateTrail",
+     "cloudtrail:PutEventSelectors",
+     "guardduty:DeleteDetector",
+     "guardduty:UpdateDetector",
+     "config:StopConfigurationRecorder",
+     "config:DeleteConfigurationRecorder",
+     "logs:DeleteLogGroup",
+     "s3:PutBucketLifecycleConfiguration"
+    ]
+   ]
   },
   {
    "id": "cfn-macro-or-custom-resource",
@@ -440,7 +655,14 @@
     "cloudformation:ResourceTypes (declared by the caller, so a layer only)",
     "the site refusing Transforms and non-RolePolicy resources (P-IAM-003 v3.1)"
    ],
-   "note": "From iam.aws.a's catalogue and the P-IAM-003 v3.1 residual."
+   "note": "From iam.aws.a's catalogue and the P-IAM-003 v3.1 residual.",
+   "match_groups": [
+    [
+     "cloudformation:CreateChangeSet",
+     "cloudformation:CreateStack",
+     "cloudformation:UpdateStack"
+    ]
+   ]
   },
   {
    "id": "notebook-presigned-url",
@@ -457,8 +679,18 @@
     "resource ARN",
     "aws:ResourceTag"
    ],
-   "note": "From iam.aws.a's catalogue (sagemaker-notebook)."
+   "note": "From iam.aws.a's catalogue (sagemaker-notebook).",
+   "match_groups": [
+    [
+     "sagemaker:CreatePresignedNotebookInstanceUrl"
+    ]
+   ]
   }
  ],
- "merged_from": "iam.aws.a's docs/iam/behaviours/escalation.json at 15d5802 (19 entries). Every action in it is here; its two entries not already covered are added below. This file is the one source the graph and check_behaviours.py read."
+ "merged_from": "iam.aws.a's docs/iam/behaviours/escalation.json at 15d5802 (19 entries). Every action in it is here; its two entries not already covered are added below. This file is the one source the graph and check_behaviours.py read.",
+ "placement": {
+  "secret": "only in look-sensitive and admin roles (got on a press, never stored)",
+  "every other kind": "only in roles-admin and cfn-roles, and in a behaviour only in roles-admin's step of a behaviour marked escalation",
+  "accepted exception": "roles-admin's cloudformation:GetTemplate on stack sws-aws-platform (read-a-secret) is admin-level and allowed: it reads only that stack's template, which holds RolePolicy resources only"
+ }
 }
