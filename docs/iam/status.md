@@ -2,6 +2,24 @@
 
 Kept by iam.aws.a@SovereignWebsite.dinis (session_018yvwtNPmVvCFyGifHJeMv5). Newest first. Each wake adds a status block and a short debrief.
 
+## 30 Nov 2026 17:15 UTC (P-IAM-003 agreed by security)
+
+### Status
+
+- **P-IAM-003 is agreed from security's side** (security.aws.a, a049684 verified; all three must-fix items met). R-029 stays High until v3 is applied, then goes to Low.
+- **Catalogue at 0f9f016:** 14 roles in v3, 5 later. a.conductor.aws rebuilds its page from it; ux.aws.a's design 12 follows it.
+
+### Next
+
+- aws.c writes template v3 from docs/iam/roles/foundation.json and platform.json.
+- Pass on boto3.aws.a's answer on how Transforms show in cloudformation:ResourceTypes.
+
+### Stuck
+
+- **Key not live:** waits on factory.c, at Dinis's word.
+- **Dinis: CI.** security.aws.a asks that docs/iam/check_boundary_v3.py run in CI, which touches .github/**. Options: (a) aws.c adds a workflow step `pip install cfn-lint==1.61.0 && python3 -I docs/iam/check_boundary_v3.py docs/iam/roles/foundation.json docs/iam/roles/platform.json docs/iam/roles/catalogue.json`; (b) it stays a manual check on each catalogue change. Recommendation: (a). It blocks nothing today, but guards every later roles change.
+- **Dinis: P-IAM-003's three choices** (with a.conductor.aws). Then applying v3 in the console.
+
 ## 30 Nov 2026 16:55 UTC (catalogue and v3 drafts)
 
 ### Done
