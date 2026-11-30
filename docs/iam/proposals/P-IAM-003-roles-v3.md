@@ -416,3 +416,6 @@ python3 -I docs/iam/check_boundary_v3.py docs/iam/roles/foundation.json docs/iam
 - check_boundary_v3 requires the deny (removing it is caught).
 - check_behaviours refuses a demand that names a protected record (a demand for roles.aws.platform.sovereignweb.site is caught).
 - check_behaviours now matches demands only against a role's Allow statements.
+- **dns-create-zone (conductor.aws.a's question):** IAM cannot deny it by name, because CreateHostedZone's only condition key is route53:VPCs. Shadowing is not possible through DNS alone. A new public zone gets its own name servers, and the registrar's delegation still points at the original zone, so a duplicate sovereignweb.site zone resolves nothing unless the registrar is changed, which no platform role can do. Guards:
+  - the page refuses a create-zone plan for sovereignweb.site or any name under it (a code rule for aws.c);
+  - cloudtrail.aws.a's alarms show every CreateHostedZone with its name.

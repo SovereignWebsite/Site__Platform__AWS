@@ -777,7 +777,8 @@
    "role_name": "sws-aws-platform-dns-create-zone",
    "boundary": "sws-aws-platform-boundary-dns-create-zone",
    "duration_seconds": 900,
-   "stored": "never"
+   "stored": "never",
+   "note": "No IAM deny is possible on the zone's name: CreateHostedZone's only condition key is route53:VPCs (Service Authorization Reference). A new public zone named sovereignweb.site cannot take over the real one: it gets its own name servers, and the domain's registrar still points at the original zone's, so nothing resolves to it unless the registrar is changed. Guards: the page refuses a plan for sovereignweb.site or any name under it (a code rule), and cloudtrail.aws.a's alarms show every CreateHostedZone with its name."
   },
   {
    "id": "s3-set-cors",
