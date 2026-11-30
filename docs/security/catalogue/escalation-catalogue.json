@@ -1,0 +1,429 @@
+{
+ "name": "AWS escalation catalogue",
+ "version": "0.1-draft",
+ "author": "security.aws.a@SovereignWebsite.dinis",
+ "date": "2026-11-30",
+ "for": "conductor.aws.a's brief docs/team/specs/2026-11-30__aws-behaviour-policies.md (a48bcea), item 4; with iam.aws.a",
+ "how_to_read": "Each entry is an edge kind the graph draws as can-escalate-to, never mixed with reads. A principal gets the edge if it holds every action in 'actions' (any one where a list item has ' | '), plus whatever 'requires' names, on resources that are not excluded by a condition in 'narrowed_by'. An action can be in several entries. Severity 'depends on target' takes the target role's own worst edge. 'confirm' means boto3.aws.a should check the AWS documentation before the graph relies on it.",
+ "sources": "The AWS IAM User Guide and Service Authorization Reference for the actions and condition keys, and long-standing public research on IAM privilege escalation paths. Nothing here was tested against an account.",
+ "kinds": {
+  "grant": "changes what a principal may do",
+  "identity": "makes or takes over a principal, or changes who may become one",
+  "use": "becomes another principal",
+  "pass-role": "hands a role to a service that then acts as it",
+  "hijack": "changes or triggers something that already acts as a role",
+  "resource-policy": "opens a resource to other principals",
+  "secret": "reads values that are often credentials",
+  "cover-tracks": "weakens the record that shows what happened"
+ },
+ "narrowing_condition_keys": [
+  "iam:PermissionsBoundary",
+  "iam:PolicyARN",
+  "iam:PassedToService",
+  "iam:AssociatedResourceARN",
+  "aws:CalledVia",
+  "aws:PrincipalArn",
+  "aws:SourceArn",
+  "aws:SourceAccount",
+  "aws:ResourceTag",
+  "cloudformation:RoleArn",
+  "cloudformation:ResourceTypes",
+  "sts:RoleSessionName",
+  "sts:SourceIdentity"
+ ],
+ "wildcards": "An action with '*' in the principal's policy (for example iam:* or iam:Put*) matches every entry whose actions it covers. 'NotAction' allows are expanded before matching.",
+ "entries": [
+  {
+   "id": "put-inline-policy",
+   "kind": "grant",
+   "actions": [
+    "iam:PutRolePolicy",
+    "iam:PutUserPolicy",
+    "iam:PutGroupPolicy"
+   ],
+   "effect": "Writes any permissions onto a role, user or group, including the caller's own or one it can use.",
+   "severity": "critical",
+   "narrowed_by": [
+    "iam:PermissionsBoundary",
+    "aws:CalledVia",
+    "aws:PrincipalArn",
+    "resource ARN"
+   ]
+  },
+  {
+   "id": "attach-managed-policy",
+   "kind": "grant",
+   "actions": [
+    "iam:AttachRolePolicy",
+    "iam:AttachUserPolicy",
+    "iam:AttachGroupPolicy"
+   ],
+   "effect": "Attaches any managed policy, including AdministratorAccess.",
+   "severity": "critical",
+   "narrowed_by": [
+    "iam:PolicyARN",
+    "iam:PermissionsBoundary",
+    "resource ARN"
+   ]
+  },
+  {
+   "id": "rewrite-managed-policy",
+   "kind": "grant",
+   "actions": [
+    "iam:CreatePolicyVersion",
+    "iam:SetDefaultPolicyVersion"
+   ],
+   "effect": "Replaces what an attached customer-managed policy grants (a new default version, or rolling back to an older wider one), for every principal it is attached to.",
+   "severity": "critical",
+   "narrowed_by": [
+    "resource ARN"
+   ]
+  },
+  {
+   "id": "remove-or-swap-boundary",
+   "kind": "grant",
+   "actions": [
+    "iam:DeleteRolePermissionsBoundary",
+    "iam:DeleteUserPermissionsBoundary",
+    "iam:PutRolePermissionsBoundary",
+    "iam:PutUserPermissionsBoundary"
+   ],
+   "effect": "Lifts or widens the ceiling, so every policy already on the principal takes full effect.",
+   "severity": "critical",
+   "narrowed_by": [
+    "iam:PermissionsBoundary",
+    "resource ARN"
+   ]
+  },
+  {
+   "id": "new-principal",
+   "kind": "identity",
+   "actions": [
+    "iam:CreateUser",
+    "iam:CreateRole",
+    "iam:CreateGroup",
+    "iam:AddUserToGroup"
+   ],
+   "effect": "Makes a new principal, or joins one to a group, that can then be given rights by the grant kinds.",
+   "severity": "critical",
+   "requires": [
+    "a grant kind, or a group that already holds rights"
+   ],
+   "narrowed_by": [
+    "iam:PermissionsBoundary",
+    "resource ARN"
+   ]
+  },
+  {
+   "id": "credentials-for-a-user",
+   "kind": "identity",
+   "actions": [
+    "iam:CreateAccessKey",
+    "iam:CreateLoginProfile",
+    "iam:UpdateLoginProfile",
+    "iam:CreateServiceSpecificCredential",
+    "iam:ResetServiceSpecificCredential",
+    "iam:UploadSSHPublicKey",
+    "iam:DeactivateMFADevice"
+   ],
+   "effect": "Acts as an existing user, with all of that user's rights: new keys, a console password, service credentials, or MFA removed.",
+   "severity": "critical",
+   "narrowed_by": [
+    "resource ARN"
+   ]
+  },
+  {
+   "id": "rewrite-trust",
+   "kind": "identity",
+   "actions": [
+    "iam:UpdateAssumeRolePolicy"
+   ],
+   "effect": "Lets a new principal (another account, another web identity) assume a role. Also persistence that outlives the session.",
+   "severity": "critical",
+   "narrowed_by": [
+    "resource ARN",
+    "aws:CalledVia"
+   ]
+  },
+  {
+   "id": "federation-provider",
+   "kind": "identity",
+   "actions": [
+    "iam:CreateOpenIDConnectProvider",
+    "iam:AddClientIDToOpenIDConnectProvider",
+    "iam:UpdateOpenIDConnectProviderThumbprint",
+    "iam:CreateSAMLProvider",
+    "iam:UpdateSAMLProvider"
+   ],
+   "effect": "Changes which external identities the account trusts, so a role's federated trust admits someone new.",
+   "severity": "critical",
+   "narrowed_by": [
+    "resource ARN"
+   ]
+  },
+  {
+   "id": "assume-role",
+   "kind": "use",
+   "actions": [
+    "sts:AssumeRole",
+    "sts:AssumeRoleWithWebIdentity",
+    "sts:AssumeRoleWithSAML"
+   ],
+   "effect": "Becomes another role, with that role's rights. An edge only where the target role's trust admits the caller.",
+   "severity": "depends on target",
+   "requires": [
+    "the target role's trust policy admits the caller"
+   ],
+   "narrowed_by": [
+    "resource ARN",
+    "sts:RoleSessionName",
+    "sts:SourceIdentity"
+   ]
+  },
+  {
+   "id": "pass-to-lambda",
+   "kind": "pass-role",
+   "actions": [
+    "iam:PassRole",
+    "lambda:CreateFunction",
+    "lambda:InvokeFunction | lambda:CreateEventSourceMapping | lambda:AddPermission"
+   ],
+   "effect": "Runs the caller's code as the passed role.",
+   "severity": "critical",
+   "requires": [
+    "a role to pass that holds more than the caller"
+   ],
+   "narrowed_by": [
+    "iam:PassedToService",
+    "iam:AssociatedResourceARN",
+    "resource ARN of the passed role"
+   ]
+  },
+  {
+   "id": "pass-to-ec2",
+   "kind": "pass-role",
+   "actions": [
+    "iam:PassRole",
+    "ec2:RunInstances",
+    "ec2:AssociateIamInstanceProfile",
+    "ec2:ReplaceIamInstanceProfileAssociation",
+    "iam:AddRoleToInstanceProfile",
+    "iam:CreateInstanceProfile"
+   ],
+   "effect": "An instance runs as the passed role, and its credentials are readable on the instance.",
+   "severity": "critical",
+   "requires": [
+    "a role to pass that holds more than the caller"
+   ],
+   "narrowed_by": [
+    "iam:PassedToService",
+    "iam:AssociatedResourceARN",
+    "resource ARN of the passed role"
+   ]
+  },
+  {
+   "id": "pass-to-cloudformation",
+   "kind": "pass-role",
+   "actions": [
+    "iam:PassRole",
+    "cloudformation:CreateStack",
+    "cloudformation:UpdateStack",
+    "cloudformation:CreateChangeSet",
+    "cloudformation:ExecuteChangeSet",
+    "cloudformation:CreateStackSet"
+   ],
+   "effect": "The stack creates whatever the passed role allows, including new IAM.",
+   "severity": "critical",
+   "requires": [
+    "a role to pass that holds more than the caller"
+   ],
+   "narrowed_by": [
+    "iam:PassedToService",
+    "iam:AssociatedResourceARN",
+    "resource ARN of the passed role"
+   ],
+   "note": "This is the platform's own cfn-roles design (P-IAM-003 v3.1): bounded by cfn-roles' boundary and cloudformation:RoleArn."
+  },
+  {
+   "id": "pass-to-compute-jobs",
+   "kind": "pass-role",
+   "actions": [
+    "iam:PassRole",
+    "glue:CreateDevEndpoint",
+    "glue:CreateJob",
+    "ecs:RegisterTaskDefinition",
+    "ecs:RunTask",
+    "codebuild:CreateProject",
+    "sagemaker:CreateNotebookInstance",
+    "sagemaker:CreateTrainingJob",
+    "sagemaker:CreateProcessingJob",
+    "datapipeline:CreatePipeline",
+    "apprunner:CreateService"
+   ],
+   "effect": "Runs the caller's code or commands in a job or container as the passed role.",
+   "severity": "critical",
+   "requires": [
+    "a role to pass that holds more than the caller"
+   ],
+   "narrowed_by": [
+    "iam:PassedToService",
+    "iam:AssociatedResourceARN",
+    "resource ARN of the passed role"
+   ]
+  },
+  {
+   "id": "pass-to-orchestration",
+   "kind": "pass-role",
+   "actions": [
+    "iam:PassRole",
+    "states:CreateStateMachine",
+    "scheduler:CreateSchedule",
+    "events:PutTargets",
+    "ssm:CreateAssociation"
+   ],
+   "effect": "Something runs later, as the passed role, on a schedule or event the caller sets.",
+   "severity": "critical",
+   "requires": [
+    "a role to pass that holds more than the caller"
+   ],
+   "narrowed_by": [
+    "iam:PassedToService",
+    "iam:AssociatedResourceARN",
+    "resource ARN of the passed role"
+   ],
+   "confirm": true
+  },
+  {
+   "id": "change-what-runs",
+   "kind": "hijack",
+   "actions": [
+    "lambda:UpdateFunctionCode",
+    "lambda:UpdateFunctionConfiguration",
+    "lambda:PublishLayerVersion",
+    "glue:UpdateDevEndpoint",
+    "codebuild:UpdateProject",
+    "codebuild:StartBuild",
+    "ecs:UpdateService",
+    "ecs:RegisterTaskDefinition",
+    "ec2:ModifyInstanceAttribute",
+    "states:UpdateStateMachine",
+    "cloudformation:UpdateStack",
+    "cloudformation:CreateChangeSet"
+   ],
+   "effect": "Changes the code, buildspec, user data, layers or template of something that already runs as a strong role, without passing any role. The weight is the target's role.",
+   "severity": "depends on target",
+   "requires": [
+    "a target that already has a role"
+   ],
+   "narrowed_by": [
+    "resource ARN",
+    "aws:ResourceTag"
+   ],
+   "confirm": true,
+   "note": "Whether reusing a stack's existing service role on UpdateStack checks iam:PassRole again: boto3.aws.a to confirm. CodeBuild StartBuild can override the buildspec."
+  },
+  {
+   "id": "run-on-a-host",
+   "kind": "hijack",
+   "actions": [
+    "ssm:SendCommand",
+    "ssm:StartSession",
+    "ssm:StartAutomationExecution",
+    "ec2-instance-connect:SendSSHPublicKey",
+    "ecs:ExecuteCommand",
+    "states:StartExecution",
+    "lambda:InvokeFunction"
+   ],
+   "effect": "Runs commands, or triggers a run, on something that already holds a role, and so reaches its credentials or its effects.",
+   "severity": "depends on target",
+   "requires": [
+    "a target that already has a role"
+   ],
+   "narrowed_by": [
+    "resource ARN",
+    "aws:ResourceTag",
+    "ssm:resourceTag"
+   ]
+  },
+  {
+   "id": "open-a-resource-policy",
+   "kind": "resource-policy",
+   "actions": [
+    "s3:PutBucketPolicy",
+    "s3:PutBucketAcl",
+    "s3:PutObjectAcl",
+    "kms:PutKeyPolicy",
+    "kms:CreateGrant",
+    "lambda:AddPermission",
+    "sns:AddPermission",
+    "sqs:AddPermission",
+    "secretsmanager:PutResourcePolicy",
+    "ecr:SetRepositoryPolicy",
+    "logs:PutResourcePolicy",
+    "s3:PutBucketPublicAccessBlock",
+    "s3:DeleteBucketPolicy"
+   ],
+   "effect": "Lets another principal, account or everyone reach the resource. Exposure rather than escalation, but drawn as an edge to that resource.",
+   "severity": "high",
+   "narrowed_by": [
+    "resource ARN",
+    "aws:ResourceTag"
+   ]
+  },
+  {
+   "id": "read-a-secret",
+   "kind": "secret",
+   "actions": [
+    "secretsmanager:GetSecretValue",
+    "ssm:GetParameter",
+    "ssm:GetParameters",
+    "ssm:GetParametersByPath",
+    "kms:Decrypt",
+    "lambda:GetFunction",
+    "lambda:GetFunctionConfiguration",
+    "lambda:ListFunctions",
+    "ec2:DescribeInstanceAttribute",
+    "codebuild:BatchGetProjects",
+    "ecs:DescribeTaskDefinition",
+    "cloudformation:GetTemplate",
+    "s3:GetObject",
+    "logs:FilterLogEvents",
+    "logs:GetLogEvents"
+   ],
+   "effect": "Reads values that are often credentials (environment variables, user data, parameters, templates, objects, logs). An edge to whatever those credentials open, which the graph cannot know.",
+   "severity": "high",
+   "note": "Matches the look-sensitive level in design 12 and the catalogue: got on a press, never stored."
+  },
+  {
+   "id": "organisation-and-sso",
+   "kind": "grant",
+   "actions": [
+    "organizations:*",
+    "account:*",
+    "sso:*",
+    "sso-admin:*",
+    "identitystore:*"
+   ],
+   "effect": "Changes accounts, permission sets or who belongs to them, above IAM.",
+   "severity": "critical"
+  },
+  {
+   "id": "blind-the-trail",
+   "kind": "cover-tracks",
+   "actions": [
+    "cloudtrail:StopLogging",
+    "cloudtrail:DeleteTrail",
+    "cloudtrail:UpdateTrail",
+    "cloudtrail:PutEventSelectors",
+    "guardduty:DeleteDetector",
+    "guardduty:UpdateDetector",
+    "config:StopConfigurationRecorder",
+    "config:DeleteConfigurationRecorder",
+    "logs:DeleteLogGroup",
+    "s3:PutBucketLifecycleConfiguration"
+   ],
+   "effect": "Not an escalation. It hides one. CloudTrail is the ground truth for granted against used, so these are drawn apart, in their own colour.",
+   "severity": "high"
+  }
+ ]
+}
