@@ -116,6 +116,10 @@ def main(tpath, cpath=None):
             if not str((own.get("NeverItself") or {}).get("Resource", "")).endswith(":role/sws-aws-platform-admin") \
                or not {"iam:putrolepolicy", "iam:updateassumerolepolicy", "iam:putrolepermissionsboundary"} <= {a.lower() for a in lst(own["NeverItself"]["Action"])}:
                 problems.append(f"{ref}: does not deny changes to its own role, policy, boundary or trust")
+            pins = [st for st in doc["Statement"] if st["Effect"] == "Deny" and "iam:createrole" in [a.lower() for a in lst(st.get("Action", []))]]
+            if not any("ArnNotLike" in (st.get("Condition") or {}) for st in pins) \
+               or not any((st.get("Condition") or {}).get("Null", {}).get("iam:PermissionsBoundary") == "true" for st in pins):
+                problems.append(f"{ref}: does not pin new roles to a platform boundary (deny CreateRole with another boundary, or none)")
         elif not any(st["Effect"] == "Deny" and "iam:attachrolepolicy" in [a.lower() for a in lst(st.get("Action", []))]
                    and str(st.get("Resource", "")).endswith(":role/sws-aws-platform-roles-narrow") for st in doc["Statement"]):
             problems.append(f"{ref}: does not deny Attach/DetachRolePolicy on roles-narrow itself")
