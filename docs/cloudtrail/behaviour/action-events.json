@@ -177,14 +177,14 @@
       "kind": "management",
       "readOnly": true,
       "logged_by_default": true,
-      "check": "not checked",
+      "check": "eventSource confirmed, name expected",
       "note": "Cloud Control API: IAM prefix cloudformation, eventSource cloudcontrolapi. Its own calls to the service (S3 here) appear as separate events with invokedBy cloudcontrolapi.amazonaws.com. Those calls run with the caller's role, so they count as that role's use of the S3 actions (s3:GetBucket*, s3:ListTagsForResource and the configuration reads).",
       "roles": [
         "read-s3-list",
         "s3-set-cors"
       ],
-      "check_source": "boto3.aws.a note 23 (work/boto3.aws.a 60492ab): Cloud Control API's CloudTrail page not found by boto3.aws.a; name is the API operation name, eventSource unconfirmed",
-      "unsure": "Cloud Control's CloudTrail page was not reached, so its eventSource and names are unconfirmed."
+      "check_source": "boto3.aws.a note 23 addendum (work/boto3.aws.a 9b88bee): Cloud Control API User Guide, Security: 'the event source is listed as cloudcontrolapi.amazonaws.com'; the EventBridge events reference agrees. No page lists the event names.",
+      "unsure": "The eventSource is confirmed, but no page lists the event names; the API operation name is expected. Kept unsure until one real record shows it."
     },
     "cloudformation:GetResourceRequestStatus": {
       "eventSource": "cloudcontrolapi.amazonaws.com",
@@ -194,12 +194,12 @@
       "kind": "management",
       "readOnly": true,
       "logged_by_default": true,
-      "check": "not checked",
+      "check": "eventSource confirmed, name expected",
       "roles": [
         "s3-set-cors"
       ],
-      "check_source": "boto3.aws.a note 23 (work/boto3.aws.a 60492ab): Cloud Control API's CloudTrail page not found by boto3.aws.a; name is the API operation name, eventSource unconfirmed",
-      "unsure": "Cloud Control's CloudTrail page was not reached, so its eventSource and names are unconfirmed."
+      "check_source": "boto3.aws.a note 23 addendum (work/boto3.aws.a 9b88bee): Cloud Control API User Guide, Security: 'the event source is listed as cloudcontrolapi.amazonaws.com'; the EventBridge events reference agrees. No page lists the event names.",
+      "unsure": "The eventSource is confirmed, but no page lists the event names; the API operation name is expected. Kept unsure until one real record shows it."
     },
     "cloudformation:GetTemplate": {
       "eventSource": "cloudformation.amazonaws.com",
@@ -266,12 +266,12 @@
       "kind": "management",
       "readOnly": true,
       "logged_by_default": true,
-      "check": "not checked",
+      "check": "eventSource confirmed, name expected",
       "roles": [
         "read-s3-list"
       ],
-      "check_source": "boto3.aws.a note 23 (work/boto3.aws.a 60492ab): Cloud Control API's CloudTrail page not found by boto3.aws.a; name is the API operation name, eventSource unconfirmed",
-      "unsure": "Cloud Control's CloudTrail page was not reached, so its eventSource and names are unconfirmed."
+      "check_source": "boto3.aws.a note 23 addendum (work/boto3.aws.a 9b88bee): Cloud Control API User Guide, Security: 'the event source is listed as cloudcontrolapi.amazonaws.com'; the EventBridge events reference agrees. No page lists the event names.",
+      "unsure": "The eventSource is confirmed, but no page lists the event names; the API operation name is expected. Kept unsure until one real record shows it."
     },
     "cloudformation:ListStackResources": {
       "eventSource": "cloudformation.amazonaws.com",
@@ -309,13 +309,13 @@
       "kind": "management",
       "readOnly": false,
       "logged_by_default": true,
-      "check": "not checked",
+      "check": "eventSource confirmed, name expected",
       "note": "Also produces the S3 call it makes (PutBucketCors) as its own event.",
       "roles": [
         "s3-set-cors"
       ],
-      "check_source": "boto3.aws.a note 23 (work/boto3.aws.a 60492ab): Cloud Control API's CloudTrail page not found by boto3.aws.a; name is the API operation name, eventSource unconfirmed",
-      "unsure": "Cloud Control's CloudTrail page was not reached, so its eventSource and names are unconfirmed."
+      "check_source": "boto3.aws.a note 23 addendum (work/boto3.aws.a 9b88bee): Cloud Control API User Guide, Security: 'the event source is listed as cloudcontrolapi.amazonaws.com'; the EventBridge events reference agrees. No page lists the event names.",
+      "unsure": "The eventSource is confirmed, but no page lists the event names; the API operation name is expected. Kept unsure until one real record shows it."
     },
     "cloudformation:ValidateTemplate": {
       "eventSource": "cloudformation.amazonaws.com",
