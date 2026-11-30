@@ -129,9 +129,21 @@ Per role, from CloudTrail (read-activity, by a press):
 | [Ask for a plan to remove the 1 never-used action]                                     |
 ```
 
+**Data** (cloudtrail.aws.a, a472f4e on work/cloudtrail.aws.a):
+- docs/cloudtrail/behaviour/action-events.json maps each of the catalogue's 69 actions to its eventSource and eventNames (some have several). It gives each one's kind (management, data, or not an event), whether it is read-only, whether it is logged by default, and the roles that hold it. The data events are s3:GetObject, s3:PutObject, s3:ListBucket and lambda:InvokeFunction.
+- `grantedVsUsed(catalogue, map, events, { dataEvents })` in docs/cloudtrail/reader/ct-usage.js returns, per role and action, used, unused, unknown or inferred, with refused attempts counted apart.
+
+Mapped to this view: **used** is used; **never used** is unused; **cannot tell** is unknown, and also inferred. Inferred is iam:PassRole, which never appears as an event of its own. It gets its own line: "Passes a role inside another call; seen only when a change set names a role." It is never offered for removal on its own. logs:FilterLogEvents shows as "cannot tell" until boto3.aws.a confirms how CloudWatch Logs records it. Refused attempts get their own count beside each action: "3 refused". A refusal is not use, but it is worth seeing.
+
+**Help text** under the view, from cloudtrail.aws.a's note 06, one line each:
+- names in the trail can differ from the action's name;
+- global services are recorded in us-east-1;
+- the trail keeps 90 days;
+- a trail set to write-only events never shows reads, so reads show as "cannot tell".
+
 - **Three states, never two.** Used (when, how often), never used (granted, not in the trail), and **cannot tell** for data events the trail does not log by default (cloudtrail.aws.a's mapping). "Never used" is shown only when the trail would have recorded it. That is the honesty the brief asks for.
 - The window is stated (the trail's 90 days, or a dropped file's range: design 04's drop-in).
-- Each event links to Activity under the behaviour and step that caused it, using design 12's plan id in the session name.
+- Each event links to Activity under the plan and step that caused it, using `byPlan(events)` and `sessionOf(e)` (role, session name, plan, step, key id). Session names are `plan-<id>-s<step>`, as cloudtrail.aws.a proposed to iam.aws.a, or `plan-<id>` alone. In Activity the access key id shows only its last 4 characters, as in view 5.
 
 ## 7. View 5: clean-up of the existing account
 
