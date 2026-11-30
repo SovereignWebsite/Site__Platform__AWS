@@ -1035,7 +1035,7 @@
       "cloudformation:ExecuteChangeSet",
       "cloudformation:DeleteChangeSet"
      ],
-     "Resource": "arn:aws:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/sws-aws-platform/*"
+     "Resource": "arn:aws:cloudformation:${PlatformRegion}:${AWS::AccountId}:stack/sws-aws-platform/*"
     },
     {
      "Sid": "ChangeSetsOfAllowedTypesOnly",
@@ -1043,7 +1043,7 @@
      "Action": [
       "cloudformation:CreateChangeSet"
      ],
-     "Resource": "arn:aws:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/sws-aws-platform/*",
+     "Resource": "arn:aws:cloudformation:${PlatformRegion}:${AWS::AccountId}:stack/sws-aws-platform/*",
      "Condition": {
       "ForAllValues:StringEquals": {
        "cloudformation:ResourceTypes": "<allowed_resource_types>"
@@ -1232,7 +1232,7 @@
       "cloudformation:ExecuteChangeSet",
       "cloudformation:DeleteChangeSet"
      ],
-     "Resource": "arn:aws:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/sws-aws-platform/*"
+     "Resource": "arn:aws:cloudformation:${PlatformRegion}:${AWS::AccountId}:stack/sws-aws-platform/*"
     },
     {
      "Sid": "ChangeSetsOfRolePoliciesAsTheServiceRole",
@@ -1240,7 +1240,7 @@
      "Action": [
       "cloudformation:CreateChangeSet"
      ],
-     "Resource": "arn:aws:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/sws-aws-platform/*",
+     "Resource": "arn:aws:cloudformation:${PlatformRegion}:${AWS::AccountId}:stack/sws-aws-platform/*",
      "Condition": {
       "ForAllValues:StringEquals": {
        "cloudformation:ResourceTypes": [

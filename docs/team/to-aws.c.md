@@ -42,6 +42,13 @@ The console-only design (iam b81f757, roles-narrow and lock-down packs) is v-nex
 - CI step: iam's P-IAM-003, "Dinis chose option A". Open with boto3.aws.a: the STS region for the alarm, and whether EventBridge needs a trail.
 - /iam/ pages: land every site/iam/ commit on this branch up to 7b39abc (catalogue at 05fbcc1, v3.1 diagram).
 
+## 2-v3.1 update (iam d5d0e7d, after boto3.aws.a note 26)
+
+- The foundation stack must be created in us-east-1 (a Rule enforces it). New parameter PlatformRegion = the existing sws-aws-platform stack's region. The alarm rule now catches read-only events too.
+- Foundation parameters: GoogleClientId, AdminClientId, DailySub, ChangeSub, AdminSub, AlarmEmail, PlatformRegion. Platform stack: none.
+- The guide should ask Dinis to check that CloudTrail has a trail logging management events; adding one is a separate decision (storage cost), for cloudtrail.aws.a to propose.
+- security.aws.a on the Roles site: fail-closed framing check (controls hidden unless window.top === window.self, re-checked before Approve, never navigates the top frame); no cookies on either site, with a check in both repositories; Enforce HTTPS plus an https: check before sign-in; no everyday-site agent, pipeline or key with write access to Site__Platform__AWS__Roles.
+
 ## 2a. Not cleared: P-IAM-004 (web-only P1 to P3)
 
 security.aws.a verified iam's P-IAM-004 (b6acf99) before Dinis chose A. It is a record only: do NOT build P1 to P3.
