@@ -32,3 +32,18 @@ There is **no iam:ListAttachedRolePolicies**: unlike delete, the update handler 
 ## 2. Managed policies per role
 
 IAM User Guide, "IAM and AWS STS quotas" (reference_iam-quotas.html), table of quotas whose increase is automatically approved: **"Managed policies per role: Default quota 20, Maximum quota 25."** For comparison, per user and per group are 10 by default, maximum 20. So it is 20 by default, not 10, raisable to 25 through Service Quotas, and "Requests up to the maximum quota are automatically approved and completed within a few minutes."
+
+## Addendum: condition keys on AttachRolePolicy and DetachRolePolicy (for security.aws.a)
+
+From the live Service Authorization Reference, IAM page (list_awsidentityandaccessmanagementiam.html), fetched 30 Nov 2026:
+
+- **AttachRolePolicy:** resource `role*`; condition keys `aws:ResourceTag/${TagKey}`, `iam:PermissionsBoundary`, `iam:PolicyARN`, `iam:ResourceTag/${TagKey}`, `iam:RoleTemplateARN`. Access level "Permissions management, Write".
+- **DetachRolePolicy:** resource `role*`; condition keys `aws:ResourceTag/${TagKey}`, `iam:PermissionsBoundary`, `iam:PolicyARN`, `iam:ResourceTag/${TagKey}`.
+- **The keys:** `iam:PolicyARN` "Filters access by the ARN of an IAM policy" (ARN). `iam:PermissionsBoundary` "Filters access if the specified policy is set as the permissions boundary on the IAM entity (user or role)" (ARN).
+- **Newer than the parliament 1.6.4 data, likely:** AttachRolePolicy also lists `iam:RoleTemplateARN`, "Filters access by the role template ARN used in the request" (ARN). It is not on DetachRolePolicy.
+
+Both keys asked about are confirmed on both actions.
+
+## Real-account checks (for Dinis, one-off)
+
+1. Attach a roles-narrow pack to one platform role out of stack. Update the stack changing only that role's `Description`. Check the pack is still attached (ListAttachedRolePolicies).
