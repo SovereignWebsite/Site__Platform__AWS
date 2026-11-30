@@ -65,7 +65,8 @@
    "role_name": "sws-aws-platform-read-billing",
    "boundary": "sws-aws-platform-boundary-read-billing",
    "duration_seconds": 3600,
-   "stored": "sealed store, for the hour"
+   "stored": "sealed store, for the hour",
+   "note": "Open (boto3.aws.a note 23, work/boto3.aws.a 60492ab): the Service Authorization Reference lists aws-portal:ViewBilling beside budgets:ViewBudget for the Budgets Describe calls, and the Billing permissions reference says viewing budgets needs ViewBilling too. Whether the API needs it, or only the console, is not stated. Not added until the real-account test stack shows ViewBudget alone is refused; then added here, to its boundary and to read-bill's demand."
   },
   {
    "id": "read-s3-list",
