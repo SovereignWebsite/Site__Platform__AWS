@@ -333,5 +333,7 @@
     }
    ]
   }
- ]
+ ],
+ "session_name": "plan-<id>-s<step>",
+ "session_name_note": "Every step's role session is named plan-<id>-s<step> (cloudtrail.aws.a, a472f4e): CloudTrail groups calls by plan and by step. 2 to 64 characters of [A-Za-z0-9_+=,.@-] (STS). The token holder chooses the name, so the page ties events to a step by accessKeyId too; the name is bookkeeping, not a control. A trust condition sts:RoleSessionName like plan-* still matches."
 }

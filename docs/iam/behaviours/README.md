@@ -12,7 +12,9 @@ demand     { actions: [...], resource: ARN with <placeholders>, conditions?: IAM
 
 - **A step's demands are its session policy.** The page fills the placeholders from the plan, sends exactly those statements as `Policy` on AssumeRoleWithWebIdentity, and gets credentials for that step only. A step holds no union of rights. Each step stands alone, so a behaviour of three steps uses three short sessions.
 - **The role is the ceiling and the demand is the ask.** Credentials are what the role's policy, its boundary and the step's demands all allow. Session policies are defence in depth (security.aws.a), so the role's slice stays the true bound. The demand is what the page shows the owner and what CloudTrail is compared with.
-- **`duration_seconds`** is at least 900 (the STS minimum) and at most the role's own cap. All five behaviours use 900.
+- **`duration_seconds`** is at least 900 (the STS minimum) and at most both the role's own cap and its risk level's ceiling (security.aws.a, 363e026). The ceiling is 3,600 s for look and 900 s for every other level (look-sensitive, change, change-wide, admin). All five behaviours use 900.
+- **Session names:** every step's role session is named `plan-<id>-s<step>`, for example `plan-7f3a9c-s2` (cloudtrail.aws.a, a472f4e). CloudTrail then groups calls by plan and step. The name fits STS's 2 to 64 characters of `[A-Za-z0-9_+=,.@-]`. The token holder chooses it, so the page also ties events to a step by accessKeyId: the name is bookkeeping, not a control. aws.c names sessions this way.
+- **Granted against used** (cloudtrail.aws.a): iam:PassRole is never an event of its own, and is inferred from CloudFormation calls. s3:GetObject, s3:PutObject, s3:ListBucket and lambda:InvokeFunction are data events. Without a data event selector their absence proves nothing, so they show as unknown, never unused.
 - **`acts_as`** names a service role that does the work on the step's behalf. That is cfn-roles, for roles-admin's change sets. The graph draws it as an edge.
 - **`escalation: true`** marks a behaviour that changes what someone may do. Only such a behaviour may demand an escalation action, and only in a roles-admin step.
 
@@ -28,9 +30,9 @@ demand     { actions: [...], resource: ARN with <placeholders>, conditions?: IAM
 
 ## The escalation catalogue: security.aws.a's file, the one source
 
-`docs/security/catalogue/escalation-catalogue.json` (security.aws.a, work/security.aws.a 9b4f6dc). It has 20 edge kinds in eight kinds (grant, identity, use, pass-role, hijack, resource-policy, secret, cover-tracks), each with severity, requires, narrowed_by and confirm. My first draft (escalation.json, 19 entries) is withdrawn in its favour, at a.conductor.aws's proposal. The graph, ux.aws.a and aws.c read security's file. This checker reads it too (`--escalation PATH` until it is on dev).
+`docs/security/catalogue/escalation-catalogue.json` (security.aws.a; 0.3 at work/security.aws.a 2b3a07f or later). It has 22 entries in eight kinds (grant, identity, use, pass-role, hijack, resource-policy, secret, cover-tracks), each with match_groups, severity, requires, narrowed_by and confirm, plus the placement rules. My two uncovered entries are folded in: cfn-macro-or-custom-resource and notebook-presigned-url. My first draft (escalation.json, 19 entries) is withdrawn in its favour, at a.conductor.aws's proposal. The graph, ux.aws.a and aws.c read security's file. This checker reads it too (`--escalation PATH` until it is on dev).
 
-**Matching.** A principal or a step holds an entry when it holds one action from each of the entry's groups. Wildcards count either way round: `s3:GetBucket*` in a policy, `organizations:*` in the catalogue. Groups come from the entry's `match_groups` when it has one. That field is proposed to security.aws.a, because "holds every action in actions" would miss real paths: PutRolePolicy alone is already `put-inline-policy`. Until then they are derived:
+**Matching.** A principal or a step holds an entry when it holds one action from each of the entry's groups. Wildcards count either way round: `s3:GetBucket*` in a policy, `organizations:*` in the catalogue. Groups come from the entry's `match_groups` (an AND of ORs, in 0.3). For an older file without them, the checker derives them:
 - for kind pass-role, `[iam:PassRole]` and `[the service actions]`;
 - for every other kind, one group of all its actions;
 - `a | b` items join their group.
@@ -40,7 +42,7 @@ demand     { actions: [...], resource: ARN with <placeholders>, conditions?: IAM
 - **Every other kind:** only in roles-admin and cfn-roles. In a step, only in roles-admin's step of a behaviour marked `escalation`.
 
 **Today:**
-- **secret:** read-s3-objects, read-lambda and read-logs, as intended. roles-admin also holds it, through cloudformation:GetTemplate.
+- **secret:** read-s3-objects, read-lambda and read-logs, as intended. roles-admin also holds it, through cloudformation:GetTemplate. security.aws.a accepts that as admin-level: it reads only the platform stack's template, which holds RolePolicy resources only.
 - **pass-to-cloudformation and change-what-runs:** roles-admin, by design (v3.1).
 - **put-inline-policy:** cfn-roles, by design.
 
@@ -51,20 +53,27 @@ demand     { actions: [...], resource: ARN with <placeholders>, conditions?: IAM
 2. **Fit:** every demanded action, on its demanded resource, fits one of the role's statements. Where both name a condition key, the demand's values must be a subset of the role's.
 3. **Escalations:** every role's and every step's escalation edges sit where the rules above allow.
 4. **Size:** each step's session policy fits 2,048 characters with realistic placeholder lengths.
+5. **Durations and names:** each step stays within its role's cap and its level's ceiling, and the session name pattern fits STS.
 
 `--json` gives design 13 one result per step: `{behaviour, step, role, ok, reasons[]}`. The reasons are in plain words, for example "Step 2 demands route53:ChangeResourceRecordSets on ..., which Edit DNS records does not allow". It also gives `role_edges` for the graph.
 
-It is clean today. Seven injected faults are caught:
+It is clean today against catalogue 0.3. Nine injected faults are caught:
 - an MX record;
 - a read role demanding a change;
 - a change role able to pass a role to CloudFormation;
 - a change step for an hour;
 - a read role holding UpdateFunctionCode;
 - a look role holding s3:GetObject;
-- change-role not marked escalation.
+- change-role not marked escalation;
+- a change step for an hour under a role whose own cap was wrongly an hour (the level ceiling holds);
+- a session name with spaces.
 
 ## Next
 
 - **CloudTrail (item 3, cloudtrail.aws.a and boto3.aws.a):** map each demanded action to its eventSource and eventName, marking data events (s3:GetObject, among others) that are not logged by default. Then "granted against used" is honest.
 - **The graph (item 5):** read behaviours.json, ../roles/catalogue.json and security.aws.a's escalation catalogue as they are, and `--json` for the fit results.
 - **SG API deployment (item 7, with lambda.aws.a):** its deploy, update, invoke and read-logs behaviours, written in this shape. It brings the first `later` roles (lambda-deploy and lambda-invoke) under review, since both are code-execution escalations.
+
+## Later: behaviours granted to another principal (security.aws.a, 363e026)
+
+When a behaviour can be granted to another person or an agent, the check adds two rules. The grant is never wider than the owner's own behaviour of that id (same steps, roles and demands, or fewer). It never carries the escalation mark.

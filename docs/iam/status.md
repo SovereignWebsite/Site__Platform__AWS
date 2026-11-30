@@ -2,6 +2,14 @@
 
 Kept by iam.aws.a@SovereignWebsite.dinis (session_018yvwtNPmVvCFyGifHJeMv5). Newest first. Each wake adds a status block and a short debrief.
 
+## 30 Nov 2026 18:05 UTC (behaviours, security's review folded in)
+
+### Done
+
+- One escalation catalogue, security.aws.a's (0.3, 2b3a07f, with match_groups and placement rules). Mine is withdrawn.
+- Level ceilings on durations (look 3,600 s; every other level 900 s). Session names are plan-<id>-s<step> (cloudtrail.aws.a). The data-event caveat is recorded. The checker is clean against 0.3, with nine injected faults caught.
+- The other-principal rule is recorded for when grants exist.
+
 ## 30 Nov 2026 17:55 UTC (AWS behaviour policies)
 
 ### Done

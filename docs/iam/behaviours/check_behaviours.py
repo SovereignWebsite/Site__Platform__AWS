@@ -12,14 +12,16 @@ duration, inside its role. The check:
      all groups needed, any one action per group; derived when the entry has none, see groups()). Kind "secret"
      is allowed only in look-sensitive and admin roles (got on a press, never stored); every other kind only in roles-admin and cfn-roles, and in
      a step only when the behaviour is marked escalation and the step is roles-admin's;
-  4. each step's session policy, with placeholders filled at realistic lengths, fits 2,048 characters.
+  4. each step's session policy, with placeholders filled at realistic lengths, fits 2,048 characters;
+  5. durations: at least 900 s, at most the role's cap and its level's ceiling (look 3,600 s; every other level 900 s);
+     the session name pattern is plan-<id>-s<step>, filled with a sample and checked against STS's rules.
 --policies prints each step's session policy, as the page would send it. --json prints one result per step:
 {behaviour, step, role, ok, reasons[]}, the reasons in plain words for design 13.
 
 Usage: python3 -I docs/iam/behaviours/check_behaviours.py [--escalation PATH] [--policies] [--json]
 Exit 0 when clean. Written by iam.aws.a, 30 Nov 2026.
 """
-import fnmatch, json, os, sys
+import fnmatch, json, os, re, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SAMPLE = {"<account>": "123456789012", "<region>": "eu-west-2", "<zone>": "Z0123456789ABCDEFGHIJ",
@@ -28,6 +30,9 @@ SAMPLE = {"<account>": "123456789012", "<region>": "eu-west-2", "<zone>": "Z0123
           "<changeset>": "plan-2026-11-30T17-40-00Z-0123abcd"}
 ROLE_SAMPLE = {"${AWS::AccountId}": "123456789012", "${AWS::Region}": "eu-west-2"}
 ESCALATION_HOLDERS = {"roles-admin", "cfn-roles"}
+# security.aws.a (363e026): each risk level's own ceiling, whatever a role's cap says.
+LEVEL_CEILING = {"look": 3600, "look-sensitive": 900, "change": 900, "change-wide": 900, "admin": 900}
+SESSION_NAME = re.compile(r"^plan-[A-Za-z0-9]{1,40}-s[0-9]{1,2}$")
 DEFAULT_ESCALATION = os.path.join(HERE, "..", "..", "security", "catalogue", "escalation-catalogue.json")
 
 def groups(entry):
@@ -74,7 +79,7 @@ def conditions_fit(role_cond, demand_cond):
 
 def main(print_policies=False, as_json=False, esc_path=DEFAULT_ESCALATION):
     roles = {r["id"]: r for r in json.load(open(os.path.join(HERE, "..", "roles", "catalogue.json")))["roles"]}
-    beh = json.load(open(os.path.join(HERE, "behaviours.json")))["behaviours"]
+    beh_doc = json.load(open(os.path.join(HERE, "behaviours.json"))); beh = beh_doc["behaviours"]
     if not os.path.exists(esc_path): sys.exit(f"no escalation catalogue at {esc_path} (security.aws.a's; pass --escalation PATH)")
     esc = json.load(open(esc_path))["entries"]
     problems, results, holders = [], [], {}
@@ -98,8 +103,9 @@ def main(print_policies=False, as_json=False, esc_path=DEFAULT_ESCALATION):
                 problems.append(f"{where}: role {s['role']} is not a v3 role")
                 results.append({"behaviour": b["id"], "step": s["n"], "role": s["role"], "ok": False, "reasons": [f"Step {s['n']} asks for {s['role']}, which is not a role in this template"]}); continue
             rname = r.get("name", s["role"])
-            if not 900 <= s["duration_seconds"] <= r.get("duration_seconds", 3600):
-                problems.append(f"{where}: {s['duration_seconds']} s is outside 900 s to the role's {r.get('duration_seconds')} s")
+            cap = min(r.get("duration_seconds", 3600), LEVEL_CEILING.get(r.get("risk"), 900))
+            if not 900 <= s["duration_seconds"] <= cap:
+                problems.append(f"{where}: {s['duration_seconds']} s is outside 900 s to {cap} s (the role's cap and its {r.get('risk')} level's ceiling)")
                 reasons.append(f"Step {s['n']} asks for {s['duration_seconds'] // 60} minutes, longer than {rname} allows")
             stmts = fill(r["statements"], ROLE_SAMPLE)
             for d in s["demands"]:
@@ -114,6 +120,9 @@ def main(print_policies=False, as_json=False, esc_path=DEFAULT_ESCALATION):
                 if not allowed(s["role"], r, e, b):
                     problems.append(f"{where}: demands {e['id']} ({e['kind']}) outside where the catalogue allows it")
                     reasons.append(f"Step {s['n']} demands an escalation ({e['effect'].rstrip('.')}), which only a marked change-a-role behaviour may do")
+            name = b.get("session_name", beh_doc.get("session_name", "plan-<id>-s<step>")).replace("<id>", "7f3a9c").replace("<step>", str(s["n"]))
+            if not SESSION_NAME.match(name) or not re.fullmatch(r"[A-Za-z0-9_+=,.@-]{2,64}", name):
+                problems.append(f"{where}: session name {name} does not fit plan-<id>-s<step> and STS's rules")
             sp = session_policy(s)
             size = len(json.dumps(fill(sp, SAMPLE), separators=(",", ":")))
             if size > 2048:
