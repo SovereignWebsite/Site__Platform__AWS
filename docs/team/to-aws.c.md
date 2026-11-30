@@ -49,6 +49,10 @@ The console-only design (iam b81f757, roles-narrow and lock-down packs) is v-nex
 - The guide should ask Dinis to check that CloudTrail has a trail logging management events; adding one is a separate decision (storage cost), for cloudtrail.aws.a to propose.
 - security.aws.a on the Roles site: fail-closed framing check (controls hidden unless window.top === window.self, re-checked before Approve, never navigates the top frame); no cookies on either site, with a check in both repositories; Enforce HTTPS plus an https: check before sign-in; no everyday-site agent, pipeline or key with write access to Site__Platform__AWS__Roles.
 
+## 2f. No-cookies check, both repositories (security.aws.a)
+
+Add to tools/check.sh in Site__Platform__AWS and Site__Platform__AWS__Roles: fail if the built site contains document.cookie, cookieStore or Set-Cookie. Also from security.aws.a: do not use the roles-admin page for real admin plans until the Roles repository is deploy-isolated (agents team removed; dev ruleset needing a pull request with Dinis's approving review plus the signer check; signers pinned to aws.c's key), pending Dinis's word.
+
 ## 2a. Not cleared: P-IAM-004 (web-only P1 to P3)
 
 security.aws.a verified iam's P-IAM-004 (b6acf99) before Dinis chose A. It is a record only: do NOT build P1 to P3.
