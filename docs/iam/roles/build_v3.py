@@ -35,7 +35,7 @@ IAM_WRITES = ["iam:Create*", "iam:DeleteRole", "iam:UpdateRole", "iam:UpdateAssu
               "iam:UpdateOpenIDConnectProviderThumbprint", "organizations:*", "account:*"]
 
 def denies_for(role_id, pack_arns):
-    writes = [a for a in IAM_WRITES if not (role_id == NARROW and a in ("iam:AttachRolePolicy", "iam:DetachRolePolicy"))]
+    writes = [a for a in IAM_WRITES if not (role_id == NARROW and a == "iam:AttachRolePolicy")]  # attach-only (security.aws.a)
     out = [
         {"Sid": "NeverWidenOrTrust", "Effect": "Deny", "Action": writes, "Resource": "*"},
         {"Sid": "NeverAssumeRoles", "Effect": "Deny", "Action": "sts:AssumeRole*", "Resource": "*"},
@@ -46,10 +46,14 @@ def denies_for(role_id, pack_arns):
          "Resource": f"arn:aws:iam::{A}:role/sws-aws-platform-{NARROW}"},
     ]
     if role_id == NARROW:  # its one exception: only the lockdown packs, by exact ARN
-        out.append({"Sid": "DenyAnyOtherPolicy", "Effect": "Deny", "Action": ["iam:AttachRolePolicy", "iam:DetachRolePolicy"],
+        out.append({"Sid": "DenyAnyOtherPolicy", "Effect": "Deny", "Action": ["iam:AttachRolePolicy"],
                     "Resource": "*", "Condition": {"ArnNotEquals": {"iam:PolicyARN": pack_arns}}})
-        out.append({"Sid": "NeverWithoutAPolicyArn", "Effect": "Deny", "Action": ["iam:AttachRolePolicy", "iam:DetachRolePolicy"],
+        out.append({"Sid": "NeverWithoutAPolicyArn", "Effect": "Deny", "Action": ["iam:AttachRolePolicy"],
                     "Resource": "*", "Condition": {"Null": {"iam:PolicyARN": "true"}}})
+        out.append({"Sid": "OnlyBoundedRoles", "Effect": "Deny", "Action": ["iam:AttachRolePolicy"], "Resource": "*",
+                    "Condition": {"StringNotLike": {"iam:PermissionsBoundary": f"arn:aws:iam::{A}:policy/sws-aws-platform-boundary-*"}}})
+        out.append({"Sid": "NeverUnboundedRoles", "Effect": "Deny", "Action": ["iam:AttachRolePolicy"], "Resource": "*",
+                    "Condition": {"Null": {"iam:PermissionsBoundary": "true"}}})
     return out
 
 def trust(role, idmap):

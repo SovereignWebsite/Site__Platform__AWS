@@ -5,7 +5,8 @@ cfn-lint's IAM action list only.
 The rule: no browser role can widen any role. For each role, give it an inline Action "*" and keep what its boundary
 allows (minus the boundary's unconditional denies on Resource "*"). Fail if any role then reaches an IAM write,
 sts:AssumeRole*, organizations:*, account:*, or a change set or stack write. The one exception is roles-narrow:
-iam:AttachRolePolicy and DetachRolePolicy, only with iam:PolicyARN equal to the lockdown packs (exact ARNs, in its
+iam:AttachRolePolicy only (no detach), only with iam:PolicyARN equal to the lockdown packs and on roles carrying a
+platform boundary (exact ARNs, in its
 allow and as a deny on any other ARN or none), and never on itself.
 
 Also: every role carries its own boundary; every boundary holds the common denies and is under 6,144 characters;
@@ -22,11 +23,12 @@ from cfnlint.decode import decode
 
 ACCOUNT, REGION = "123456789012", "eu-west-2"
 IAM_READ = ("iam:get", "iam:list", "iam:generate", "iam:simulate")
-NARROW_WRITES = {"iam:attachrolepolicy", "iam:detachrolepolicy"}
+NARROW_WRITES = {"iam:attachrolepolicy"}  # attach-only: detaching a deny is a grant (security.aws.a, catalogue 0.5)
 PACK_PREFIX = "sws-aws-platform-lockdown-"
 MUST_DENY = ["iam:create*", "iam:updateassumerolepolicy", "iam:passrole", "iam:putrolepermissionsboundary",
              "iam:deleterolepermissionsboundary", "iam:createpolicyversion", "iam:setdefaultpolicyversion",
              "iam:deletepolicy", "iam:putrolepolicy", "iam:deleterolepolicy", "iam:createservicelinkedrole",
+             "iam:detachrolepolicy",
              "sts:assumerole*", "organizations:*", "account:*",
              "cloudformation:createchangeset", "cloudformation:executechangeset", "cloudformation:updatestack"]
 
@@ -84,8 +86,9 @@ def main(tpath, cpath=None):
                 continue
             if NARROW_WRITES & set(acts):
                 got = sorted(lst((st.get("Condition") or {}).get("ArnEquals", {}).get("iam:PolicyARN", [])))
-                if not narrow or not got or not set(got) <= set(pack_arns):
-                    problems.append(f"{ref}/{st.get('Sid')}: Attach/DetachRolePolicy is allowed only to roles-narrow, only for lockdown pack ARNs")
+                pb = (st.get("Condition") or {}).get("StringLike", {}).get("iam:PermissionsBoundary", "")
+                if not narrow or not got or not set(got) <= set(pack_arns) or not str(pb).endswith(":policy/sws-aws-platform-boundary-*"):
+                    problems.append(f"{ref}/{st.get('Sid')}: AttachRolePolicy is allowed only to roles-narrow, only for lockdown pack ARNs on roles with a platform boundary")
             allows += acts
         for need in MUST_DENY:
             if not any(fnmatch.fnmatchcase(need, d) or need == d for d in denies):
@@ -99,6 +102,9 @@ def main(tpath, cpath=None):
                 problems.append(f"{ref}: does not deny Attach/Detach for any policy ARN other than the lockdown packs")
             if not any(st["Effect"] == "Deny" and (st.get("Condition") or {}).get("Null", {}).get("iam:PolicyARN") == "true" for st in doc["Statement"]):
                 problems.append(f"{ref}: does not deny Attach/Detach without an iam:PolicyARN")
+            if not any(st["Effect"] == "Deny" and (st.get("Condition") or {}).get("Null", {}).get("iam:PermissionsBoundary") == "true" for st in doc["Statement"]) \
+               or not any(st["Effect"] == "Deny" and "StringNotLike" in (st.get("Condition") or {}) for st in doc["Statement"]):
+                problems.append(f"{ref}: does not deny attaching to a role without a platform boundary")
         for st in render(p["AssumeRolePolicyDocument"])["Statement"]:
             c = st.get("Condition") or {}
             if st.get("Principal") != {"Federated": "accounts.google.com"} or lst(st.get("Action")) != ["sts:AssumeRoleWithWebIdentity"] \

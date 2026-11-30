@@ -235,7 +235,7 @@
   {
    "id": "lock-down-a-role",
    "name": "Lock down a role",
-   "plain": "Take a right away from one platform role with a deny-only lockdown pack, then check it is attached",
+   "plain": "Take a right away from one platform role with a deny-only lockdown pack, then check it is attached. Only the console undoes it",
    "escalation": false,
    "narrows": true,
    "inputs": [
@@ -260,7 +260,7 @@
     },
     {
      "n": 2,
-     "why": "Attach the one pack the owner chose (detaching uses the same step with DetachRolePolicy)",
+     "why": "Attach the one pack the owner chose (only the console removes it)",
      "role": "roles-narrow",
      "duration_seconds": 900,
      "demands": [

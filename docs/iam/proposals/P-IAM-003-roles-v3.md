@@ -307,3 +307,12 @@ python3 -I docs/iam/check_boundary_v3.py docs/iam/roles/template-v3.json docs/ia
    - The attached-managed-policies quota per role is believed to be 10 by default and raisable; please confirm, with the source.
 3. **cloudtrail.aws.a:** the eventSource and eventName for AttachRolePolicy and DetachRolePolicy (IAM management events, so logged by default), so the Activity tab shows each lockdown.
 4. **security.aws.a:** the placement in escalation catalogue 0.3 needs revising. There are no more roles-admin or cfn-roles holders. roles-narrow holds attach-managed-policy, narrowed by iam:PolicyARN to the deny-only packs.
+
+**security.aws.a's conditions on roles-narrow (catalogue 0.5, cbe70d3), folded in at 19:45:**
+1. **No detach.** Detaching a deny gives rights back, so it is a grant edge. roles-narrow is attach-only, every boundary denies DetachRolePolicy, and only Dinis, in the console, removes a pack. This settles the Detach question: one-way.
+2. **Packs only in the console stack,** proven deny-only by the checker. Already so: there is one stack, applied in the console.
+3. **Targets only roles carrying a platform boundary, never itself.** The allow requires `iam:PermissionsBoundary` like `sws-aws-platform-boundary-*`. The boundary denies a role whose boundary is anything else, or that has none. Every boundary denies Attach on roles-narrow. So console-only roles and unbounded roles are out of reach.
+4. **Quota:** believed to be 10 managed policies per role by default. The page refuses an eleventh. boto3.aws.a confirms the figure.
+5. **`iam:PolicyARN` and `iam:PermissionsBoundary` on AttachRolePolicy:** both are in the Service Authorization Reference data (parliament 1.6.4). boto3.aws.a confirms from the live reference.
+
+The checker covers each condition. Three more injected faults are caught: roles-narrow allowed to detach, its allow without the bounded-role condition, and its boundary without the unbounded-role denies. check_behaviours is clean against catalogue 0.5.
