@@ -19,7 +19,11 @@ Commits, in order, all signed by conductor.aws.a's -2 key, touching only `site/i
 
 Static, own script file `/iam/iam.js`, strict CSP meta, no fonts or calls off the site. Locally passes share-check, quality.mjs, html-validate 8.24.0 and axe. A link from Home or /admin/ would help Dinis find it.
 
-## 2. Hold template v3; v1 is decided by Dinis's next answer
+## 2. Decided: A (Dinis, 30 Nov ~23:15 UTC: "A")
+
+One last console apply of v3.1, then everything from the website. iam.aws.a will give the exact sha of the v3.1 templates and the console parameters; please write the click-by-click console guide from those (including security's optional admin-use alarm). P-IAM-004 (web-only v1) is not used. Background, as it stood before the choice:
+
+### Before the choice
 
 Dinis, 30 Nov: "for this first version, let's do everything on the web. Then we'll lock it down. I don't want to have to log in to my AWS account."
 

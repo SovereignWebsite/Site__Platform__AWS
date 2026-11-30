@@ -182,8 +182,8 @@ svg.chain{display:block;min-width:46rem;width:100%;height:auto;font-family:syste
 <main id="main" class="iam">
 <div class="mark">How we think about IAM</div>
 <h1>Many small roles, each one visible</h1>
-<p class="lede">This site never holds a long-lived AWS key. When you sign in with Google, the page asks AWS for a short-lived role for the job in hand: one to read your bill, one to change one DNS record. Changing what the roles may do is never done from the browser: that happens in the AWS console, behind the owner's passkey. Each role is small, has a ceiling it can never pass, and says here, in plain words, what it can do and what can go wrong.</p>
-<p class="note" id="status">Design v3, revised on 30 November 2026 so that every IAM change is made in the AWS console only. It is not in the AWS account yet.</p>
+<p class="lede">This site never holds a long-lived AWS key. When you sign in with Google, the page asks AWS for a short-lived role for the job in hand: one to read your bill, one to change one DNS record. Changing what the roles may do is the most guarded step of all: a separate identity, a plan you read in full, and an alarm every time. Each role is small, has a ceiling it can never pass, and says here, in plain words, what it can do and what can go wrong.</p>
+<p class="note" id="status">Design v3.1, agreed on 30 November 2026. Not in the AWS account yet: the owner applies it once in the AWS console, and from then on everything runs from this website. A later lock-down moves every IAM change to the console.</p>
 
 <section aria-labelledby="h-rules">
 <h2 id="h-rules">Five rules every role keeps</h2>
@@ -233,7 +233,7 @@ svg.chain{display:block;min-width:46rem;width:100%;height:auto;font-family:syste
 </div>
 
 <div role="tabpanel" id="v-chain" aria-labelledby="t-chain" hidden>
-  <p>Who can hand out or change rights. No browser sign-in can create or widen anything. Roles, trust, boundaries and policies are set by hand in the AWS console. From the browser, roles-narrow can only switch on deny-only lock-downs that the console made.</p>
+  <p>Who can hand out or change rights, in the later lock-down version. No browser sign-in can create or widen anything. Roles, trust, boundaries and policies are set by hand in the AWS console. From the browser, roles-narrow can only switch on deny-only lock-downs that the console made.</p>
   <div class="scroll">
   <svg class="chain" viewBox="0 0 920 470" role="img" aria-labelledby="chain-t chain-d">
     <title id="chain-t">Who can change whom</title>
@@ -271,8 +271,8 @@ svg.chain{display:block;min-width:46rem;width:100%;height:auto;font-family:syste
 </section>
 
 <section aria-labelledby="h-packs" id="packs-sec" hidden>
-<h2 id="h-packs">Lock-downs the browser may switch on</h2>
-<p>All IAM changes that create or widen are made in the AWS console, with the owner's passkey. From the browser, one role may only attach these deny-only packs, made in the console, to narrow a role further. A Deny can only take rights away.</p>
+<h2 id="h-packs">Lock-downs the browser may switch on (later)</h2>
+<p>In the later lock-down version, all IAM changes that create or widen are made in the AWS console, with the owner's passkey. From the browser, one role may only attach these deny-only packs, made in the console, to narrow a role further. A Deny can only take rights away.</p>
 <div class="ideas" id="packs"></div>
 <p class="small" id="packs-note"></p>
 </section>
