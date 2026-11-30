@@ -995,12 +995,12 @@
    ],
    "cannot": [
     "Touch any IAM resource (roles-admin and cfn-roles do that)",
-    "Use a service role, a transform, a macro, a custom resource or an import",
+    "Act with its own rights: CloudFormation runs its change sets as sws-aws-platform-cfn-stack; no transform, macro, custom resource or import",
     "Touch any other stack, or the console-only foundation stack",
     "Be held by the everyday sign-in: admin identity and admin client only"
    ],
    "side_effects": [
-    "CloudFormation acts with this role's own rights, so a change set can do only what the role and its boundary allow",
+    "CloudFormation acts as sws-aws-platform-cfn-stack, whose boundary allows only the allowed resource types' actions",
     "A failed update rolls back, but resources it replaced may get new ids",
     "Dinis: one of the roles that 'almost behave like admins', with special controls"
    ],
@@ -1050,8 +1050,10 @@
       },
       "Null": {
        "cloudformation:ResourceTypes": "false",
-       "cloudformation:RoleArn": "true",
        "cloudformation:ImportResourceTypes": "true"
+      },
+      "StringEquals": {
+       "cloudformation:RoleArn": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-cfn-stack"
       }
      }
     },
@@ -1062,6 +1064,19 @@
       "cloudformation:ValidateTemplate"
      ],
      "Resource": "*"
+    },
+    {
+     "Sid": "PassOnlyItsServiceRole",
+     "Effect": "Allow",
+     "Action": [
+      "iam:PassRole"
+     ],
+     "Resource": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-cfn-stack",
+     "Condition": {
+      "StringEquals": {
+       "iam:PassedToService": "cloudformation.amazonaws.com"
+      }
+     }
     }
    ],
    "boundary_denies_extra": [
@@ -1132,7 +1147,37 @@
      }
     ]
    },
-   "note": "Planned for v3.2 at Dinis's word (30 Nov, via conductor.aws.a): an admin-tier role, trusted by the admin identity and admin client only, 900 s, one plan. Built when the first non-IAM resource type enters stack sws-aws-platform: that type goes into allowed_resource_types, and its create/update/delete rights into this role and its boundary (CloudFormation acts with the caller's rights; no service role). When built, the common deny 'any type other than AWS::IAM::RolePolicy' moves to roles-admin's and cfn-roles' boundaries only, and this role's boundary gets NeverIamOrCustomTypes instead. In the escalation catalogue it holds change-what-runs (CreateChangeSet), so security.aws.a's placement must name it as an allowed holder. The site keeps refusing any template with a Transform."
+   "note": "Planned for v3.2 at Dinis's word (30 Nov). security.aws.a (bde6165) agrees, with two conditions before it is built: (1) its own console-made service role, sws-aws-platform-cfn-stack, required as cloudformation:RoleArn (like roles-admin and cfn-roles), whose boundary allows only allowed_resource_types' actions and denies iam:*, lambda:InvokeFunction, sns:Publish and sts:*; the ResourceTypes deny stays a layer, the site's Transform and custom-resource refusal stays permanent; (2) the RolePolicy-only deny moves to roles-admin and cfn-roles, and every other boundary denies cloudformation:CreateChangeSet and ExecuteChangeSet outright (in v3.1 since 30 Nov 19:05). Built when the first non-IAM type enters stack sws-aws-platform. Escalation catalogue 0.4 names it an admin-tier holder acting only through its service role."
+  },
+  {
+   "id": "cfn-stack",
+   "area": "Stacks",
+   "kind": "service",
+   "risk": "admin",
+   "status": "v3.2",
+   "name": "CloudFormation's hands for stack-update",
+   "plain": "Used only by CloudFormation, to make the non-IAM resources a stack-update change set names",
+   "can": [
+    "Create, update or delete resources of the types in stack-update's allowed_resource_types, in stack sws-aws-platform"
+   ],
+   "cannot": [
+    "Be assumed by anyone: only CloudFormation, for a change set on stack sws-aws-platform",
+    "Any IAM action, lambda:InvokeFunction, sns:Publish or sts:*",
+    "Anything outside the allowed types' actions"
+   ],
+   "side_effects": [
+    "Whatever a stack-update change set does, CloudFormation does it with this role's rights: this is the bound on every stack change"
+   ],
+   "actions": [],
+   "resources": "the allowed types' resources in stack sws-aws-platform",
+   "tabs": [],
+   "role_name": "sws-aws-platform-cfn-stack",
+   "boundary": "sws-aws-platform-boundary-cfn-stack",
+   "duration_seconds": 3600,
+   "stored": "never (not assumed by the page)",
+   "statements": [],
+   "trust": "service",
+   "note": "Planned with stack-update (v3.2, security.aws.a bde6165). Its statements are the allowed resource types' create, update and delete actions, named when the first type enters the stack. Trust: cloudformation.amazonaws.com with aws:SourceAccount and aws:SourceArn, as cfn-roles. Boundary: those actions, plus denies on iam:*, lambda:InvokeFunction, sns:Publish and sts:*, plus the common denies."
   },
   {
    "id": "roles-admin",
