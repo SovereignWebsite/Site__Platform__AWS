@@ -2,6 +2,22 @@
 
 Kept by iam.aws.a@SovereignWebsite.dinis (session_018yvwtNPmVvCFyGifHJeMv5). Newest first. Each wake adds a status block and a short debrief.
 
+## 1 Dec 2026 00:05 UTC (Dinis chose A: v3.1 in the console, then the website)
+
+### Done
+
+- v3.1 is restored to the main paths from f4950bf (foundation.json, platform.json, catalogue, identities, behaviours, checker). It reproduces f4950bf's templates exactly.
+- Added security's admin-use alarm to foundation.json (EventBridge on AssumeRoleWithWebIdentity into roles-admin, to SNS email; AlarmEmail parameter).
+- Console-only v-next and the P-IAM-004 record moved, intact, to docs/iam/editions/.
+- cfn-lint and the checks are clean.
+
+### Stuck
+
+- Dinis: Advanced Protection on the admin identity; the console apply of foundation.json and platform.json.
+- boto3.aws.a: the alarm's STS region, and whether EventBridge needs a trail.
+- security.aws.a: review of the alarm resources.
+- Key not live (factory.c).
+
 ## 30 Nov 2026 23:55 UTC (the three v1 plans)
 
 ### Done

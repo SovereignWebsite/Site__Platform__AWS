@@ -7,11 +7,11 @@ duration, inside its role. The check:
   2. every demanded action, on its demanded resource, is allowed by one of the role's statements (the catalogue's
      statements are the role's policy and boundary), and where both name a condition key with the same operator,
      the demand's values are a subset of the role's;
-  3. escalations (revised 30 Nov 19:20: no browser identity holds a widening edge), from security.aws.a's catalogue (docs/security/catalogue/escalation-catalogue.json, the one
+  3. escalations, from security.aws.a's catalogue (docs/security/catalogue/escalation-catalogue.json, the one
      source): a step's demands, and a role's statements, are matched against each entry's groups (match_groups:
      all groups needed, any one action per group; derived when the entry has none, see groups()). Kind "secret"
-     is allowed only in look-sensitive and admin roles (got on a press, never stored); the only other edge allowed anywhere is attach-managed-policy on
-     roles-narrow (lockdown packs only), and in a step only in a behaviour marked narrows, whose demand names a pack;
+     is allowed only in look-sensitive and admin roles (got on a press, never stored); every other kind only in roles-admin and cfn-roles, and in
+     a step only when the behaviour is marked escalation and the step is roles-admin's;
   4. each step's session policy, with placeholders filled at realistic lengths, fits 2,048 characters;
   5. durations: at least 900 s, at most the role's cap and its level's ceiling (look 3,600 s; every other level 900 s);
      the session name pattern is plan-<id>-s<step>, filled with a sample and checked against STS's rules.
@@ -26,15 +26,10 @@ import fnmatch, json, os, re, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 SAMPLE = {"<account>": "123456789012", "<region>": "eu-west-2", "<zone>": "Z0123456789ABCDEFGHIJ",
           "<name>": "app.example-site-name.co.uk", "<type>": "CNAME", "<action>": "UPSERT",
-          "<bucket>": "a-bucket-name-of-a-realistic-length-1234", "<role>": "dns-edit-records", "<pack>": "no-s3-object-reads",
+          "<bucket>": "a-bucket-name-of-a-realistic-length-1234", "<role>": "dns-edit-records",
           "<changeset>": "plan-2026-11-30T17-40-00Z-0123abcd"}
 ROLE_SAMPLE = {"${AWS::AccountId}": "123456789012", "${AWS::Region}": "eu-west-2"}
-# Dinis, 30 Nov 19:20: IAM writes that widen are console-only. The one browser holder of a grant edge is roles-narrow,
-# and only attach-managed-policy, held to the deny-only lockdown packs by exact ARN (check_boundary_v3 proves that).
-NARROW_EDGES = {"roles-narrow": {"attach-managed-policy"}}
-# P-IAM-004: in web-only v1, sws-aws-platform-admin holds grant edges by design (R-029, accepted by the owner for v1).
-# They are reported as accepted, never silently, and may appear in a step only of a behaviour marked admin_v1.
-V1_ACCEPTED = {"admin"}
+ESCALATION_HOLDERS = {"roles-admin", "cfn-roles"}
 # security.aws.a (363e026): each risk level's own ceiling, whatever a role's cap says.
 LEVEL_CEILING = {"look": 3600, "look-sensitive": 900, "change": 900, "change-wide": 900, "admin": 900}
 SESSION_NAME = re.compile(r"^plan-[A-Za-z0-9]{1,40}-s[0-9]{1,2}$")
@@ -91,10 +86,8 @@ def main(print_policies=False, as_json=False, esc_path=DEFAULT_ESCALATION):
 
     def allowed(role_id, role, entry, behaviour=None):
         if entry["kind"] == "secret": return role.get("risk") in ("look-sensitive", "admin")  # got on a press, never stored
-        if role_id in V1_ACCEPTED and role.get("editions") == ["v1"]:
-            return behaviour is None or bool(behaviour.get("admin_v1"))
-        if entry["id"] not in NARROW_EDGES.get(role_id, set()): return False
-        return behaviour is None or bool(behaviour.get("narrows"))
+        if role_id not in ESCALATION_HOLDERS: return False
+        return behaviour is None or (behaviour.get("escalation") and role_id == "roles-admin")
 
     for rid, r in roles.items():
         if r.get("status") != "v3": continue
@@ -126,13 +119,7 @@ def main(print_policies=False, as_json=False, esc_path=DEFAULT_ESCALATION):
             for e in edges([a for d in s["demands"] for a in d["actions"]], esc):
                 if not allowed(s["role"], r, e, b):
                     problems.append(f"{where}: demands {e['id']} ({e['kind']}) outside where the catalogue allows it")
-                    reasons.append(f"Step {s['n']} demands an escalation ({e['effect'].rstrip('.')}), which no browser role may do")
-            if s["role"] in NARROW_EDGES:
-                for d in s["demands"]:
-                    arns = lst((d.get("conditions") or {}).get("ArnEquals", {}).get("iam:PolicyARN", []))
-                    if not arns or not all("policy/sws-aws-platform-lockdown-" in x for x in arns):
-                        problems.append(f"{where}: a roles-narrow demand must name a lockdown pack in iam:PolicyARN")
-                        reasons.append(f"Step {s['n']} must name the lockdown pack it attaches")
+                    reasons.append(f"Step {s['n']} demands an escalation ({e['effect'].rstrip('.')}), which only a marked change-a-role behaviour may do")
             name = b.get("session_name", beh_doc.get("session_name", "plan-<id>-s<step>")).replace("<id>", "7f3a9c").replace("<step>", str(s["n"]))
             if not SESSION_NAME.match(name) or not re.fullmatch(r"[A-Za-z0-9_+=,.@-]{2,64}", name):
                 problems.append(f"{where}: session name {name} does not fit plan-<id>-s<step> and STS's rules")
@@ -147,8 +134,7 @@ def main(print_policies=False, as_json=False, esc_path=DEFAULT_ESCALATION):
 
     if as_json:
         print(json.dumps({"ok": not problems, "steps": results, "role_edges": holders}, indent=1)); return 1 if problems else 0
-    for rid, ids in holders.items():
-        print(f"role {rid} holds: {', '.join(ids)}" + ("  (accepted for v1 only, R-029; gone at the lock-down)" if rid in V1_ACCEPTED else ""))
+    for rid, ids in holders.items(): print(f"role {rid} holds: {', '.join(ids)}")
     for x in problems: print("PROBLEM", x)
     print("clean" if not problems else f"{len(problems)} problem(s)")
     return 1 if problems else 0

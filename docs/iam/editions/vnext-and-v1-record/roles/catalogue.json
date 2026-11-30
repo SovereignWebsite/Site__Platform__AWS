@@ -1,0 +1,1824 @@
+{
+ "v": 1,
+ "title": "AWS Platform role catalogue",
+ "asked": "Dinis Cruz, 30 Nov 2026, in conductor.aws.a's session: \"create as many roles as they make sense, first focused on the area we are looking at (lambdas, vs s3 vs billing) then based on a particular use case ... I need to have a really understanding and visualisation of what each role can do (and what are the side effects of it)\"",
+ "status": "Owned by iam.aws.a (P-IAM-003). From conductor.aws.a's draft (b460dda) at Dinis's word (30 Nov): roles by area, then by use case. status v3 = in template v3; later = deferred, with the reason. Nothing here is in the account. For security.aws.a to review.",
+ "every_role": [
+  "Trusted only by the owner's Google sign-in on the site's OAuth client: the daily identity for reads, the change identity for reads and changes (identities.json). No browser identity holds any right that can widen a role",
+  "Carries its own permissions boundary, sws-aws-platform-boundary-<id>, made in the console and changeable by no browser role",
+  "Every boundary denies: creating any IAM thing, changing any trust, passing a role, changing or removing a boundary or policy version, writing or attaching policies (roles-narrow: only the deny-only lockdown packs), assuming any role, organizations and account actions, and every change set and stack write",
+  "Credentials: look roles last 1 hour and may be kept sealed for that hour; look-sensitive roles are got on a press, 900 s, never stored; change roles are got for one plan, 900 s, session name plan-<id>-s<step>, never stored",
+  "Every role, boundary, trust, role policy and lockdown pack is created and changed only by Dinis, in the AWS console, on stack sws-aws-platform. The browser can only narrow (roles-narrow) and use",
+  "Any role Dinis makes by hand in the console never carries a policy named sws-aws-platform-boundary-* (security.aws.a, 56225c3); roles-narrow's targets are also named by ARN, so such a role is out of reach twice over"
+ ],
+ "risk_levels": {
+  "look": "Reads only. Cannot change anything in the account.",
+  "look-sensitive": "Reads only, but what it reads may contain secrets or personal data.",
+  "change": "Changes something, limited to one kind of resource. A mistake can break that thing.",
+  "change-wide": "Changes something whose effect reaches beyond the resource itself (running code, other systems, the internet).",
+  "admin": "Changes what the other roles can do. Separate sign-in, separate page."
+ },
+ "roles": [
+  {
+   "id": "read-billing",
+   "area": "Billing",
+   "kind": "area",
+   "risk": "look",
+   "name": "See costs",
+   "can": [
+    "See this month's costs, by service, region and day",
+    "See AWS's forecast to the month end",
+    "See budgets and how close each is"
+   ],
+   "cannot": [
+    "Change a budget, a payment method or any setting",
+    "See invoices or tax documents"
+   ],
+   "side_effects": [
+    "Each Cost Explorer request is charged at $0.01 (the Costs tab makes up to 5 per refresh, at most every 5 minutes)"
+   ],
+   "actions": [
+    "ce:GetCostAndUsage",
+    "ce:GetCostForecast",
+    "ce:GetDimensionValues",
+    "budgets:ViewBudget"
+   ],
+   "resources": "*",
+   "tabs": [
+    "Costs",
+    "Feedback (costs by service)"
+   ],
+   "status": "v3",
+   "plain": "See costs, forecasts and budgets",
+   "statements": [
+    {
+     "Sid": "Costs",
+     "Effect": "Allow",
+     "Action": [
+      "ce:GetCostAndUsage",
+      "ce:GetCostForecast",
+      "ce:GetDimensionValues",
+      "budgets:ViewBudget"
+     ],
+     "Resource": "*"
+    }
+   ],
+   "role_name": "sws-aws-platform-read-billing",
+   "boundary": "sws-aws-platform-boundary-read-billing",
+   "duration_seconds": 3600,
+   "stored": "sealed store, for the hour",
+   "note": "Open (boto3.aws.a note 23, work/boto3.aws.a 60492ab): the Service Authorization Reference lists aws-portal:ViewBilling beside budgets:ViewBudget for the Budgets Describe calls, and the Billing permissions reference says viewing budgets needs ViewBilling too. Whether the API needs it, or only the console, is not stated. Not added until the real-account test stack shows ViewBudget alone is refused; then added here, to its boundary and to read-bill's demand."
+  },
+  {
+   "id": "read-s3-list",
+   "area": "S3",
+   "kind": "area",
+   "risk": "look",
+   "name": "List buckets and files",
+   "can": [
+    "List buckets and their regions",
+    "List the files in a bucket, with size and date",
+    "See a bucket's settings: CORS, public access, versioning, encryption, lifecycle"
+   ],
+   "cannot": [
+    "Open a file's contents",
+    "Change, upload or delete anything"
+   ],
+   "side_effects": [
+    "List requests are billed by S3 per thousand requests (small)"
+   ],
+   "actions": [
+    "s3:ListAllMyBuckets",
+    "cloudformation:ListResources",
+    "cloudformation:GetResource",
+    "s3:GetBucket*",
+    "s3:GetAccelerateConfiguration",
+    "s3:GetAnalyticsConfiguration",
+    "s3:GetEncryptionConfiguration",
+    "s3:GetIntelligentTieringConfiguration",
+    "s3:GetInventoryConfiguration",
+    "s3:GetLifecycleConfiguration",
+    "s3:GetMetricsConfiguration",
+    "s3:GetReplicationConfiguration",
+    "s3:ListBucket",
+    "s3:ListTagsForResource"
+   ],
+   "resources": "*",
+   "tabs": [
+    "S3"
+   ],
+   "status": "v3",
+   "plain": "List buckets and files, and see bucket settings",
+   "statements": [
+    {
+     "Sid": "BucketsAndListings",
+     "Effect": "Allow",
+     "Action": [
+      "s3:ListAllMyBuckets",
+      "s3:GetBucket*",
+      "s3:GetAccelerateConfiguration",
+      "s3:GetAnalyticsConfiguration",
+      "s3:GetEncryptionConfiguration",
+      "s3:GetIntelligentTieringConfiguration",
+      "s3:GetInventoryConfiguration",
+      "s3:GetLifecycleConfiguration",
+      "s3:GetMetricsConfiguration",
+      "s3:GetReplicationConfiguration",
+      "s3:ListBucket",
+      "s3:ListTagsForResource"
+     ],
+     "Resource": "*"
+    },
+    {
+     "Sid": "CloudControlBuckets",
+     "Effect": "Allow",
+     "Action": [
+      "cloudformation:ListResources",
+      "cloudformation:GetResource"
+     ],
+     "Resource": "*"
+    }
+   ],
+   "note": "The S3 browser lists buckets through Cloud Control (site/api/s3.openapi.json), which reads each bucket's settings with the caller's credentials: hence the bucket-configuration reads (cfn-lint's AWS::S3::Bucket read and list handlers).",
+   "role_name": "sws-aws-platform-read-s3-list",
+   "boundary": "sws-aws-platform-boundary-read-s3-list",
+   "duration_seconds": 3600,
+   "stored": "sealed store, for the hour"
+  },
+  {
+   "id": "read-s3-objects",
+   "area": "S3",
+   "kind": "area",
+   "risk": "look-sensitive",
+   "name": "Open files in S3",
+   "can": [
+    "Open and download the contents of files in the buckets the session policy names"
+   ],
+   "cannot": [
+    "Change, upload or delete anything",
+    "Open files encrypted with a customer-managed KMS key (no kms:Decrypt)"
+   ],
+   "side_effects": [
+    "Files may hold logs, personal data or secrets: whatever the bucket holds is shown in the page",
+    "Downloads are billed as S3 requests plus data transfer out"
+   ],
+   "actions": [
+    "s3:GetObject"
+   ],
+   "resources": "* in the role; one bucket per session (session policy)",
+   "tabs": [
+    "S3 (open file, Summarise these logs)"
+   ],
+   "status": "v3",
+   "plain": "Open the files of one bucket",
+   "statements": [
+    {
+     "Sid": "OpenFiles",
+     "Effect": "Allow",
+     "Action": [
+      "s3:GetObject"
+     ],
+     "Resource": "*"
+    }
+   ],
+   "session_policy_words": "limited to: files in bucket <bucket>",
+   "session_policy": {
+    "Version": "2012-10-17",
+    "Statement": [
+     {
+      "Effect": "Allow",
+      "Action": "s3:GetObject",
+      "Resource": "arn:aws:s3:::<bucket>/*"
+     }
+    ]
+   },
+   "role_name": "sws-aws-platform-read-s3-objects",
+   "boundary": "sws-aws-platform-boundary-read-s3-objects",
+   "duration_seconds": 900,
+   "stored": "never"
+  },
+  {
+   "id": "read-lambda",
+   "area": "Lambda",
+   "kind": "area",
+   "risk": "look-sensitive",
+   "name": "See Lambda functions",
+   "can": [
+    "List functions with runtime, memory, timeout and last change",
+    "See one function's configuration"
+   ],
+   "cannot": [
+    "Run a function",
+    "Change or deploy a function",
+    "Download a function's code"
+   ],
+   "side_effects": [
+    "A function's configuration includes its environment variables, which sometimes hold secrets. ListFunctions returns them too (Lambda API Reference, via boto3.aws.a note 22), and no IAM action or condition removes the field. So the page drops the values before showing anything: a tested code rule, not an IAM control. The real fix is no secrets in environment variables (Secrets Manager)."
+   ],
+   "actions": [
+    "lambda:ListFunctions",
+    "lambda:GetFunctionConfiguration"
+   ],
+   "resources": "*",
+   "tabs": [
+    "Lambda"
+   ],
+   "status": "v3",
+   "plain": "List Lambda functions and their settings",
+   "statements": [
+    {
+     "Sid": "Functions",
+     "Effect": "Allow",
+     "Action": [
+      "lambda:ListFunctions",
+      "lambda:GetFunctionConfiguration"
+     ],
+     "Resource": "*"
+    }
+   ],
+   "later_actions": {
+    "actions": [
+     "lambda:ListVersionsByFunction",
+     "lambda:ListAliases",
+     "lambda:GetPolicy"
+    ],
+    "reason": "site/api does not call them yet; added when the Lambda tab shows versions, aliases and who may invoke"
+   },
+   "role_name": "sws-aws-platform-read-lambda",
+   "boundary": "sws-aws-platform-boundary-read-lambda",
+   "duration_seconds": 900,
+   "stored": "never"
+  },
+  {
+   "id": "read-cloudfront",
+   "area": "CloudFront",
+   "kind": "area",
+   "risk": "look-sensitive",
+   "name": "See CloudFront distributions",
+   "can": [
+    "List distributions with domains, aliases, origins and status",
+    "See each distribution's configuration",
+    "List CloudFront Functions (names, not code)"
+   ],
+   "cannot": [
+    "Change a distribution or clear its cache"
+   ],
+   "side_effects": [
+    "A distribution's configuration carries its origins' custom headers with their values, sometimes a shared secret with the origin: the page shows header names only (docs/iam/review-design-04.md)"
+   ],
+   "actions": [
+    "cloudfront:ListDistributions",
+    "cloudfront:GetDistribution",
+    "cloudfront:ListFunctions"
+   ],
+   "resources": "*",
+   "tabs": [
+    "CloudFront"
+   ],
+   "status": "v3",
+   "plain": "List CloudFront distributions and their settings",
+   "statements": [
+    {
+     "Sid": "Distributions",
+     "Effect": "Allow",
+     "Action": [
+      "cloudfront:ListDistributions",
+      "cloudfront:GetDistribution",
+      "cloudfront:ListFunctions"
+     ],
+     "Resource": "*"
+    }
+   ],
+   "role_name": "sws-aws-platform-read-cloudfront",
+   "boundary": "sws-aws-platform-boundary-read-cloudfront",
+   "duration_seconds": 900,
+   "stored": "never"
+  },
+  {
+   "id": "read-dns",
+   "area": "DNS",
+   "kind": "area",
+   "risk": "look",
+   "name": "See DNS zones and records",
+   "can": [
+    "List hosted zones and every record in them"
+   ],
+   "cannot": [
+    "Change a record or a zone"
+   ],
+   "side_effects": [
+    "None beyond reading"
+   ],
+   "actions": [
+    "route53:ListHostedZones",
+    "route53:GetHostedZone",
+    "route53:ListResourceRecordSets"
+   ],
+   "resources": "*",
+   "tabs": [
+    "Stacks and DNS"
+   ],
+   "status": "v3",
+   "plain": "See DNS zones and records",
+   "statements": [
+    {
+     "Sid": "Zones",
+     "Effect": "Allow",
+     "Action": [
+      "route53:ListHostedZones",
+      "route53:GetHostedZone",
+      "route53:ListResourceRecordSets"
+     ],
+     "Resource": "*"
+    }
+   ],
+   "role_name": "sws-aws-platform-read-dns",
+   "boundary": "sws-aws-platform-boundary-read-dns",
+   "duration_seconds": 3600,
+   "stored": "sealed store, for the hour"
+  },
+  {
+   "id": "read-stacks",
+   "area": "Stacks",
+   "kind": "area",
+   "risk": "look",
+   "name": "See CloudFormation stacks",
+   "can": [
+    "List stacks, their status, events and resources",
+    "See exports and which stacks import them"
+   ],
+   "cannot": [
+    "Create, update or delete a stack"
+   ],
+   "side_effects": [
+    "A stack's parameter values are shown, except NoEcho ones: secrets passed as plain parameters would show"
+   ],
+   "actions": [
+    "cloudformation:ListStacks",
+    "cloudformation:DescribeStacks",
+    "cloudformation:DescribeStackEvents",
+    "cloudformation:ListStackResources",
+    "cloudformation:ListExports",
+    "cloudformation:ListImports"
+   ],
+   "resources": "*",
+   "tabs": [
+    "Stacks and DNS",
+    "Plans"
+   ],
+   "status": "v3",
+   "plain": "See stacks, their events, resources and exports",
+   "statements": [
+    {
+     "Sid": "Stacks",
+     "Effect": "Allow",
+     "Action": [
+      "cloudformation:ListStacks",
+      "cloudformation:DescribeStacks",
+      "cloudformation:DescribeStackEvents",
+      "cloudformation:ListStackResources",
+      "cloudformation:ListExports",
+      "cloudformation:ListImports"
+     ],
+     "Resource": "*"
+    }
+   ],
+   "later_actions": {
+    "actions": [
+     "cloudformation:GetTemplate"
+    ],
+    "reason": "site/api does not read templates yet"
+   },
+   "role_name": "sws-aws-platform-read-stacks",
+   "boundary": "sws-aws-platform-boundary-read-stacks",
+   "duration_seconds": 3600,
+   "stored": "sealed store, for the hour"
+  },
+  {
+   "id": "read-iam",
+   "area": "Access and IAM",
+   "kind": "area",
+   "risk": "look",
+   "name": "See roles and their permissions",
+   "can": [
+    "List roles and who may assume each",
+    "Read every policy attached to a role",
+    "See the account's identity providers (Google, GitHub)"
+   ],
+   "cannot": [
+    "Change any role, policy or user"
+   ],
+   "side_effects": [
+    "Shows the account's whole permission map to whoever holds the session"
+   ],
+   "actions": [
+    "iam:ListRoles",
+    "iam:GetRole",
+    "iam:ListRolePolicies",
+    "iam:GetRolePolicy",
+    "iam:ListAttachedRolePolicies",
+    "iam:GetPolicy",
+    "iam:GetPolicyVersion",
+    "iam:ListOpenIDConnectProviders",
+    "iam:GetOpenIDConnectProvider"
+   ],
+   "resources": "*",
+   "tabs": [
+    "Access and IAM"
+   ],
+   "status": "v3",
+   "plain": "See roles, their policies and who may assume them",
+   "statements": [
+    {
+     "Sid": "Roles",
+     "Effect": "Allow",
+     "Action": [
+      "iam:ListRoles",
+      "iam:GetRole",
+      "iam:ListRolePolicies",
+      "iam:GetRolePolicy",
+      "iam:ListAttachedRolePolicies",
+      "iam:GetPolicy",
+      "iam:GetPolicyVersion",
+      "iam:ListOpenIDConnectProviders",
+      "iam:GetOpenIDConnectProvider"
+     ],
+     "Resource": "*"
+    }
+   ],
+   "role_name": "sws-aws-platform-read-iam",
+   "boundary": "sws-aws-platform-boundary-read-iam",
+   "duration_seconds": 3600,
+   "stored": "sealed store, for the hour"
+  },
+  {
+   "id": "read-activity",
+   "area": "Activity",
+   "kind": "area",
+   "risk": "look-sensitive",
+   "name": "See recent activity",
+   "can": [
+    "See the last 90 days of management events: who did what, when, from where"
+   ],
+   "cannot": [
+    "Change or delete any record"
+   ],
+   "side_effects": [
+    "Events include source IP addresses and the names of the people and roles that acted: personal data"
+   ],
+   "actions": [
+    "cloudtrail:LookupEvents"
+   ],
+   "resources": "*",
+   "tabs": [
+    "Activity"
+   ],
+   "status": "v3",
+   "plain": "See who did what in the account, the last 90 days",
+   "statements": [
+    {
+     "Sid": "Events",
+     "Effect": "Allow",
+     "Action": [
+      "cloudtrail:LookupEvents"
+     ],
+     "Resource": "*"
+    }
+   ],
+   "role_name": "sws-aws-platform-read-activity",
+   "boundary": "sws-aws-platform-boundary-read-activity",
+   "duration_seconds": 900,
+   "stored": "never"
+  },
+  {
+   "id": "read-logs",
+   "area": "Logs",
+   "kind": "area",
+   "risk": "look-sensitive",
+   "name": "Read CloudWatch logs",
+   "can": [
+    "List log groups",
+    "Read and search the lines of the group the session names"
+   ],
+   "cannot": [
+    "Change or delete logs, or change retention"
+   ],
+   "side_effects": [
+    "Log lines often contain request data, tokens or personal data",
+    "Searching across large groups is billed by data scanned"
+   ],
+   "actions": [
+    "logs:DescribeLogGroups",
+    "logs:FilterLogEvents"
+   ],
+   "resources": "* in the role; one log group per session (session policy)",
+   "tabs": [
+    "Lambda (logs)",
+    "Activity"
+   ],
+   "status": "v3",
+   "plain": "Read the lines of one log group",
+   "statements": [
+    {
+     "Sid": "Logs",
+     "Effect": "Allow",
+     "Action": [
+      "logs:DescribeLogGroups",
+      "logs:FilterLogEvents"
+     ],
+     "Resource": "*"
+    }
+   ],
+   "session_policy_words": "limited to: log group <group>",
+   "session_policy": {
+    "Version": "2012-10-17",
+    "Statement": [
+     {
+      "Effect": "Allow",
+      "Action": "logs:DescribeLogGroups",
+      "Resource": "*"
+     },
+     {
+      "Effect": "Allow",
+      "Action": "logs:FilterLogEvents",
+      "Resource": "arn:aws:logs:<region>:<account>:log-group:<group>:*"
+     }
+    ]
+   },
+   "later_actions": {
+    "actions": [
+     "logs:DescribeLogStreams",
+     "logs:GetLogEvents"
+    ],
+    "reason": "site/api searches with FilterLogEvents only"
+   },
+   "role_name": "sws-aws-platform-read-logs",
+   "boundary": "sws-aws-platform-boundary-read-logs",
+   "duration_seconds": 900,
+   "stored": "never"
+  },
+  {
+   "id": "dns-edit-records",
+   "area": "DNS",
+   "kind": "use case",
+   "risk": "change-wide",
+   "name": "Edit DNS records",
+   "use_case": "Point a domain at a site, verify a domain, add an email record",
+   "can": [
+    "Create, change or delete A, CNAME, NS and TXT records, in the one zone and record the plan names"
+   ],
+   "cannot": [
+    "Delete a zone",
+    "Touch other record types (MX, CAA, ...)",
+    "Touch a zone the session policy does not name"
+   ],
+   "side_effects": [
+    "A wrong record takes a site or an email domain offline for everyone, within the record's TTL",
+    "TXT records prove domain ownership to other services (certificates, Google, email): editing one can grant or break that",
+    "NS changes can hand a whole subdomain to another party",
+    "The role reaches every hosted zone in the account, not only the site's; the session policy names the one zone, and the owner can narrow the role to a list of zones through roles-admin (security.aws.a residual)"
+   ],
+   "actions": [
+    "route53:ChangeResourceRecordSets",
+    "route53:GetChange",
+    "route53:ListResourceRecordSets"
+   ],
+   "resources": "one hosted zone (session policy, with record-type and record-name conditions)",
+   "tabs": [
+    "Stacks and DNS"
+   ],
+   "status": "v3",
+   "plain": "Create, change or delete one DNS record",
+   "statements": [
+    {
+     "Sid": "RecordsOfFourTypes",
+     "Effect": "Allow",
+     "Action": [
+      "route53:ChangeResourceRecordSets"
+     ],
+     "Resource": "arn:aws:route53:::hostedzone/*",
+     "Condition": {
+      "ForAllValues:StringEquals": {
+       "route53:ChangeResourceRecordSetsRecordTypes": [
+        "NS",
+        "A",
+        "CNAME",
+        "TXT"
+       ],
+       "route53:ChangeResourceRecordSetsActions": [
+        "CREATE",
+        "UPSERT",
+        "DELETE"
+       ]
+      },
+      "Null": {
+       "route53:ChangeResourceRecordSetsRecordTypes": "false",
+       "route53:ChangeResourceRecordSetsActions": "false"
+      }
+     }
+    },
+    {
+     "Sid": "ReadBack",
+     "Effect": "Allow",
+     "Action": [
+      "route53:GetChange",
+      "route53:ListResourceRecordSets"
+     ],
+     "Resource": "*"
+    }
+   ],
+   "session_policy_words": "limited to: record <name> (<type>), <action>, in zone <zone>",
+   "session_policy": {
+    "Version": "2012-10-17",
+    "Statement": [
+     {
+      "Effect": "Allow",
+      "Action": "route53:ChangeResourceRecordSets",
+      "Resource": "arn:aws:route53:::hostedzone/<zone>",
+      "Condition": {
+       "ForAllValues:StringEquals": {
+        "route53:ChangeResourceRecordSetsNormalizedRecordNames": [
+         "<name>"
+        ],
+        "route53:ChangeResourceRecordSetsRecordTypes": [
+         "<type>"
+        ],
+        "route53:ChangeResourceRecordSetsActions": [
+         "<action>"
+        ]
+       },
+       "Null": {
+        "route53:ChangeResourceRecordSetsNormalizedRecordNames": "false",
+        "route53:ChangeResourceRecordSetsRecordTypes": "false",
+        "route53:ChangeResourceRecordSetsActions": "false"
+       }
+      }
+     },
+     {
+      "Effect": "Allow",
+      "Action": [
+       "route53:GetChange",
+       "route53:ListResourceRecordSets"
+      ],
+      "Resource": [
+       "arn:aws:route53:::change/*",
+       "arn:aws:route53:::hostedzone/<zone>"
+      ]
+     }
+    ]
+   },
+   "role_name": "sws-aws-platform-dns-edit-records",
+   "boundary": "sws-aws-platform-boundary-dns-edit-records",
+   "note": "<name> is the normalized form (Route 53 Developer Guide, specifying-rrset-conditions.html, via boto3.aws.a note 22): lowercase, no trailing dot, any character other than a-z 0-9 - _ and the label dot written as \\ooo octal (\\052 for *).",
+   "duration_seconds": 900,
+   "stored": "never"
+  },
+  {
+   "id": "dns-create-zone",
+   "area": "DNS",
+   "kind": "use case",
+   "risk": "change",
+   "name": "Create a DNS zone",
+   "use_case": "Start hosting a new domain's DNS",
+   "can": [
+    "Create a public hosted zone"
+   ],
+   "cannot": [
+    "Delete a zone",
+    "Create a private (VPC) zone"
+   ],
+   "side_effects": [
+    "Each hosted zone is billed monthly by Route 53 for as long as it exists",
+    "Nothing changes for the domain until its registrar points at the new name servers"
+   ],
+   "actions": [
+    "route53:CreateHostedZone",
+    "route53:GetChange"
+   ],
+   "resources": "*",
+   "tabs": [
+    "Stacks and DNS"
+   ],
+   "status": "v3",
+   "plain": "Create one public DNS zone",
+   "statements": [
+    {
+     "Sid": "PublicZonesOnly",
+     "Effect": "Allow",
+     "Action": [
+      "route53:CreateHostedZone"
+     ],
+     "Resource": "*",
+     "Condition": {
+      "Null": {
+       "route53:VPCs": "true"
+      }
+     }
+    },
+    {
+     "Sid": "ReadBack",
+     "Effect": "Allow",
+     "Action": [
+      "route53:GetChange"
+     ],
+     "Resource": "*"
+    }
+   ],
+   "session_policy_words": "limited to: one public zone, named <domain> in the plan (AWS cannot hold the role to the name)",
+   "session_policy": {
+    "Version": "2012-10-17",
+    "Statement": [
+     {
+      "Effect": "Allow",
+      "Action": "route53:CreateHostedZone",
+      "Resource": "*",
+      "Condition": {
+       "Null": {
+        "route53:VPCs": "true"
+       }
+      }
+     },
+     {
+      "Effect": "Allow",
+      "Action": "route53:GetChange",
+      "Resource": "arn:aws:route53:::change/*"
+     }
+    ]
+   },
+   "role_name": "sws-aws-platform-dns-create-zone",
+   "boundary": "sws-aws-platform-boundary-dns-create-zone",
+   "duration_seconds": 900,
+   "stored": "never"
+  },
+  {
+   "id": "s3-set-cors",
+   "area": "S3",
+   "kind": "use case",
+   "risk": "change",
+   "name": "Let a bucket answer this site",
+   "use_case": "Open a bucket in the S3 browser for the first time",
+   "can": [
+    "Set the CORS rule of the one bucket the plan names"
+   ],
+   "cannot": [
+    "Read, upload or delete files",
+    "Change the bucket's policy or public access"
+   ],
+   "side_effects": [
+    "Replaces the bucket's whole CORS configuration: any rule another site relied on is gone unless the plan keeps it",
+    "CORS does not make files public: requests still need credentials"
+   ],
+   "actions": [
+    "s3:PutBucketCORS",
+    "cloudformation:GetResource",
+    "cloudformation:UpdateResource",
+    "cloudformation:GetResourceRequestStatus",
+    "s3:GetBucket*",
+    "s3:GetAccelerateConfiguration",
+    "s3:GetAnalyticsConfiguration",
+    "s3:GetEncryptionConfiguration",
+    "s3:GetIntelligentTieringConfiguration",
+    "s3:GetInventoryConfiguration",
+    "s3:GetLifecycleConfiguration",
+    "s3:GetMetricsConfiguration",
+    "s3:GetReplicationConfiguration",
+    "s3:ListBucket",
+    "s3:ListTagsForResource"
+   ],
+   "resources": "one bucket (session policy)",
+   "tabs": [
+    "S3"
+   ],
+   "status": "v3",
+   "plain": "Set the CORS rule of one bucket",
+   "statements": [
+    {
+     "Sid": "CorsAndTheBucketReadsCloudControlMakes",
+     "Effect": "Allow",
+     "Action": [
+      "s3:PutBucketCORS",
+      "s3:GetBucket*",
+      "s3:GetAccelerateConfiguration",
+      "s3:GetAnalyticsConfiguration",
+      "s3:GetEncryptionConfiguration",
+      "s3:GetIntelligentTieringConfiguration",
+      "s3:GetInventoryConfiguration",
+      "s3:GetLifecycleConfiguration",
+      "s3:GetMetricsConfiguration",
+      "s3:GetReplicationConfiguration",
+      "s3:ListBucket",
+      "s3:ListTagsForResource"
+     ],
+     "Resource": "*"
+    },
+    {
+     "Sid": "CloudControl",
+     "Effect": "Allow",
+     "Action": [
+      "cloudformation:GetResource",
+      "cloudformation:UpdateResource",
+      "cloudformation:GetResourceRequestStatus"
+     ],
+     "Resource": "*"
+    }
+   ],
+   "note": "The site sets CORS through Cloud Control (UpdateResource on AWS::S3::Bucket), which reads the bucket's settings and writes CORS with the caller's credentials. The role holds no other s3:Put* action, so any other property in a patch fails.",
+   "session_policy_words": "limited to: the CORS rule of bucket <bucket>",
+   "session_policy": {
+    "Version": "2012-10-17",
+    "Statement": [
+     {
+      "Effect": "Allow",
+      "Action": [
+       "s3:PutBucketCORS",
+       "s3:GetBucket*",
+       "s3:GetAccelerateConfiguration",
+       "s3:GetAnalyticsConfiguration",
+       "s3:GetEncryptionConfiguration",
+       "s3:GetIntelligentTieringConfiguration",
+       "s3:GetInventoryConfiguration",
+       "s3:GetLifecycleConfiguration",
+       "s3:GetMetricsConfiguration",
+       "s3:GetReplicationConfiguration",
+       "s3:ListBucket",
+       "s3:ListTagsForResource"
+      ],
+      "Resource": "arn:aws:s3:::<bucket>"
+     },
+     {
+      "Effect": "Allow",
+      "Action": [
+       "cloudformation:GetResource",
+       "cloudformation:UpdateResource",
+       "cloudformation:GetResourceRequestStatus"
+      ],
+      "Resource": "*"
+     }
+    ]
+   },
+   "role_name": "sws-aws-platform-s3-set-cors",
+   "boundary": "sws-aws-platform-boundary-s3-set-cors",
+   "duration_seconds": 900,
+   "stored": "never"
+  },
+  {
+   "id": "s3-publish",
+   "area": "S3",
+   "kind": "use case",
+   "risk": "change-wide",
+   "name": "Publish files to a bucket",
+   "use_case": "Deploy a static site or upload a file",
+   "can": [
+    "Upload and overwrite files under the one bucket and prefix the plan names"
+   ],
+   "cannot": [
+    "Delete files",
+    "Change bucket settings"
+   ],
+   "side_effects": [
+    "If the bucket serves a website, the change is live for every visitor at once",
+    "Overwritten files are lost unless the bucket keeps versions",
+    "Storage and requests are billed"
+   ],
+   "actions": [
+    "s3:PutObject"
+   ],
+   "resources": "one bucket/prefix (session policy)",
+   "tabs": [
+    "S3"
+   ],
+   "status": "later",
+   "later_reason": "No site feature uploads files yet. Comes with the first publish plan, scoped to one bucket and prefix by session policy.",
+   "role_name": "sws-aws-platform-s3-publish"
+  },
+  {
+   "id": "lambda-deploy",
+   "area": "Lambda",
+   "kind": "use case",
+   "risk": "change-wide",
+   "name": "Deploy a Lambda function",
+   "use_case": "Ship a new version of one function",
+   "can": [
+    "Upload new code or change configuration of the one function the plan names",
+    "Publish a version and move an alias"
+   ],
+   "cannot": [
+    "Create or delete functions",
+    "Change the function's execution role"
+   ],
+   "side_effects": [
+    "The new code runs with the function's own execution role, which may be able to do far more than this role: deploying code is acting with that role's power",
+    "Live traffic hits the new code immediately unless an alias holds it back",
+    "Environment variables set here may hold secrets"
+   ],
+   "actions": [
+    "lambda:UpdateFunctionCode",
+    "lambda:UpdateFunctionConfiguration",
+    "lambda:PublishVersion",
+    "lambda:UpdateAlias",
+    "lambda:GetFunctionConfiguration"
+   ],
+   "resources": "one function (session policy)",
+   "tabs": [
+    "Lambda"
+   ],
+   "status": "later",
+   "later_reason": "No site feature deploys code yet. Its side effect is the largest of any role (the code runs with the function's own execution role), so it needs its own review first. Without iam:PassRole it cannot change a function's execution role.",
+   "role_name": "sws-aws-platform-lambda-deploy"
+  },
+  {
+   "id": "lambda-invoke",
+   "area": "Lambda",
+   "kind": "use case",
+   "risk": "change-wide",
+   "name": "Run a Lambda function",
+   "use_case": "Test a function or trigger a job by hand",
+   "can": [
+    "Run the one function the plan names, with an input you see first"
+   ],
+   "cannot": [
+    "Change the function"
+   ],
+   "side_effects": [
+    "The function does whatever its code does, with its execution role's permissions: writes, emails, payments, deletions",
+    "Each run is billed (requests and duration)"
+   ],
+   "actions": [
+    "lambda:InvokeFunction"
+   ],
+   "resources": "one function (session policy)",
+   "tabs": [
+    "Lambda"
+   ],
+   "status": "later",
+   "later_reason": "No site feature runs a function yet. The function acts with its execution role's rights, so security.aws.a reviews it with lambda-deploy.",
+   "role_name": "sws-aws-platform-lambda-invoke"
+  },
+  {
+   "id": "cloudfront-invalidate",
+   "area": "CloudFront",
+   "kind": "use case",
+   "risk": "change",
+   "name": "Clear a CloudFront cache",
+   "use_case": "Make a just-published change show at once",
+   "can": [
+    "Create an invalidation for the paths the plan names, on one distribution"
+   ],
+   "cannot": [
+    "Change the distribution's configuration"
+   ],
+   "side_effects": [
+    "The next requests go to the origin, so the origin briefly sees more traffic",
+    "A monthly allowance of invalidation paths is free; paths beyond it are billed"
+   ],
+   "actions": [
+    "cloudfront:CreateInvalidation",
+    "cloudfront:GetInvalidation"
+   ],
+   "resources": "one distribution (session policy)",
+   "tabs": [
+    "CloudFront"
+   ],
+   "status": "later",
+   "later_reason": "No site feature clears a cache yet. Small and low risk; first in line when publishing arrives.",
+   "role_name": "sws-aws-platform-cloudfront-invalidate"
+  },
+  {
+   "id": "stack-update",
+   "area": "Stacks",
+   "kind": "use case",
+   "risk": "admin",
+   "name": "Update this platform's stack",
+   "use_case": "Apply a new version of the site's own template (not its IAM parts)",
+   "can": [
+    "Create, review and run one change set on stack sws-aws-platform, for one plan",
+    "Only for the resource types named in allowed_resource_types"
+   ],
+   "cannot": [
+    "Touch any IAM resource (roles-admin and cfn-roles do that)",
+    "Act with its own rights: CloudFormation runs its change sets as sws-aws-platform-cfn-stack; no transform, macro, custom resource or import",
+    "Touch any other stack, or the console-only foundation stack",
+    "Be held by the everyday sign-in: admin identity and admin client only"
+   ],
+   "side_effects": [
+    "CloudFormation acts as sws-aws-platform-cfn-stack, whose boundary allows only the allowed resource types' actions",
+    "A failed update rolls back, but resources it replaced may get new ids",
+    "Dinis: one of the roles that 'almost behave like admins', with special controls"
+   ],
+   "actions": [
+    "cloudformation:CreateChangeSet",
+    "cloudformation:DescribeChangeSet",
+    "cloudformation:ExecuteChangeSet",
+    "cloudformation:DeleteChangeSet",
+    "cloudformation:DescribeStacks",
+    "cloudformation:GetTemplate"
+   ],
+   "resources": "stack sws-aws-platform; the rights for each allowed resource type, named when that type enters the stack",
+   "tabs": [
+    "Plans"
+   ],
+   "status": "console",
+   "role_name": "sws-aws-platform-stack-update",
+   "duration_seconds": 900,
+   "stored": "never",
+   "plain": "Update the platform's own stack, except its IAM parts, one approved change set at a time",
+   "allowed_resource_types": [],
+   "statements": [
+    {
+     "Sid": "ThePlatformStack",
+     "Effect": "Allow",
+     "Action": [
+      "cloudformation:DescribeStacks",
+      "cloudformation:DescribeStackEvents",
+      "cloudformation:GetTemplate",
+      "cloudformation:GetTemplateSummary",
+      "cloudformation:DescribeChangeSet",
+      "cloudformation:ExecuteChangeSet",
+      "cloudformation:DeleteChangeSet"
+     ],
+     "Resource": "arn:aws:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/sws-aws-platform/*"
+    },
+    {
+     "Sid": "ChangeSetsOfAllowedTypesOnly",
+     "Effect": "Allow",
+     "Action": [
+      "cloudformation:CreateChangeSet"
+     ],
+     "Resource": "arn:aws:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/sws-aws-platform/*",
+     "Condition": {
+      "ForAllValues:StringEquals": {
+       "cloudformation:ResourceTypes": "<allowed_resource_types>"
+      },
+      "Null": {
+       "cloudformation:ResourceTypes": "false",
+       "cloudformation:ImportResourceTypes": "true"
+      },
+      "StringEquals": {
+       "cloudformation:RoleArn": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-cfn-stack"
+      }
+     }
+    },
+    {
+     "Sid": "Validate",
+     "Effect": "Allow",
+     "Action": [
+      "cloudformation:ValidateTemplate"
+     ],
+     "Resource": "*"
+    },
+    {
+     "Sid": "PassOnlyItsServiceRole",
+     "Effect": "Allow",
+     "Action": [
+      "iam:PassRole"
+     ],
+     "Resource": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-cfn-stack",
+     "Condition": {
+      "StringEquals": {
+       "iam:PassedToService": "cloudformation.amazonaws.com"
+      }
+     }
+    }
+   ],
+   "boundary_denies_extra": [
+    {
+     "Sid": "NeverIamOrCustomTypes",
+     "Effect": "Deny",
+     "Action": "cloudformation:CreateChangeSet",
+     "Resource": "*",
+     "Condition": {
+      "ForAnyValue:StringLike": {
+       "cloudformation:ResourceTypes": [
+        "AWS::IAM::*",
+        "Custom::*",
+        "AWS::CloudFormation::CustomResource",
+        "AWS::CloudFormation::Macro",
+        "AWS::Serverless::*"
+       ]
+      }
+     }
+    }
+   ],
+   "session_policy_words": "limited to: change set <changeset> on stack sws-aws-platform, resource types <types>, no IAM, no service role",
+   "session_policy": {
+    "Version": "2012-10-17",
+    "Statement": [
+     {
+      "Effect": "Allow",
+      "Action": [
+       "cloudformation:CreateChangeSet"
+      ],
+      "Resource": "arn:aws:cloudformation:<region>:<account>:stack/sws-aws-platform/*",
+      "Condition": {
+       "StringEquals": {
+        "cloudformation:ChangeSetName": "<changeset>"
+       },
+       "ForAllValues:StringEquals": {
+        "cloudformation:ResourceTypes": "<types>"
+       },
+       "Null": {
+        "cloudformation:ResourceTypes": "false"
+       }
+      }
+     },
+     {
+      "Effect": "Allow",
+      "Action": [
+       "cloudformation:ExecuteChangeSet",
+       "cloudformation:DescribeChangeSet",
+       "cloudformation:DeleteChangeSet"
+      ],
+      "Resource": "arn:aws:cloudformation:<region>:<account>:stack/sws-aws-platform/*",
+      "Condition": {
+       "StringEquals": {
+        "cloudformation:ChangeSetName": "<changeset>"
+       }
+      }
+     },
+     {
+      "Effect": "Allow",
+      "Action": [
+       "cloudformation:DescribeStacks",
+       "cloudformation:DescribeStackEvents",
+       "cloudformation:GetTemplate",
+       "cloudformation:GetTemplateSummary",
+       "cloudformation:ValidateTemplate"
+      ],
+      "Resource": "*"
+     }
+    ]
+   },
+   "note": "Planned for v3.2 at Dinis's word (30 Nov). security.aws.a (bde6165) agrees, with two conditions before it is built: (1) its own console-made service role, sws-aws-platform-cfn-stack, required as cloudformation:RoleArn (like roles-admin and cfn-roles), whose boundary allows only allowed_resource_types' actions and denies iam:*, lambda:InvokeFunction, sns:Publish and sts:*; the ResourceTypes deny stays a layer, the site's Transform and custom-resource refusal stays permanent; (2) the RolePolicy-only deny moves to roles-admin and cfn-roles, and every other boundary denies cloudformation:CreateChangeSet and ExecuteChangeSet outright (in v3.1 since 30 Nov 19:05). Built when the first non-IAM type enters stack sws-aws-platform. Escalation catalogue 0.4 names it an admin-tier holder acting only through its service role.",
+   "console_reason": "Dinis, 30 Nov (via conductor.aws.a): every IAM write that creates, widens or changes trust is done from his AWS console login (2FA, passkey), never from the browser. Stack changes are applied by Dinis in the console; no browser role is needed."
+  },
+  {
+   "id": "cfn-stack",
+   "area": "Stacks",
+   "kind": "service",
+   "risk": "admin",
+   "status": "console",
+   "name": "CloudFormation's hands for stack-update",
+   "plain": "Used only by CloudFormation, to make the non-IAM resources a stack-update change set names",
+   "can": [
+    "Create, update or delete resources of the types in stack-update's allowed_resource_types, in stack sws-aws-platform"
+   ],
+   "cannot": [
+    "Be assumed by anyone: only CloudFormation, for a change set on stack sws-aws-platform",
+    "Any IAM action, lambda:InvokeFunction, sns:Publish or sts:*",
+    "Anything outside the allowed types' actions"
+   ],
+   "side_effects": [
+    "Whatever a stack-update change set does, CloudFormation does it with this role's rights: this is the bound on every stack change"
+   ],
+   "actions": [],
+   "resources": "the allowed types' resources in stack sws-aws-platform",
+   "tabs": [],
+   "role_name": "sws-aws-platform-cfn-stack",
+   "duration_seconds": 3600,
+   "stored": "never (not assumed by the page)",
+   "statements": [],
+   "trust": "service",
+   "note": "Planned with stack-update (v3.2, security.aws.a bde6165). Its statements are the allowed resource types' create, update and delete actions, named when the first type enters the stack. Trust: cloudformation.amazonaws.com with aws:SourceAccount and aws:SourceArn, as cfn-roles. Boundary: those actions, plus denies on iam:*, lambda:InvokeFunction, sns:Publish and sts:*, plus the common denies.",
+   "console_reason": "Dinis, 30 Nov (via conductor.aws.a): every IAM write that creates, widens or changes trust is done from his AWS console login (2FA, passkey), never from the browser. Only stack-update used it."
+  },
+  {
+   "id": "admin",
+   "area": "Roles",
+   "kind": "use case",
+   "risk": "admin",
+   "status": "v3",
+   "editions": [
+    "v1"
+   ],
+   "name": "Platform admin (v1 only)",
+   "plain": "Change the platform's roles and their boundaries through one approved change set: v1's only admin, removed at the lock-down",
+   "can": [
+    "Create, change or delete sws-aws-platform-* roles and their policies and boundaries, as a change set on stack sws-aws-platform",
+    "Every new role must carry a platform boundary"
+   ],
+   "cannot": [
+    "Change its own policy, boundary or trust",
+    "Pass a role, assume a role, or touch users, access keys, login profiles or identity providers",
+    "Call Lambda, SNS or SQS (so no custom resource or macro finds anything to run)",
+    "Touch any other stack, or any name outside sws-aws-platform-*",
+    "Remove a role's boundary (boto3.aws.a note 25: the boundary is pinned; changing it only to another platform boundary)"
+   ],
+   "side_effects": [
+    "It can create a role with any rights and any trust it writes: in effect account admin. Accepted by Dinis for v1 (R-029); IAM cannot close it, so the page gate and the alarms catch the mistake case",
+    "Every call it makes raises a high alarm; Home shows the last admin session",
+    "Removed by the lock-down (v-next), in one console update"
+   ],
+   "actions": [],
+   "resources": "stack sws-aws-platform; role/ and policy/sws-aws-platform-*",
+   "statements": [
+    {
+     "Sid": "ThePlatformStack",
+     "Effect": "Allow",
+     "Action": [
+      "cloudformation:DescribeStacks",
+      "cloudformation:DescribeStackEvents",
+      "cloudformation:GetTemplate",
+      "cloudformation:GetTemplateSummary",
+      "cloudformation:DescribeChangeSet",
+      "cloudformation:ExecuteChangeSet",
+      "cloudformation:DeleteChangeSet"
+     ],
+     "Resource": "arn:aws:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/sws-aws-platform/*"
+    },
+    {
+     "Sid": "ChangeSetsOfIamResourcesOnly",
+     "Effect": "Allow",
+     "Action": [
+      "cloudformation:CreateChangeSet"
+     ],
+     "Resource": "arn:aws:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/sws-aws-platform/*",
+     "Condition": {
+      "ForAllValues:StringEquals": {
+       "cloudformation:ResourceTypes": [
+        "AWS::IAM::Role",
+        "AWS::IAM::ManagedPolicy",
+        "AWS::IAM::RolePolicy"
+       ]
+      },
+      "Null": {
+       "cloudformation:ResourceTypes": "false",
+       "cloudformation:RoleArn": "true",
+       "cloudformation:ImportResourceTypes": "true"
+      }
+     }
+    },
+    {
+     "Sid": "Validate",
+     "Effect": "Allow",
+     "Action": [
+      "cloudformation:ValidateTemplate"
+     ],
+     "Resource": "*"
+    },
+    {
+     "Sid": "NewRolesAndBoundariesAreBounded",
+     "Effect": "Allow",
+     "Action": [
+      "iam:CreateRole",
+      "iam:PutRolePermissionsBoundary"
+     ],
+     "Resource": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-*",
+     "Condition": {
+      "ForAnyValue:StringEquals": {
+       "aws:CalledVia": "cloudformation.amazonaws.com"
+      },
+      "ArnLike": {
+       "iam:PermissionsBoundary": "arn:aws:iam::${AWS::AccountId}:policy/sws-aws-platform-boundary-*"
+      }
+     }
+    },
+    {
+     "Sid": "PlatformRoles",
+     "Effect": "Allow",
+     "Action": [
+      "iam:DeleteRole",
+      "iam:GetRole",
+      "iam:ListRolePolicies",
+      "iam:ListAttachedRolePolicies",
+      "iam:ListRoleTags",
+      "iam:GetRolePolicy",
+      "iam:PutRolePolicy",
+      "iam:DeleteRolePolicy",
+      "iam:DetachRolePolicy",
+      "iam:UpdateRole",
+      "iam:UpdateRoleDescription",
+      "iam:UpdateAssumeRolePolicy",
+      "iam:TagRole",
+      "iam:UntagRole"
+     ],
+     "Resource": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-*",
+     "Condition": {
+      "ForAnyValue:StringEquals": {
+       "aws:CalledVia": "cloudformation.amazonaws.com"
+      }
+     }
+    },
+    {
+     "Sid": "PlatformPolicies",
+     "Effect": "Allow",
+     "Action": [
+      "iam:CreatePolicy",
+      "iam:CreatePolicyVersion",
+      "iam:DeletePolicyVersion",
+      "iam:DeletePolicy",
+      "iam:GetPolicy",
+      "iam:ListPolicyVersions",
+      "iam:ListEntitiesForPolicy"
+     ],
+     "Resource": "arn:aws:iam::${AWS::AccountId}:policy/sws-aws-platform-*",
+     "Condition": {
+      "ForAnyValue:StringEquals": {
+       "aws:CalledVia": "cloudformation.amazonaws.com"
+      }
+     }
+    }
+   ],
+   "session_policy_words": "limited to: change set <changeset> on stack sws-aws-platform, the roles and policies the plan names",
+   "session_policy": {
+    "Version": "2012-10-17",
+    "Statement": [
+     {
+      "Effect": "Allow",
+      "Action": [
+       "cloudformation:CreateChangeSet",
+       "cloudformation:ExecuteChangeSet",
+       "cloudformation:DescribeChangeSet",
+       "cloudformation:DeleteChangeSet"
+      ],
+      "Resource": "arn:aws:cloudformation:<region>:<account>:stack/sws-aws-platform/*",
+      "Condition": {
+       "StringEquals": {
+        "cloudformation:ChangeSetName": "<changeset>"
+       }
+      }
+     },
+     {
+      "Effect": "Allow",
+      "Action": [
+       "cloudformation:DescribeStacks",
+       "cloudformation:DescribeStackEvents",
+       "cloudformation:GetTemplate",
+       "cloudformation:GetTemplateSummary",
+       "cloudformation:ValidateTemplate"
+      ],
+      "Resource": "*"
+     },
+     {
+      "Effect": "Allow",
+      "Action": [
+       "iam:CreatePolicy",
+       "iam:CreatePolicyVersion",
+       "iam:CreateRole",
+       "iam:DeletePolicy",
+       "iam:DeletePolicyVersion",
+       "iam:DeleteRole",
+       "iam:DeleteRolePolicy",
+       "iam:DetachRolePolicy",
+       "iam:GetPolicy",
+       "iam:GetRole",
+       "iam:GetRolePolicy",
+       "iam:ListAttachedRolePolicies",
+       "iam:ListEntitiesForPolicy",
+       "iam:ListPolicyVersions",
+       "iam:ListRolePolicies",
+       "iam:ListRoleTags",
+       "iam:PutRolePermissionsBoundary",
+       "iam:PutRolePolicy",
+       "iam:TagRole",
+       "iam:UntagRole",
+       "iam:UpdateAssumeRolePolicy",
+       "iam:UpdateRole",
+       "iam:UpdateRoleDescription"
+      ],
+      "Resource": [
+       "arn:aws:iam::<account>:role/sws-aws-platform-*",
+       "arn:aws:iam::<account>:policy/sws-aws-platform-*"
+      ]
+     }
+    ]
+   },
+   "note": "P-IAM-004 (web-only v1), agreed by security.aws.a with conditions: a page gate runs the check on the exact template before every admin CreateChangeSet (refuses any boundary granting a catalogue grant action beyond admin's own list, any trust other than accounts.google.com with the stack's client and sub parameters, any role or boundary name not in the catalogue, and any change to admin's own policy or boundary); its boundary denies lambda:*, sns:* and sqs:*; P1 to P3 in one sitting; Google Advanced Protection on the admin identity before P2; every admin call a high alarm. Its policy lives with its role in the stack and it cannot change it.",
+   "role_name": "sws-aws-platform-admin",
+   "boundary": "sws-aws-platform-boundary-admin",
+   "duration_seconds": 900,
+   "stored": "never"
+  },
+  {
+   "id": "roles-narrow",
+   "area": "Roles",
+   "kind": "use case",
+   "risk": "change",
+   "status": "v3",
+   "name": "Lock down a role",
+   "plain": "Attach a console-made, deny-only lockdown pack to one platform role: it can only narrow, and only the console undoes it",
+   "can": [
+    "Attach one of the lockdown packs to one sws-aws-platform-* role that carries its platform boundary, taking rights away"
+   ],
+   "cannot": [
+    "Detach a pack: only Dinis, in the console, gives rights back",
+    "Give any role a right it does not already have",
+    "Attach any policy other than the named lockdown packs",
+    "Touch a role without a platform boundary, a console-only role, or itself",
+    "Write, version or create any policy, change any trust or boundary"
+   ],
+   "side_effects": [
+    "A pack takes effect at once for new requests by that role, including sessions already running",
+    "Only the console removes a pack",
+    "At most 20 managed policies may be attached to a role by default, raisable to 25 (IAM quotas page, via boto3.aws.a note 24); with seven packs this is not a practical limit",
+    "The freeze pack stops a role completely until Dinis removes it in the console",
+    "A lockdown lives outside the stack: if a console update replaces a role (a new RoleName, Path or logical ID), the new role comes back without its packs. The page re-reads the packs after every stack update and warns before an update whose change set shows a role Replacement (boto3.aws.a note 24)"
+   ],
+   "actions": [
+    "iam:AttachRolePolicy"
+   ],
+   "resources": "the named everyday roles (every v3 role except roles-narrow), each carrying its platform boundary; only the lockdown pack ARNs (iam:PolicyARN)",
+   "statements": [
+    {
+     "Sid": "OnlyLockdownPacksOnBoundedRoles",
+     "Effect": "Allow",
+     "Action": [
+      "iam:AttachRolePolicy"
+     ],
+     "Resource": [
+      "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-read-billing",
+      "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-read-s3-list",
+      "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-read-s3-objects",
+      "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-read-lambda",
+      "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-read-cloudfront",
+      "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-read-dns",
+      "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-read-stacks",
+      "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-read-iam",
+      "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-read-activity",
+      "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-read-logs",
+      "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-dns-edit-records",
+      "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-dns-create-zone",
+      "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-s3-set-cors"
+     ],
+     "Condition": {
+      "ArnEquals": {
+       "iam:PolicyARN": [
+        "arn:aws:iam::${AWS::AccountId}:policy/sws-aws-platform-lockdown-freeze",
+        "arn:aws:iam::${AWS::AccountId}:policy/sws-aws-platform-lockdown-no-s3-object-reads",
+        "arn:aws:iam::${AWS::AccountId}:policy/sws-aws-platform-lockdown-no-log-reads",
+        "arn:aws:iam::${AWS::AccountId}:policy/sws-aws-platform-lockdown-no-dns-changes",
+        "arn:aws:iam::${AWS::AccountId}:policy/sws-aws-platform-lockdown-no-s3-config-changes",
+        "arn:aws:iam::${AWS::AccountId}:policy/sws-aws-platform-lockdown-no-cost-reads",
+        "arn:aws:iam::${AWS::AccountId}:policy/sws-aws-platform-lockdown-no-lambda-config-reads"
+       ]
+      },
+      "ArnLike": {
+       "iam:PermissionsBoundary": "arn:aws:iam::${AWS::AccountId}:policy/sws-aws-platform-boundary-*"
+      }
+     }
+    }
+   ],
+   "use_case": "Take a right away from a role quickly, without the console; restore it the same way",
+   "session_policy_words": "limited to: attach pack <pack> to role <role>",
+   "session_policy": {
+    "Version": "2012-10-17",
+    "Statement": [
+     {
+      "Effect": "Allow",
+      "Action": "iam:AttachRolePolicy",
+      "Resource": "arn:aws:iam::<account>:role/sws-aws-platform-<role>",
+      "Condition": {
+       "ArnEquals": {
+        "iam:PolicyARN": "arn:aws:iam::<account>:policy/sws-aws-platform-lockdown-<pack>"
+       }
+      }
+     }
+    ]
+   },
+   "note": "Proposal for Dinis to choose. Attach-only, at security.aws.a's condition (catalogue 0.5, cbe70d3): detaching a deny gives rights back, so it is a grant edge and stays console-only. Targets only roles carrying a platform boundary (iam:PermissionsBoundary), never itself; packs live in the console stack and are proven deny-only by the checker. iam:PolicyARN and iam:PermissionsBoundary on AttachRolePolicy are in the Service Authorization Reference data (parliament 1.6.4); Both confirmed on the live Service Authorization Reference (boto3.aws.a, note 24 addendum, b1c698f); both are ARN-type, so they use Arn operators. CloudTrail: AttachRolePolicy is an IAM management event (cloudtrail.aws.a maps it). Targets are the named everyday roles, not a wildcard (security.aws.a, review of 842cb96), so console-only roles are out of reach by name as well as by boundary. If a console stack update would strip an out-of-stack lockdown, the page warns Dinis before he applies it (security.aws.a).",
+   "role_name": "sws-aws-platform-roles-narrow",
+   "boundary": "sws-aws-platform-boundary-roles-narrow",
+   "duration_seconds": 900,
+   "stored": "never",
+   "editions": [
+    "v-next"
+   ]
+  },
+  {
+   "id": "roles-admin",
+   "area": "Access and IAM",
+   "kind": "use case",
+   "risk": "admin",
+   "name": "Change what the roles can do",
+   "use_case": "Add or narrow a role (always as a plan, on the separate admin page)",
+   "can": [
+    "Change the permission policies of the other sws-aws-platform-* roles, as a change set on stack sws-aws-platform that CloudFormation runs as sws-aws-platform-cfn-roles",
+    "Narrow a role, or restore it up to its boundary"
+   ],
+   "cannot": [
+    "Change any role's trust (who may sign in as it): console only",
+    "Change its own policies, or any boundary",
+    "Create, delete or rename a role, user, policy or access key",
+    "Give a role anything its own boundary does not already allow",
+    "Make a change set with any resource other than AWS::IAM::RolePolicy (no custom resources, macros or transforms that could run existing Lambda code)"
+   ],
+   "side_effects": [
+    "Every other role's reach changes with it: this is the role to guard most",
+    "A mistaken change can take a role's rights away until fixed here or in the console"
+   ],
+   "actions": [
+    "cloudformation:CreateChangeSet",
+    "cloudformation:DescribeChangeSet",
+    "cloudformation:ExecuteChangeSet",
+    "cloudformation:DeleteChangeSet",
+    "cloudformation:DescribeStacks",
+    "cloudformation:DescribeStackEvents",
+    "cloudformation:GetTemplate",
+    "cloudformation:GetTemplateSummary",
+    "cloudformation:ValidateTemplate",
+    "iam:PassRole (sws-aws-platform-cfn-roles only)"
+   ],
+   "resources": "stack sws-aws-platform; passes only role sws-aws-platform-cfn-roles, to CloudFormation",
+   "tabs": [
+    "Access and IAM (admin page only)"
+   ],
+   "status": "console",
+   "plain": "Change what the other roles may do, never past each role's boundary",
+   "statements": [
+    {
+     "Sid": "ThePlatformStack",
+     "Effect": "Allow",
+     "Action": [
+      "cloudformation:DescribeStacks",
+      "cloudformation:DescribeStackEvents",
+      "cloudformation:GetTemplate",
+      "cloudformation:GetTemplateSummary",
+      "cloudformation:DescribeChangeSet",
+      "cloudformation:ExecuteChangeSet",
+      "cloudformation:DeleteChangeSet"
+     ],
+     "Resource": "arn:aws:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/sws-aws-platform/*"
+    },
+    {
+     "Sid": "ChangeSetsOfRolePoliciesAsTheServiceRole",
+     "Effect": "Allow",
+     "Action": [
+      "cloudformation:CreateChangeSet"
+     ],
+     "Resource": "arn:aws:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/sws-aws-platform/*",
+     "Condition": {
+      "ForAllValues:StringEquals": {
+       "cloudformation:ResourceTypes": [
+        "AWS::IAM::RolePolicy"
+       ]
+      },
+      "Null": {
+       "cloudformation:ResourceTypes": "false"
+      },
+      "StringEquals": {
+       "cloudformation:RoleArn": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-cfn-roles"
+      }
+     }
+    },
+    {
+     "Sid": "Validate",
+     "Effect": "Allow",
+     "Action": [
+      "cloudformation:ValidateTemplate"
+     ],
+     "Resource": "*"
+    },
+    {
+     "Sid": "PassOnlyTheServiceRoleToCloudFormation",
+     "Effect": "Allow",
+     "Action": [
+      "iam:PassRole"
+     ],
+     "Resource": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-cfn-roles",
+     "Condition": {
+      "StringEquals": {
+       "iam:PassedToService": "cloudformation.amazonaws.com"
+      }
+     }
+    }
+   ],
+   "session_policy_words": "limited to: change set <changeset> on stack sws-aws-platform, run as sws-aws-platform-cfn-roles, changing the policy of role <role>",
+   "session_policy": {
+    "Version": "2012-10-17",
+    "Statement": [
+     {
+      "Effect": "Allow",
+      "Action": [
+       "cloudformation:ExecuteChangeSet",
+       "cloudformation:DescribeChangeSet",
+       "cloudformation:DeleteChangeSet"
+      ],
+      "Resource": "arn:aws:cloudformation:<region>:<account>:stack/sws-aws-platform/*",
+      "Condition": {
+       "StringEquals": {
+        "cloudformation:ChangeSetName": "<changeset>"
+       }
+      }
+     },
+     {
+      "Effect": "Allow",
+      "Action": "cloudformation:CreateChangeSet",
+      "Resource": "arn:aws:cloudformation:<region>:<account>:stack/sws-aws-platform/*",
+      "Condition": {
+       "StringEquals": {
+        "cloudformation:ChangeSetName": "<changeset>",
+        "cloudformation:RoleArn": "arn:aws:iam::<account>:role/sws-aws-platform-cfn-roles"
+       },
+       "ForAllValues:StringEquals": {
+        "cloudformation:ResourceTypes": [
+         "AWS::IAM::RolePolicy"
+        ]
+       },
+       "Null": {
+        "cloudformation:ResourceTypes": "false"
+       }
+      }
+     },
+     {
+      "Effect": "Allow",
+      "Action": [
+       "cloudformation:DescribeStacks",
+       "cloudformation:DescribeStackEvents",
+       "cloudformation:GetTemplate",
+       "cloudformation:GetTemplateSummary",
+       "cloudformation:ValidateTemplate"
+      ],
+      "Resource": "*"
+     },
+     {
+      "Effect": "Allow",
+      "Action": "iam:PassRole",
+      "Resource": "arn:aws:iam::<account>:role/sws-aws-platform-cfn-roles",
+      "Condition": {
+       "StringEquals": {
+        "iam:PassedToService": "cloudformation.amazonaws.com"
+       }
+      }
+     }
+    ]
+   },
+   "role_name": "sws-aws-platform-roles-admin",
+   "duration_seconds": 900,
+   "stored": "never",
+   "note": "v3.1 (security.aws.a accepted, 4d06091): roles-admin holds no IAM write. CloudFormation runs its change sets as sws-aws-platform-cfn-roles, which can only Put, Get and DeleteRolePolicy on everyday roles. The site refuses, permanently, any roles-admin template with a Transform or a resource other than AWS::IAM::RolePolicy: a macro already in the account runs its own Lambda with its own rights, and no IAM key names transforms.",
+   "console_reason": "Dinis, 30 Nov (via conductor.aws.a): every IAM write that creates, widens or changes trust is done from his AWS console login (2FA, passkey), never from the browser. Changing what a role may do is now a console act on stack sws-aws-platform; no browser role holds an IAM write that can widen."
+  },
+  {
+   "id": "cfn-roles",
+   "area": "Roles",
+   "kind": "service",
+   "risk": "admin",
+   "status": "console",
+   "name": "CloudFormation's hands for roles-admin",
+   "plain": "Used only by CloudFormation, to write the role policies a roles-admin change set names",
+   "can": [
+    "Write, read or delete the inline policy of an everyday sws-aws-platform-* role that carries its boundary"
+   ],
+   "cannot": [
+    "Be assumed by anyone: only CloudFormation, for a change set on stack sws-aws-platform",
+    "Touch roles-admin or itself",
+    "Do anything else: no Lambda, SNS, S3, STS, PassRole or other IAM action"
+   ],
+   "side_effects": [
+    "Whatever a roles-admin change set does, CloudFormation does it with this role's rights, so this is the bound on every role change"
+   ],
+   "actions": [
+    "iam:PutRolePolicy",
+    "iam:GetRolePolicy",
+    "iam:DeleteRolePolicy"
+   ],
+   "resources": "role/sws-aws-platform-* carrying a sws-aws-platform-boundary-*, except roles-admin and itself",
+   "tabs": [],
+   "role_name": "sws-aws-platform-cfn-roles",
+   "duration_seconds": 3600,
+   "stored": "never (not assumed by the page)",
+   "statements": [
+    {
+     "Sid": "EverydayRolePolicies",
+     "Effect": "Allow",
+     "Action": [
+      "iam:PutRolePolicy",
+      "iam:GetRolePolicy",
+      "iam:DeleteRolePolicy"
+     ],
+     "Resource": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-*",
+     "Condition": {
+      "StringLike": {
+       "iam:PermissionsBoundary": "arn:aws:iam::${AWS::AccountId}:policy/sws-aws-platform-boundary-*"
+      }
+     }
+    }
+   ],
+   "trust": "service",
+   "note": "The trust names cloudformation.amazonaws.com with aws:SourceAccount and aws:SourceArn (security.aws.a's confused-deputy guard). boto3.aws.a note 09: those keys are documented for registry roles and StackSets, not for a stack's service role, and the trust fails closed if they are not sent. The real-account test stack confirms it; if they are not sent, roles-admin cannot run, which is safe and recoverable in the console. security.aws.a's ruling (30 Nov): keep both keys for the test stack; if CloudFormation does not send them for a stack's service role, drop them without a further review, and record the result here.",
+   "console_reason": "Dinis, 30 Nov (via conductor.aws.a): every IAM write that creates, widens or changes trust is done from his AWS console login (2FA, passkey), never from the browser. Only roles-admin's change sets used it; with roles-admin gone from the browser, it has no use."
+  }
+ ],
+ "lockdown_packs": [
+  {
+   "id": "freeze",
+   "policy_name": "sws-aws-platform-lockdown-freeze",
+   "name": "Freeze this role",
+   "plain": "The role can do nothing at all until the pack is detached (or the console removes it)",
+   "statements": [
+    {
+     "Sid": "Freeze",
+     "Effect": "Deny",
+     "Action": "*",
+     "Resource": "*"
+    }
+   ]
+  },
+  {
+   "id": "no-s3-object-reads",
+   "policy_name": "sws-aws-platform-lockdown-no-s3-object-reads",
+   "name": "No S3 file reads",
+   "plain": "The role can no longer open any S3 file",
+   "statements": [
+    {
+     "Sid": "NoObjectReads",
+     "Effect": "Deny",
+     "Action": [
+      "s3:GetObject",
+      "s3:GetObjectVersion"
+     ],
+     "Resource": "*"
+    }
+   ]
+  },
+  {
+   "id": "no-log-reads",
+   "policy_name": "sws-aws-platform-lockdown-no-log-reads",
+   "name": "No log reads",
+   "plain": "The role can no longer read or search log lines",
+   "statements": [
+    {
+     "Sid": "NoLogReads",
+     "Effect": "Deny",
+     "Action": [
+      "logs:FilterLogEvents",
+      "logs:GetLogEvents",
+      "logs:StartQuery"
+     ],
+     "Resource": "*"
+    }
+   ]
+  },
+  {
+   "id": "no-dns-changes",
+   "policy_name": "sws-aws-platform-lockdown-no-dns-changes",
+   "name": "No DNS changes",
+   "plain": "The role can no longer create zones or change records",
+   "statements": [
+    {
+     "Sid": "NoDnsChanges",
+     "Effect": "Deny",
+     "Action": [
+      "route53:ChangeResourceRecordSets",
+      "route53:CreateHostedZone"
+     ],
+     "Resource": "*"
+    }
+   ]
+  },
+  {
+   "id": "no-s3-config-changes",
+   "policy_name": "sws-aws-platform-lockdown-no-s3-config-changes",
+   "name": "No S3 setting changes",
+   "plain": "The role can no longer change a bucket's CORS or any setting through Cloud Control",
+   "statements": [
+    {
+     "Sid": "NoBucketChanges",
+     "Effect": "Deny",
+     "Action": [
+      "s3:PutBucketCORS",
+      "cloudformation:UpdateResource"
+     ],
+     "Resource": "*"
+    }
+   ]
+  },
+  {
+   "id": "no-cost-reads",
+   "policy_name": "sws-aws-platform-lockdown-no-cost-reads",
+   "name": "No cost reads",
+   "plain": "The role can no longer call Cost Explorer (each call is charged)",
+   "statements": [
+    {
+     "Sid": "NoCostReads",
+     "Effect": "Deny",
+     "Action": [
+      "ce:*"
+     ],
+     "Resource": "*"
+    }
+   ]
+  },
+  {
+   "id": "no-lambda-config-reads",
+   "policy_name": "sws-aws-platform-lockdown-no-lambda-config-reads",
+   "name": "No Lambda configuration reads",
+   "plain": "The role can no longer read function configurations, which carry environment variables",
+   "statements": [
+    {
+     "Sid": "NoLambdaConfig",
+     "Effect": "Deny",
+     "Action": [
+      "lambda:GetFunctionConfiguration",
+      "lambda:ListFunctions",
+      "lambda:GetFunction"
+     ],
+     "Resource": "*"
+    }
+   ]
+  }
+ ],
+ "lockdown_packs_note": "Made in the console with the stack, deny-only (the checker refuses any Allow). roles-narrow may attach exactly these ARNs, so it can only narrow; only the console detaches one. A pack named like these but made outside the stack is never attachable: roles-narrow's condition lists exact ARNs, not a prefix.",
+ "lockdown_packs_editions": [
+  "v-next"
+ ]
+}

@@ -4,12 +4,11 @@
  "asked": "Dinis Cruz, 30 Nov 2026, in conductor.aws.a's session: \"create as many roles as they make sense, first focused on the area we are looking at (lambdas, vs s3 vs billing) then based on a particular use case ... I need to have a really understanding and visualisation of what each role can do (and what are the side effects of it)\"",
  "status": "Owned by iam.aws.a (P-IAM-003). From conductor.aws.a's draft (b460dda) at Dinis's word (30 Nov): roles by area, then by use case. status v3 = in template v3; later = deferred, with the reason. Nothing here is in the account. For security.aws.a to review.",
  "every_role": [
-  "Trusted only by the owner's Google sign-in on the site's OAuth client: the daily identity for reads, the change identity for reads and changes (identities.json). No browser identity holds any right that can widen a role",
-  "Carries its own permissions boundary, sws-aws-platform-boundary-<id>, made in the console and changeable by no browser role",
-  "Every boundary denies: creating any IAM thing, changing any trust, passing a role, changing or removing a boundary or policy version, writing or attaching policies (roles-narrow: only the deny-only lockdown packs), assuming any role, organizations and account actions, and every change set and stack write",
-  "Credentials: look roles last 1 hour and may be kept sealed for that hour; look-sensitive roles are got on a press, 900 s, never stored; change roles are got for one plan, 900 s, session name plan-<id>-s<step>, never stored",
-  "Every role, boundary, trust, role policy and lockdown pack is created and changed only by Dinis, in the AWS console, on stack sws-aws-platform. The browser can only narrow (roles-narrow) and use",
-  "Any role Dinis makes by hand in the console never carries a policy named sws-aws-platform-boundary-* (security.aws.a, 56225c3); roles-narrow's targets are also named by ARN, so such a role is out of reach twice over"
+  "Trusted only by the owner's Google sign-in (aud = the site's OAuth client, sub = the owner); roles-admin trusts a separate admin client, and its own sub (the owner's or a second identity)",
+  "Carries its own permissions boundary, sws-aws-platform-boundary-<id>, made in the console and changeable by no platform role. The boundary is the most the role may ever do, whatever its policies say",
+  "Every boundary denies: creating any IAM thing (iam:Create*, service-linked roles included), changing any role's trust, passing a role, changing or removing a boundary or policy version, assuming any role (sts:AssumeRole*), organizations and account actions, changing roles-admin, the console-only foundation stack, and change sets with a service role, an import, or any resource type other than AWS::IAM::RolePolicy",
+  "Credentials: look roles last 1 hour and may be kept in the page's sealed store for that hour; look-sensitive roles are got on a press, for 900 s, never stored; change roles are got for one plan, for 900 s, with the plan id in the session name, never stored. roles-admin is the same, on its own page and origin",
+  "Each look-sensitive and change role is cut down further by a session policy for the one bucket, log group or plan. Session policies are written by the page, so they are defence in depth: the boundary is the control"
  ],
  "risk_levels": {
   "look": "Reads only. Cannot change anything in the account.",
@@ -1017,7 +1016,7 @@
    "tabs": [
     "Plans"
    ],
-   "status": "console",
+   "status": "v3.2",
    "role_name": "sws-aws-platform-stack-update",
    "duration_seconds": 900,
    "stored": "never",
@@ -1148,15 +1147,14 @@
      }
     ]
    },
-   "note": "Planned for v3.2 at Dinis's word (30 Nov). security.aws.a (bde6165) agrees, with two conditions before it is built: (1) its own console-made service role, sws-aws-platform-cfn-stack, required as cloudformation:RoleArn (like roles-admin and cfn-roles), whose boundary allows only allowed_resource_types' actions and denies iam:*, lambda:InvokeFunction, sns:Publish and sts:*; the ResourceTypes deny stays a layer, the site's Transform and custom-resource refusal stays permanent; (2) the RolePolicy-only deny moves to roles-admin and cfn-roles, and every other boundary denies cloudformation:CreateChangeSet and ExecuteChangeSet outright (in v3.1 since 30 Nov 19:05). Built when the first non-IAM type enters stack sws-aws-platform. Escalation catalogue 0.4 names it an admin-tier holder acting only through its service role.",
-   "console_reason": "Dinis, 30 Nov (via conductor.aws.a): every IAM write that creates, widens or changes trust is done from his AWS console login (2FA, passkey), never from the browser. Stack changes are applied by Dinis in the console; no browser role is needed."
+   "note": "Planned for v3.2 at Dinis's word (30 Nov). security.aws.a (bde6165) agrees, with two conditions before it is built: (1) its own console-made service role, sws-aws-platform-cfn-stack, required as cloudformation:RoleArn (like roles-admin and cfn-roles), whose boundary allows only allowed_resource_types' actions and denies iam:*, lambda:InvokeFunction, sns:Publish and sts:*; the ResourceTypes deny stays a layer, the site's Transform and custom-resource refusal stays permanent; (2) the RolePolicy-only deny moves to roles-admin and cfn-roles, and every other boundary denies cloudformation:CreateChangeSet and ExecuteChangeSet outright (in v3.1 since 30 Nov 19:05). Built when the first non-IAM type enters stack sws-aws-platform. Escalation catalogue 0.4 names it an admin-tier holder acting only through its service role."
   },
   {
    "id": "cfn-stack",
    "area": "Stacks",
    "kind": "service",
    "risk": "admin",
-   "status": "console",
+   "status": "v3.2",
    "name": "CloudFormation's hands for stack-update",
    "plain": "Used only by CloudFormation, to make the non-IAM resources a stack-update change set names",
    "can": [
@@ -1174,314 +1172,12 @@
    "resources": "the allowed types' resources in stack sws-aws-platform",
    "tabs": [],
    "role_name": "sws-aws-platform-cfn-stack",
+   "boundary": "sws-aws-platform-boundary-cfn-stack",
    "duration_seconds": 3600,
    "stored": "never (not assumed by the page)",
    "statements": [],
    "trust": "service",
-   "note": "Planned with stack-update (v3.2, security.aws.a bde6165). Its statements are the allowed resource types' create, update and delete actions, named when the first type enters the stack. Trust: cloudformation.amazonaws.com with aws:SourceAccount and aws:SourceArn, as cfn-roles. Boundary: those actions, plus denies on iam:*, lambda:InvokeFunction, sns:Publish and sts:*, plus the common denies.",
-   "console_reason": "Dinis, 30 Nov (via conductor.aws.a): every IAM write that creates, widens or changes trust is done from his AWS console login (2FA, passkey), never from the browser. Only stack-update used it."
-  },
-  {
-   "id": "admin",
-   "area": "Roles",
-   "kind": "use case",
-   "risk": "admin",
-   "status": "v3",
-   "editions": [
-    "v1"
-   ],
-   "name": "Platform admin (v1 only)",
-   "plain": "Change the platform's roles and their boundaries through one approved change set: v1's only admin, removed at the lock-down",
-   "can": [
-    "Create, change or delete sws-aws-platform-* roles and their policies and boundaries, as a change set on stack sws-aws-platform",
-    "Every new role must carry a platform boundary"
-   ],
-   "cannot": [
-    "Change its own policy, boundary or trust",
-    "Pass a role, assume a role, or touch users, access keys, login profiles or identity providers",
-    "Call Lambda, SNS or SQS (so no custom resource or macro finds anything to run)",
-    "Touch any other stack, or any name outside sws-aws-platform-*",
-    "Remove a role's boundary (boto3.aws.a note 25: the boundary is pinned; changing it only to another platform boundary)"
-   ],
-   "side_effects": [
-    "It can create a role with any rights and any trust it writes: in effect account admin. Accepted by Dinis for v1 (R-029); IAM cannot close it, so the page gate and the alarms catch the mistake case",
-    "Every call it makes raises a high alarm; Home shows the last admin session",
-    "Removed by the lock-down (v-next), in one console update"
-   ],
-   "actions": [],
-   "resources": "stack sws-aws-platform; role/ and policy/sws-aws-platform-*",
-   "statements": [
-    {
-     "Sid": "ThePlatformStack",
-     "Effect": "Allow",
-     "Action": [
-      "cloudformation:DescribeStacks",
-      "cloudformation:DescribeStackEvents",
-      "cloudformation:GetTemplate",
-      "cloudformation:GetTemplateSummary",
-      "cloudformation:DescribeChangeSet",
-      "cloudformation:ExecuteChangeSet",
-      "cloudformation:DeleteChangeSet"
-     ],
-     "Resource": "arn:aws:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/sws-aws-platform/*"
-    },
-    {
-     "Sid": "ChangeSetsOfIamResourcesOnly",
-     "Effect": "Allow",
-     "Action": [
-      "cloudformation:CreateChangeSet"
-     ],
-     "Resource": "arn:aws:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/sws-aws-platform/*",
-     "Condition": {
-      "ForAllValues:StringEquals": {
-       "cloudformation:ResourceTypes": [
-        "AWS::IAM::Role",
-        "AWS::IAM::ManagedPolicy",
-        "AWS::IAM::RolePolicy"
-       ]
-      },
-      "Null": {
-       "cloudformation:ResourceTypes": "false",
-       "cloudformation:RoleArn": "true",
-       "cloudformation:ImportResourceTypes": "true"
-      }
-     }
-    },
-    {
-     "Sid": "Validate",
-     "Effect": "Allow",
-     "Action": [
-      "cloudformation:ValidateTemplate"
-     ],
-     "Resource": "*"
-    },
-    {
-     "Sid": "NewRolesAndBoundariesAreBounded",
-     "Effect": "Allow",
-     "Action": [
-      "iam:CreateRole",
-      "iam:PutRolePermissionsBoundary"
-     ],
-     "Resource": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-*",
-     "Condition": {
-      "ForAnyValue:StringEquals": {
-       "aws:CalledVia": "cloudformation.amazonaws.com"
-      },
-      "ArnLike": {
-       "iam:PermissionsBoundary": "arn:aws:iam::${AWS::AccountId}:policy/sws-aws-platform-boundary-*"
-      }
-     }
-    },
-    {
-     "Sid": "PlatformRoles",
-     "Effect": "Allow",
-     "Action": [
-      "iam:DeleteRole",
-      "iam:GetRole",
-      "iam:ListRolePolicies",
-      "iam:ListAttachedRolePolicies",
-      "iam:ListRoleTags",
-      "iam:GetRolePolicy",
-      "iam:PutRolePolicy",
-      "iam:DeleteRolePolicy",
-      "iam:DetachRolePolicy",
-      "iam:UpdateRole",
-      "iam:UpdateRoleDescription",
-      "iam:UpdateAssumeRolePolicy",
-      "iam:TagRole",
-      "iam:UntagRole"
-     ],
-     "Resource": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-*",
-     "Condition": {
-      "ForAnyValue:StringEquals": {
-       "aws:CalledVia": "cloudformation.amazonaws.com"
-      }
-     }
-    },
-    {
-     "Sid": "PlatformPolicies",
-     "Effect": "Allow",
-     "Action": [
-      "iam:CreatePolicy",
-      "iam:CreatePolicyVersion",
-      "iam:DeletePolicyVersion",
-      "iam:DeletePolicy",
-      "iam:GetPolicy",
-      "iam:ListPolicyVersions",
-      "iam:ListEntitiesForPolicy"
-     ],
-     "Resource": "arn:aws:iam::${AWS::AccountId}:policy/sws-aws-platform-*",
-     "Condition": {
-      "ForAnyValue:StringEquals": {
-       "aws:CalledVia": "cloudformation.amazonaws.com"
-      }
-     }
-    }
-   ],
-   "session_policy_words": "limited to: change set <changeset> on stack sws-aws-platform, the roles and policies the plan names",
-   "session_policy": {
-    "Version": "2012-10-17",
-    "Statement": [
-     {
-      "Effect": "Allow",
-      "Action": [
-       "cloudformation:CreateChangeSet",
-       "cloudformation:ExecuteChangeSet",
-       "cloudformation:DescribeChangeSet",
-       "cloudformation:DeleteChangeSet"
-      ],
-      "Resource": "arn:aws:cloudformation:<region>:<account>:stack/sws-aws-platform/*",
-      "Condition": {
-       "StringEquals": {
-        "cloudformation:ChangeSetName": "<changeset>"
-       }
-      }
-     },
-     {
-      "Effect": "Allow",
-      "Action": [
-       "cloudformation:DescribeStacks",
-       "cloudformation:DescribeStackEvents",
-       "cloudformation:GetTemplate",
-       "cloudformation:GetTemplateSummary",
-       "cloudformation:ValidateTemplate"
-      ],
-      "Resource": "*"
-     },
-     {
-      "Effect": "Allow",
-      "Action": [
-       "iam:CreatePolicy",
-       "iam:CreatePolicyVersion",
-       "iam:CreateRole",
-       "iam:DeletePolicy",
-       "iam:DeletePolicyVersion",
-       "iam:DeleteRole",
-       "iam:DeleteRolePolicy",
-       "iam:DetachRolePolicy",
-       "iam:GetPolicy",
-       "iam:GetRole",
-       "iam:GetRolePolicy",
-       "iam:ListAttachedRolePolicies",
-       "iam:ListEntitiesForPolicy",
-       "iam:ListPolicyVersions",
-       "iam:ListRolePolicies",
-       "iam:ListRoleTags",
-       "iam:PutRolePermissionsBoundary",
-       "iam:PutRolePolicy",
-       "iam:TagRole",
-       "iam:UntagRole",
-       "iam:UpdateAssumeRolePolicy",
-       "iam:UpdateRole",
-       "iam:UpdateRoleDescription"
-      ],
-      "Resource": [
-       "arn:aws:iam::<account>:role/sws-aws-platform-*",
-       "arn:aws:iam::<account>:policy/sws-aws-platform-*"
-      ]
-     }
-    ]
-   },
-   "note": "P-IAM-004 (web-only v1), agreed by security.aws.a with conditions: a page gate runs the check on the exact template before every admin CreateChangeSet (refuses any boundary granting a catalogue grant action beyond admin's own list, any trust other than accounts.google.com with the stack's client and sub parameters, any role or boundary name not in the catalogue, and any change to admin's own policy or boundary); its boundary denies lambda:*, sns:* and sqs:*; P1 to P3 in one sitting; Google Advanced Protection on the admin identity before P2; every admin call a high alarm. Its policy lives with its role in the stack and it cannot change it.",
-   "role_name": "sws-aws-platform-admin",
-   "boundary": "sws-aws-platform-boundary-admin",
-   "duration_seconds": 900,
-   "stored": "never"
-  },
-  {
-   "id": "roles-narrow",
-   "area": "Roles",
-   "kind": "use case",
-   "risk": "change",
-   "status": "v3",
-   "name": "Lock down a role",
-   "plain": "Attach a console-made, deny-only lockdown pack to one platform role: it can only narrow, and only the console undoes it",
-   "can": [
-    "Attach one of the lockdown packs to one sws-aws-platform-* role that carries its platform boundary, taking rights away"
-   ],
-   "cannot": [
-    "Detach a pack: only Dinis, in the console, gives rights back",
-    "Give any role a right it does not already have",
-    "Attach any policy other than the named lockdown packs",
-    "Touch a role without a platform boundary, a console-only role, or itself",
-    "Write, version or create any policy, change any trust or boundary"
-   ],
-   "side_effects": [
-    "A pack takes effect at once for new requests by that role, including sessions already running",
-    "Only the console removes a pack",
-    "At most 20 managed policies may be attached to a role by default, raisable to 25 (IAM quotas page, via boto3.aws.a note 24); with seven packs this is not a practical limit",
-    "The freeze pack stops a role completely until Dinis removes it in the console",
-    "A lockdown lives outside the stack: if a console update replaces a role (a new RoleName, Path or logical ID), the new role comes back without its packs. The page re-reads the packs after every stack update and warns before an update whose change set shows a role Replacement (boto3.aws.a note 24)"
-   ],
-   "actions": [
-    "iam:AttachRolePolicy"
-   ],
-   "resources": "the named everyday roles (every v3 role except roles-narrow), each carrying its platform boundary; only the lockdown pack ARNs (iam:PolicyARN)",
-   "statements": [
-    {
-     "Sid": "OnlyLockdownPacksOnBoundedRoles",
-     "Effect": "Allow",
-     "Action": [
-      "iam:AttachRolePolicy"
-     ],
-     "Resource": [
-      "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-read-billing",
-      "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-read-s3-list",
-      "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-read-s3-objects",
-      "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-read-lambda",
-      "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-read-cloudfront",
-      "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-read-dns",
-      "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-read-stacks",
-      "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-read-iam",
-      "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-read-activity",
-      "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-read-logs",
-      "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-dns-edit-records",
-      "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-dns-create-zone",
-      "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-s3-set-cors"
-     ],
-     "Condition": {
-      "ArnEquals": {
-       "iam:PolicyARN": [
-        "arn:aws:iam::${AWS::AccountId}:policy/sws-aws-platform-lockdown-freeze",
-        "arn:aws:iam::${AWS::AccountId}:policy/sws-aws-platform-lockdown-no-s3-object-reads",
-        "arn:aws:iam::${AWS::AccountId}:policy/sws-aws-platform-lockdown-no-log-reads",
-        "arn:aws:iam::${AWS::AccountId}:policy/sws-aws-platform-lockdown-no-dns-changes",
-        "arn:aws:iam::${AWS::AccountId}:policy/sws-aws-platform-lockdown-no-s3-config-changes",
-        "arn:aws:iam::${AWS::AccountId}:policy/sws-aws-platform-lockdown-no-cost-reads",
-        "arn:aws:iam::${AWS::AccountId}:policy/sws-aws-platform-lockdown-no-lambda-config-reads"
-       ]
-      },
-      "ArnLike": {
-       "iam:PermissionsBoundary": "arn:aws:iam::${AWS::AccountId}:policy/sws-aws-platform-boundary-*"
-      }
-     }
-    }
-   ],
-   "use_case": "Take a right away from a role quickly, without the console; restore it the same way",
-   "session_policy_words": "limited to: attach pack <pack> to role <role>",
-   "session_policy": {
-    "Version": "2012-10-17",
-    "Statement": [
-     {
-      "Effect": "Allow",
-      "Action": "iam:AttachRolePolicy",
-      "Resource": "arn:aws:iam::<account>:role/sws-aws-platform-<role>",
-      "Condition": {
-       "ArnEquals": {
-        "iam:PolicyARN": "arn:aws:iam::<account>:policy/sws-aws-platform-lockdown-<pack>"
-       }
-      }
-     }
-    ]
-   },
-   "note": "Proposal for Dinis to choose. Attach-only, at security.aws.a's condition (catalogue 0.5, cbe70d3): detaching a deny gives rights back, so it is a grant edge and stays console-only. Targets only roles carrying a platform boundary (iam:PermissionsBoundary), never itself; packs live in the console stack and are proven deny-only by the checker. iam:PolicyARN and iam:PermissionsBoundary on AttachRolePolicy are in the Service Authorization Reference data (parliament 1.6.4); Both confirmed on the live Service Authorization Reference (boto3.aws.a, note 24 addendum, b1c698f); both are ARN-type, so they use Arn operators. CloudTrail: AttachRolePolicy is an IAM management event (cloudtrail.aws.a maps it). Targets are the named everyday roles, not a wildcard (security.aws.a, review of 842cb96), so console-only roles are out of reach by name as well as by boundary. If a console stack update would strip an out-of-stack lockdown, the page warns Dinis before he applies it (security.aws.a).",
-   "role_name": "sws-aws-platform-roles-narrow",
-   "boundary": "sws-aws-platform-boundary-roles-narrow",
-   "duration_seconds": 900,
-   "stored": "never",
-   "editions": [
-    "v-next"
-   ]
+   "note": "Planned with stack-update (v3.2, security.aws.a bde6165). Its statements are the allowed resource types' create, update and delete actions, named when the first type enters the stack. Trust: cloudformation.amazonaws.com with aws:SourceAccount and aws:SourceArn, as cfn-roles. Boundary: those actions, plus denies on iam:*, lambda:InvokeFunction, sns:Publish and sts:*, plus the common denies."
   },
   {
    "id": "roles-admin",
@@ -1521,7 +1217,7 @@
    "tabs": [
     "Access and IAM (admin page only)"
    ],
-   "status": "console",
+   "status": "v3",
    "plain": "Change what the other roles may do, never past each role's boundary",
    "statements": [
     {
@@ -1642,17 +1338,17 @@
     ]
    },
    "role_name": "sws-aws-platform-roles-admin",
+   "boundary": "sws-aws-platform-boundary-roles-admin",
    "duration_seconds": 900,
    "stored": "never",
-   "note": "v3.1 (security.aws.a accepted, 4d06091): roles-admin holds no IAM write. CloudFormation runs its change sets as sws-aws-platform-cfn-roles, which can only Put, Get and DeleteRolePolicy on everyday roles. The site refuses, permanently, any roles-admin template with a Transform or a resource other than AWS::IAM::RolePolicy: a macro already in the account runs its own Lambda with its own rights, and no IAM key names transforms.",
-   "console_reason": "Dinis, 30 Nov (via conductor.aws.a): every IAM write that creates, widens or changes trust is done from his AWS console login (2FA, passkey), never from the browser. Changing what a role may do is now a console act on stack sws-aws-platform; no browser role holds an IAM write that can widen."
+   "note": "v3.1 (security.aws.a accepted, 4d06091): roles-admin holds no IAM write. CloudFormation runs its change sets as sws-aws-platform-cfn-roles, which can only Put, Get and DeleteRolePolicy on everyday roles. The site refuses, permanently, any roles-admin template with a Transform or a resource other than AWS::IAM::RolePolicy: a macro already in the account runs its own Lambda with its own rights, and no IAM key names transforms."
   },
   {
    "id": "cfn-roles",
    "area": "Roles",
    "kind": "service",
    "risk": "admin",
-   "status": "console",
+   "status": "v3",
    "name": "CloudFormation's hands for roles-admin",
    "plain": "Used only by CloudFormation, to write the role policies a roles-admin change set names",
    "can": [
@@ -1674,6 +1370,7 @@
    "resources": "role/sws-aws-platform-* carrying a sws-aws-platform-boundary-*, except roles-admin and itself",
    "tabs": [],
    "role_name": "sws-aws-platform-cfn-roles",
+   "boundary": "sws-aws-platform-boundary-cfn-roles",
    "duration_seconds": 3600,
    "stored": "never (not assumed by the page)",
    "statements": [
@@ -1694,131 +1391,7 @@
     }
    ],
    "trust": "service",
-   "note": "The trust names cloudformation.amazonaws.com with aws:SourceAccount and aws:SourceArn (security.aws.a's confused-deputy guard). boto3.aws.a note 09: those keys are documented for registry roles and StackSets, not for a stack's service role, and the trust fails closed if they are not sent. The real-account test stack confirms it; if they are not sent, roles-admin cannot run, which is safe and recoverable in the console. security.aws.a's ruling (30 Nov): keep both keys for the test stack; if CloudFormation does not send them for a stack's service role, drop them without a further review, and record the result here.",
-   "console_reason": "Dinis, 30 Nov (via conductor.aws.a): every IAM write that creates, widens or changes trust is done from his AWS console login (2FA, passkey), never from the browser. Only roles-admin's change sets used it; with roles-admin gone from the browser, it has no use."
+   "note": "The trust names cloudformation.amazonaws.com with aws:SourceAccount and aws:SourceArn (security.aws.a's confused-deputy guard). boto3.aws.a note 09: those keys are documented for registry roles and StackSets, not for a stack's service role, and the trust fails closed if they are not sent. The real-account test stack confirms it; if they are not sent, roles-admin cannot run, which is safe and recoverable in the console. security.aws.a's ruling (30 Nov): keep both keys for the test stack; if CloudFormation does not send them for a stack's service role, drop them without a further review, and record the result here."
   }
- ],
- "lockdown_packs": [
-  {
-   "id": "freeze",
-   "policy_name": "sws-aws-platform-lockdown-freeze",
-   "name": "Freeze this role",
-   "plain": "The role can do nothing at all until the pack is detached (or the console removes it)",
-   "statements": [
-    {
-     "Sid": "Freeze",
-     "Effect": "Deny",
-     "Action": "*",
-     "Resource": "*"
-    }
-   ]
-  },
-  {
-   "id": "no-s3-object-reads",
-   "policy_name": "sws-aws-platform-lockdown-no-s3-object-reads",
-   "name": "No S3 file reads",
-   "plain": "The role can no longer open any S3 file",
-   "statements": [
-    {
-     "Sid": "NoObjectReads",
-     "Effect": "Deny",
-     "Action": [
-      "s3:GetObject",
-      "s3:GetObjectVersion"
-     ],
-     "Resource": "*"
-    }
-   ]
-  },
-  {
-   "id": "no-log-reads",
-   "policy_name": "sws-aws-platform-lockdown-no-log-reads",
-   "name": "No log reads",
-   "plain": "The role can no longer read or search log lines",
-   "statements": [
-    {
-     "Sid": "NoLogReads",
-     "Effect": "Deny",
-     "Action": [
-      "logs:FilterLogEvents",
-      "logs:GetLogEvents",
-      "logs:StartQuery"
-     ],
-     "Resource": "*"
-    }
-   ]
-  },
-  {
-   "id": "no-dns-changes",
-   "policy_name": "sws-aws-platform-lockdown-no-dns-changes",
-   "name": "No DNS changes",
-   "plain": "The role can no longer create zones or change records",
-   "statements": [
-    {
-     "Sid": "NoDnsChanges",
-     "Effect": "Deny",
-     "Action": [
-      "route53:ChangeResourceRecordSets",
-      "route53:CreateHostedZone"
-     ],
-     "Resource": "*"
-    }
-   ]
-  },
-  {
-   "id": "no-s3-config-changes",
-   "policy_name": "sws-aws-platform-lockdown-no-s3-config-changes",
-   "name": "No S3 setting changes",
-   "plain": "The role can no longer change a bucket's CORS or any setting through Cloud Control",
-   "statements": [
-    {
-     "Sid": "NoBucketChanges",
-     "Effect": "Deny",
-     "Action": [
-      "s3:PutBucketCORS",
-      "cloudformation:UpdateResource"
-     ],
-     "Resource": "*"
-    }
-   ]
-  },
-  {
-   "id": "no-cost-reads",
-   "policy_name": "sws-aws-platform-lockdown-no-cost-reads",
-   "name": "No cost reads",
-   "plain": "The role can no longer call Cost Explorer (each call is charged)",
-   "statements": [
-    {
-     "Sid": "NoCostReads",
-     "Effect": "Deny",
-     "Action": [
-      "ce:*"
-     ],
-     "Resource": "*"
-    }
-   ]
-  },
-  {
-   "id": "no-lambda-config-reads",
-   "policy_name": "sws-aws-platform-lockdown-no-lambda-config-reads",
-   "name": "No Lambda configuration reads",
-   "plain": "The role can no longer read function configurations, which carry environment variables",
-   "statements": [
-    {
-     "Sid": "NoLambdaConfig",
-     "Effect": "Deny",
-     "Action": [
-      "lambda:GetFunctionConfiguration",
-      "lambda:ListFunctions",
-      "lambda:GetFunction"
-     ],
-     "Resource": "*"
-    }
-   ]
-  }
- ],
- "lockdown_packs_note": "Made in the console with the stack, deny-only (the checker refuses any Allow). roles-narrow may attach exactly these ARNs, so it can only narrow; only the console detaches one. A pack named like these but made outside the stack is never attachable: roles-narrow's condition lists exact ARNs, not a prefix.",
- "lockdown_packs_editions": [
-  "v-next"
  ]
 }

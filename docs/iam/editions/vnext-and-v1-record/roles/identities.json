@@ -1,0 +1,65 @@
+{
+ "v": 1,
+ "title": "Who may sign in as which roles (P-IAM-003 identity map)",
+ "status": "Proposal by iam.aws.a for security.aws.a's review, from Dinis's direction (30 Nov, via conductor.aws.a): several Google identities, all with 2FA, one used only rarely for admin. Each identity's Google subject ('sub') is a parameter of the console-only foundation stack, entered there; no sub is written in this repository. Enrolling or removing someone is a console change to that stack. Revised 30 Nov 19:20: the admin identity and admin client are gone (Dinis: IAM changes from the AWS console only).",
+ "clients": {
+  "everyday": "GoogleClientId",
+  "admin": "AdminClientId"
+ },
+ "identities": [
+  {
+   "name": "daily",
+   "parameter": "DailySub",
+   "client": "everyday",
+   "tiers": [
+    "look",
+    "look-sensitive"
+   ],
+   "plain": "The identity Dinis signs in with every day: reads only, sensitive reads on a press."
+  },
+  {
+   "name": "change",
+   "parameter": "ChangeSub",
+   "client": "everyday",
+   "tiers": [
+    "look",
+    "look-sensitive",
+    "change",
+    "change-wide"
+   ],
+   "plain": "Used to approve a change plan. Holds the reads too, so one sign-in runs a whole plan (read, change, read back)."
+  },
+  {
+   "name": "admin",
+   "parameter": "AdminSub",
+   "client": "admin",
+   "tiers": [
+    "admin"
+   ],
+   "editions": [
+    "v1"
+   ],
+   "plain": "v1 only: the separate admin Google identity (with Advanced Protection), on its own client, for sws-aws-platform-admin. Gone at the lock-down."
+  }
+ ],
+ "rules": [
+  "DailySub and ChangeSub may be the same sub until Dinis moves to separate identities; the page shows a notice in the wallet while they are (security.aws.a, bde6165)."
+ ],
+ "enrolment": {
+  "how": "A new person or agent with its own Google identity is one more entry here, with a new parameter and either tiers or an explicit list of roles. build_v3.py adds the parameter and the sub to exactly those roles' trust. Dinis applies the foundation stack in the console with the new sub. Removing someone is the reverse.",
+  "example_not_built": {
+   "name": "agent-billing",
+   "parameter": "AgentBillingSub",
+   "client": "everyday",
+   "roles": [
+    "read-billing"
+   ],
+   "plain": "An example only (not built): an agent with its own Google identity that may read costs and nothing else."
+  },
+  "limits": [
+   "A grant is never wider than the owner's own behaviour of that id (security.aws.a, 363e026).",
+   "An agent needs its own Google identity (its own sub); sharing Dinis's is never enrolment.",
+   "Google's ID token lasts about an hour, so a new token per hour is needed whatever the role's duration."
+  ]
+ }
+}

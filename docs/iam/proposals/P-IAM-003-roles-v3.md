@@ -336,3 +336,51 @@ The checker covers each condition. Three more injected faults are caught: roles-
 - R-029 goes to Low once template-v3 is applied and the old change role is gone (security.aws.a).
 
 **boto3.aws.a, note 24 addendum (b1c698f):** `iam:PolicyARN` and `iam:PermissionsBoundary` on AttachRolePolicy are confirmed on the live Service Authorization Reference. Both are ARN-type, so roles-narrow's conditions now use `ArnLike` and `ArnNotLike` on the boundary key (they used StringLike before). security.aws.a's last two open items on the console-only revision are closed.
+
+## Dinis chose option A, 30 Nov about 23:15 UTC: one console apply of v3.1, then the website
+
+(Relayed by conductor.aws.a: "A" to the A, B or C question.)
+
+**What Dinis applies is v3.1**, as agreed by security.aws.a (f4950bf, bde6165), restored to docs/iam/roles/, docs/iam/behaviours/ and docs/iam/check_boundary_v3.py:
+- **foundation.json:** stack sws-aws-platform-foundation, applied in the console once. It holds every boundary, the 15 roles with trust (daily, change and admin identities), roles-admin's and cfn-roles' own policies, and now the admin-use alarm.
+- **platform.json:** stack sws-aws-platform. Each everyday role's policy, changed from the site afterwards by roles-admin, as cfn-roles.
+
+Later work, console-only v-next (b81f757) and the P-IAM-004 web-only record, is kept unchanged under docs/iam/editions/.
+
+**The admin-use alarm** (security.aws.a, for A), in foundation.json:
+- an EventBridge rule, sws-aws-platform-admin-use, on CloudTrail's AssumeRoleWithWebIdentity into sws-aws-platform-roles-admin;
+- an SNS topic with one email subscription, which Dinis confirms once;
+- a topic policy that lets only that rule publish;
+- no IAM role and no PassRole.
+
+Two points for boto3.aws.a before the apply:
+- (a) The event reaches EventBridge in the region of the STS endpoint the page calls. The global sts.amazonaws.com lands in us-east-1. So either the page calls the regional STS endpoint of the stack's region, or the foundation stack goes in us-east-1.
+- (b) Whether EventBridge receives AssumeRoleWithWebIdentity (a CloudTrail management event) without a trail.
+
+**Console parameters for aws.c's guide, foundation stack:**
+
+| Parameter | What |
+|---|---|
+| GoogleClientId | the site's OAuth client ID |
+| AdminClientId | the roles-admin page's own OAuth client ID; must differ (a Rule) |
+| DailySub | the daily Google identity's subject |
+| ChangeSub | the change identity's subject (may equal DailySub for now; the wallet notes it) |
+| AdminSub | the admin identity's subject; must differ from both (a Rule); Advanced Protection on before the apply |
+| AlarmEmail | where the admin-use email goes |
+
+The platform stack has no parameters: its RolePolicies name the roles.
+
+**Security's items for A:**
+- the everyday boundaries deny change sets (NeverChangeSets, in since f4950bf);
+- roles-admin's change sets only of AWS::IAM::RolePolicy, run as cfn-roles;
+- the admin-use alarm (above);
+- Advanced Protection on the admin identity before the apply (Dinis).
+
+**The CI step for aws.c (v3.1):**
+```
+pip install cfn-lint==1.61.0
+python3 -I docs/iam/roles/build_v3.py
+git diff --exit-code docs/iam/roles/foundation.json docs/iam/roles/platform.json
+cfn-lint docs/iam/roles/foundation.json docs/iam/roles/platform.json
+python3 -I docs/iam/check_boundary_v3.py docs/iam/roles/foundation.json docs/iam/roles/platform.json docs/iam/roles/catalogue.json
+```

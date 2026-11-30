@@ -1,25 +1,19 @@
 #!/usr/bin/env python3
-"""Build template v3 from docs/iam/roles/catalogue.json and identities.json (P-IAM-003, revised 30 Nov 19:20).
+"""Build template v3's two drafts from docs/iam/roles/catalogue.json (P-IAM-003). No AWS call.
 
-Dinis, 30 Nov: every IAM write that creates, widens or changes trust is done from his AWS console login, never from
-the browser. So there is one template, for stack sws-aws-platform, applied by him in the console only:
-  - one boundary per browser role (its statements plus the common denies);
-  - each browser role, trusted by the identities in identities.json, with its boundary;
-  - each role's policy as an AWS::IAM::RolePolicy (the same statements as its boundary);
-  - the lockdown packs: deny-only managed policies that roles-narrow may attach, and nothing else may.
-No browser role can write a policy, change a trust, pass a role or run a change set.
+  foundation.json  stack sws-aws-platform-foundation, console only: one boundary per role (its statements plus the
+                   common denies), each role with trust and boundary, roles-admin's own policy.
+  platform.json    stack sws-aws-platform, changed by roles-admin from the site: one AWS::IAM::RolePolicy per
+                   everyday role, the same statements as its boundary (so the role starts at its full slice).
 
-Usage: python3 -I docs/iam/roles/build_v3.py [--web-v1 | --v-next]
-  With no switch, writes both: template-v1.json (P-IAM-004, web-only v1: everyday roles plus sws-aws-platform-admin)
-  and template-v3.json (P-IAM-003, v-next: everyday roles plus roles-narrow and the lockdown packs).
-Then:  python3 -I docs/iam/check_boundary_v3.py docs/iam/roles/template-v3.json docs/iam/roles/catalogue.json
+Usage: python3 -I docs/iam/roles/build_v3.py   (writes both files beside the catalogue)
+Then:  python3 -I docs/iam/check_boundary_v3.py docs/iam/roles/foundation.json docs/iam/roles/platform.json
 Written by iam.aws.a, 30 Nov 2026.
 """
 import json, os, re
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 A = "${AWS::AccountId}"
-NARROW = "roles-narrow"
 
 def sub(o):
     """Wrap every string that names a pseudo parameter in Fn::Sub."""
@@ -30,62 +24,68 @@ def sub(o):
 
 def logical(role_id): return "".join(p.capitalize() for p in re.split(r"[-.]", role_id))
 
-IAM_WRITES = ["iam:Create*", "iam:DeleteRole", "iam:UpdateRole", "iam:UpdateAssumeRolePolicy", "iam:PassRole",
-              "iam:PutRolePermissionsBoundary", "iam:DeleteRolePermissionsBoundary", "iam:AttachRolePolicy",
-              "iam:DetachRolePolicy", "iam:PutRolePolicy", "iam:DeleteRolePolicy", "iam:DeletePolicy",
-              "iam:DeletePolicyVersion", "iam:SetDefaultPolicyVersion", "iam:AddClientIDToOpenIDConnectProvider",
-              "iam:UpdateOpenIDConnectProviderThumbprint", "organizations:*", "account:*"]
-
-def denies_for(role_id, pack_arns):
-    writes = [a for a in IAM_WRITES if not (role_id == NARROW and a == "iam:AttachRolePolicy")]  # attach-only (security.aws.a)
-    out = [
-        {"Sid": "NeverWidenOrTrust", "Effect": "Deny", "Action": writes, "Resource": "*"},
-        {"Sid": "NeverAssumeRoles", "Effect": "Deny", "Action": "sts:AssumeRole*", "Resource": "*"},
-        {"Sid": "NeverChangeSets", "Effect": "Deny", "Resource": "*",
-         "Action": ["cloudformation:CreateChangeSet", "cloudformation:ExecuteChangeSet", "cloudformation:CreateStack",
-                    "cloudformation:UpdateStack", "cloudformation:DeleteStack"]},
-        {"Sid": "NeverTouchRolesNarrow", "Effect": "Deny", "Action": ["iam:AttachRolePolicy", "iam:DetachRolePolicy"],
-         "Resource": f"arn:aws:iam::{A}:role/sws-aws-platform-{NARROW}"},
-    ]
-    if role_id == NARROW:  # its one exception: only the lockdown packs, by exact ARN
-        out.append({"Sid": "DenyAnyOtherPolicy", "Effect": "Deny", "Action": ["iam:AttachRolePolicy"],
-                    "Resource": "*", "Condition": {"ArnNotEquals": {"iam:PolicyARN": pack_arns}}})
-        out.append({"Sid": "NeverWithoutAPolicyArn", "Effect": "Deny", "Action": ["iam:AttachRolePolicy"],
-                    "Resource": "*", "Condition": {"Null": {"iam:PolicyARN": "true"}}})
-        out.append({"Sid": "OnlyBoundedRoles", "Effect": "Deny", "Action": ["iam:AttachRolePolicy"], "Resource": "*",
-                    "Condition": {"ArnNotLike": {"iam:PermissionsBoundary": f"arn:aws:iam::{A}:policy/sws-aws-platform-boundary-*"}}})
-        out.append({"Sid": "NeverUnboundedRoles", "Effect": "Deny", "Action": ["iam:AttachRolePolicy"], "Resource": "*",
-                    "Condition": {"Null": {"iam:PermissionsBoundary": "true"}}})
-    return out
-
-ADMIN = "admin"
-ADMIN_DENIES = [  # P-IAM-004 and security.aws.a's conditions: v1's admin cannot widen itself or reach code
-    {"Sid": "NeverItsOwnBoundary", "Effect": "Deny", "Resource": f"arn:aws:iam::{A}:policy/sws-aws-platform-boundary-admin",
-     "Action": ["iam:CreatePolicyVersion", "iam:DeletePolicyVersion", "iam:DeletePolicy", "iam:SetDefaultPolicyVersion"]},
-    {"Sid": "NeverItself", "Effect": "Deny", "Resource": f"arn:aws:iam::{A}:role/sws-aws-platform-admin",
-     "Action": ["iam:PutRolePolicy", "iam:DeleteRolePolicy", "iam:PutRolePermissionsBoundary", "iam:DeleteRolePermissionsBoundary",
-                "iam:UpdateAssumeRolePolicy", "iam:DeleteRole", "iam:AttachRolePolicy", "iam:DetachRolePolicy"]},
-    {"Sid": "NeverPeopleKeysProvidersOrPassing", "Effect": "Deny", "Resource": "*",
-     "Action": ["iam:PassRole", "iam:AttachRolePolicy", "iam:DeleteRolePermissionsBoundary", "iam:SetDefaultPolicyVersion", "iam:CreateServiceLinkedRole",
-                "iam:*User*", "iam:*AccessKey*", "iam:*LoginProfile*", "iam:*OpenIDConnectProvider*", "iam:*SAMLProvider*",
-                "iam:*Group*", "iam:*InstanceProfile*", "organizations:*", "account:*"]},
+COMMON_DENIES = [
+    {"Sid": "NeverIdentityOrTheCap", "Effect": "Deny", "Resource": "*",
+     "Action": ["iam:Create*", "iam:DeleteRole", "iam:UpdateRole", "iam:UpdateAssumeRolePolicy", "iam:PassRole",
+                "iam:PutRolePermissionsBoundary", "iam:DeleteRolePermissionsBoundary", "iam:AttachRolePolicy",
+                "iam:DetachRolePolicy", "iam:DeletePolicy", "iam:DeletePolicyVersion", "iam:SetDefaultPolicyVersion",
+                "iam:AddClientIDToOpenIDConnectProvider", "iam:UpdateOpenIDConnectProviderThumbprint",
+                "organizations:*", "account:*"]},
     {"Sid": "NeverAssumeRoles", "Effect": "Deny", "Action": "sts:AssumeRole*", "Resource": "*"},
-    {"Sid": "OnlyPlatformBoundaries", "Effect": "Deny", "Action": ["iam:CreateRole", "iam:PutRolePermissionsBoundary"], "Resource": "*",
-     "Condition": {"ArnNotLike": {"iam:PermissionsBoundary": f"arn:aws:iam::{A}:policy/sws-aws-platform-boundary-*"}}},
-    {"Sid": "NeverWithoutABoundary", "Effect": "Deny", "Action": ["iam:CreateRole", "iam:PutRolePermissionsBoundary"], "Resource": "*",
-     "Condition": {"Null": {"iam:PermissionsBoundary": "true"}}},
-    {"Sid": "NeverCode", "Effect": "Deny", "Action": ["lambda:*", "sns:*", "sqs:*"], "Resource": "*"},
-    {"Sid": "OnlyThePlatformStack", "Effect": "Deny", "Action": ["cloudformation:CreateChangeSet", "cloudformation:ExecuteChangeSet"],
-     "NotResource": "arn:aws:cloudformation:${AWS::Region}:" + A + ":stack/sws-aws-platform/*"},
-    {"Sid": "NeverStackCalls", "Effect": "Deny", "Resource": "*",
-     "Action": ["cloudformation:CreateStack", "cloudformation:UpdateStack", "cloudformation:DeleteStack"]},
+    {"Sid": "NeverRolesAdminItself", "Effect": "Deny", "Action": ["iam:PutRolePolicy", "iam:DeleteRolePolicy"],
+     "Resource": [f"arn:aws:iam::{A}:role/sws-aws-platform-roles-admin", f"arn:aws:iam::{A}:role/sws-aws-platform-cfn-roles"]},
+    {"Sid": "NeverTheFoundationStack", "Effect": "Deny", "Action": "cloudformation:*",
+     "Resource": "arn:aws:cloudformation:${AWS::Region}:" + A + ":stack/sws-aws-platform-foundation/*"},
+    {"Sid": "NeverChangeSetsWithAServiceRole", "Effect": "Deny", "Action": "cloudformation:CreateChangeSet",
+     "Resource": "*", "Condition": {"Null": {"cloudformation:RoleArn": "false"}}},
+    {"Sid": "NeverImports", "Effect": "Deny", "Action": "cloudformation:CreateChangeSet",
+     "Resource": "*", "Condition": {"Null": {"cloudformation:ImportResourceTypes": "false"}}},
+    {"Sid": "NeverChangeSetsBeyondRolePolicies", "Effect": "Deny", "Action": "cloudformation:CreateChangeSet",
+     "Resource": "*", "Condition": {"ForAnyValue:StringNotEquals": {"cloudformation:ResourceTypes": ["AWS::IAM::RolePolicy"]}}},
+    {"Sid": "NeverChangeSetsWithoutResourceTypes", "Effect": "Deny", "Action": "cloudformation:CreateChangeSet",
+     "Resource": "*", "Condition": {"Null": {"cloudformation:ResourceTypes": "true"}}},
 ]
 
+CFN_ROLE = f"arn:aws:iam::{A}:role/sws-aws-platform-cfn-roles"
+THREE = ["iam:PutRolePolicy", "iam:GetRolePolicy", "iam:DeleteRolePolicy"]
+CHANGE_SET_ROLES = {"roles-admin", "stack-update"}  # stack-update: v3.2, not built yet
+
+def denies_for(role_id):
+    """The common denies, with roles-admin's one exception: it may pass the service role, to CloudFormation only,
+    and its change sets must name it. cfn-roles also denies everything but its three actions (security.aws.a v3.1)."""
+    out = []
+    for d in COMMON_DENIES:
+        d = json.loads(json.dumps(d))
+        if role_id == "roles-admin" and d["Sid"] == "NeverIdentityOrTheCap":
+            d["Action"] = [a for a in d["Action"] if a != "iam:PassRole"]
+        if role_id == "roles-admin" and d["Sid"] == "NeverChangeSetsWithAServiceRole":
+            out.append({"Sid": "NeverPassAnyOtherRole", "Effect": "Deny", "Action": "iam:PassRole", "NotResource": CFN_ROLE})
+            out.append({"Sid": "OnlyTheServiceRoleInChangeSets", "Effect": "Deny", "Action": "cloudformation:CreateChangeSet",
+                        "Resource": "*", "Condition": {"StringNotEquals": {"cloudformation:RoleArn": CFN_ROLE}}})
+            out.append({"Sid": "NeverChangeSetsWithoutTheServiceRole", "Effect": "Deny", "Action": "cloudformation:CreateChangeSet",
+                        "Resource": "*", "Condition": {"Null": {"cloudformation:RoleArn": "true"}}})
+            continue
+        out.append(d)
+    if role_id not in CHANGE_SET_ROLES:  # security.aws.a (bde6165): every other boundary denies change sets outright
+        out.append({"Sid": "NeverChangeSets", "Effect": "Deny",
+                    "Action": ["cloudformation:CreateChangeSet", "cloudformation:ExecuteChangeSet"], "Resource": "*"})
+    if role_id == "cfn-roles":
+        out.append({"Sid": "NothingButTheThree", "Effect": "Deny", "NotAction": THREE, "Resource": "*"})
+    return out
+
+def service_trust():
+    return {"Version": "2012-10-17", "Statement": [{
+        "Effect": "Allow", "Principal": {"Service": "cloudformation.amazonaws.com"}, "Action": "sts:AssumeRole",
+        "Condition": {"StringEquals": {"aws:SourceAccount": A},
+                      "ArnLike": {"aws:SourceArn": "arn:aws:cloudformation:${AWS::Region}:" + A + ":stack/sws-aws-platform/*"}}}]}
+
 def trust(role, idmap):
+    """One statement per sign-in client, naming every identity (identities.json) whose tiers include the role's
+    risk level or whose roles list names it. An admin-tier role is trusted by the admin client only."""
     by_client = {}
     for i in idmap["identities"]:
-        if EDITION not in i.get("editions", [EDITION]): continue
         if role["risk"] in i.get("tiers", []) or role["id"] in i.get("roles", []):
+            if role["risk"] == "admin" and i["client"] != "admin": continue
             by_client.setdefault(idmap["clients"][i["client"]], []).append({"Ref": i["parameter"]})
     if not by_client: raise SystemExit(f"no identity may sign in as {role['id']}")
     return {"Version": "2012-10-17", "Statement": [{
@@ -94,55 +94,69 @@ def trust(role, idmap):
                                        "accounts.google.com:sub": subs[0] if len(subs) == 1 else subs}}}
         for client, subs in sorted(by_client.items())]}
 
-EDITION = "v-next"
-DESCRIPTION = {
-    "v-next": "SovereignWebsite AWS platform v-next, the lock-down (generated by docs/iam/roles/build_v3.py from catalogue.json and identities.json; P-IAM-003). Stack sws-aws-platform, applied by the owner in the AWS console only: every browser role with its boundary, trust and policy, and the deny-only lockdown packs. The browser can only use roles and, with roles-narrow, narrow them.",
-    "v1": "SovereignWebsite AWS platform v1, web only (generated by docs/iam/roles/build_v3.py --web-v1; P-IAM-004). Stack sws-aws-platform, applied from the site: the everyday roles of v-next, plus sws-aws-platform-admin, the one admin role (admin identity and client, 900 s, one plan), accepted by the owner for v1 (R-029). Removed at the lock-down."}
-OUT = {"v-next": "template-v3.json", "v1": "template-v1.json"}
-
 def main():
     cat = json.load(open(os.path.join(HERE, "catalogue.json")))
     idmap = json.load(open(os.path.join(HERE, "identities.json")))
-    roles = [r for r in cat["roles"] if r["status"] == "v3" and EDITION in r.get("editions", ["v1", "v-next"])]
-    packs = cat["lockdown_packs"] if EDITION in cat.get("lockdown_packs_editions", ["v1", "v-next"]) else []
-    pack_arns = [f"arn:aws:iam::{A}:policy/{p['policy_name']}" for p in packs]
+    roles = [r for r in cat["roles"] if r["status"] == "v3"]
     pattern = "^[0-9A-Za-z-]+\\.apps\\.googleusercontent\\.com$"
-    t = {"AWSTemplateFormatVersion": "2010-09-09",
-         "Description": DESCRIPTION[EDITION],
-         "Parameters": {"GoogleClientId": {"Type": "String", "AllowedPattern": pattern, "Description": "The site's OAuth client ID"},
-                        **({"AdminClientId": {"Type": "String", "AllowedPattern": pattern, "Description": "v1 only: the admin page's own OAuth client ID"}} if EDITION == "v1" else {}),
-                        **{i["parameter"]: {"Type": "String", "AllowedPattern": "^[0-9]{5,40}$",
-                                            "Description": f"Google subject of the '{i['name']}' identity (not a secret): {i['plain']}"}
-                           for i in idmap["identities"] if EDITION in i.get("editions", [EDITION])}},
+    f = {"AWSTemplateFormatVersion": "2010-09-09",
+         "Description": "SovereignWebsite AWS platform v3 DRAFT, foundation (generated by docs/iam/roles/build_v3.py from catalogue.json; P-IAM-003). Stack sws-aws-platform-foundation, applied by the owner in the console only: each role's boundary, trust and boundary attachment. No platform role has any action on this stack.",
+         "Parameters": {
+             "GoogleClientId": {"Type": "String", "AllowedPattern": pattern, "Description": "The everyday site's OAuth client ID"},
+             "AdminClientId": {"Type": "String", "AllowedPattern": pattern, "Description": "A second OAuth client ID, used only on the roles-admin page"},
+             **{i["parameter"]: {"Type": "String", "AllowedPattern": "^[0-9]{5,40}$",
+                                 "Description": f"Google subject of the '{i['name']}' identity (not a secret): {i['plain']}"} for i in idmap["identities"]}},
+         "Rules": {"TwoClients": {"Assertions": [{"Assert": {"Fn::Not": [{"Fn::Equals": [{"Ref": "GoogleClientId"}, {"Ref": "AdminClientId"}]}]},
+                                                   "AssertDescription": "roles-admin needs its own OAuth client"}]},
+                   "AdminIdentityIsSeparate": {"Assertions": [
+                       {"Assert": {"Fn::Not": [{"Fn::Equals": [{"Ref": "AdminSub"}, {"Ref": other}]}]},
+                        "AssertDescription": f"the admin identity must not be the {other} identity"}
+                       for other in [i["parameter"] for i in idmap["identities"] if i["client"] != "admin"]]}},
          "Resources": {}, "Outputs": {}}
-    if EDITION == "v1":
-        others = [i["parameter"] for i in idmap["identities"] if i["client"] != "admin" and EDITION in i.get("editions", [EDITION])]
-        t["Rules"] = {"TwoClients": {"Assertions": [{"Assert": {"Fn::Not": [{"Fn::Equals": [{"Ref": "GoogleClientId"}, {"Ref": "AdminClientId"}]}]},
-                                                     "AssertDescription": "the admin page needs its own OAuth client"}]},
-                      "AdminIdentityIsSeparate": {"Assertions": [{"Assert": {"Fn::Not": [{"Fn::Equals": [{"Ref": "AdminSub"}, {"Ref": o}]}]},
-                                                                  "AssertDescription": f"the admin identity must not be the {o} identity"} for o in others]}}
-    for p in packs:
-        t["Resources"]["Lockdown" + logical(p["id"])] = {"Type": "AWS::IAM::ManagedPolicy", "Properties": {
-            "ManagedPolicyName": p["policy_name"], "Description": f"Lockdown pack (deny only): {p['plain']}",
-            "PolicyDocument": {"Version": "2012-10-17", "Statement": p["statements"]}}}
+    p = {"AWSTemplateFormatVersion": "2010-09-09",
+         "Description": "SovereignWebsite AWS platform v3 DRAFT, platform (generated by docs/iam/roles/build_v3.py from catalogue.json; P-IAM-003). Stack sws-aws-platform: each everyday role's policy. Changed by roles-admin from the site, never past each role's boundary.",
+         "Resources": {}}
     for r in roles:
-        L = logical(r["id"])
-        t["Resources"][L + "Boundary"] = {"Type": "AWS::IAM::ManagedPolicy", "Properties": {
+        L = logical(r["id"]); admin = r["id"] == "roles-admin"
+        f["Resources"][L + "Boundary"] = {"Type": "AWS::IAM::ManagedPolicy", "Properties": {
             "ManagedPolicyName": r["boundary"],
             "Description": f"The most {r['role_name']} may ever do (P-IAM-003): {r['plain']}",
-            "PolicyDocument": sub({"Version": "2012-10-17", "Statement": r["statements"] + (ADMIN_DENIES if r["id"] == ADMIN else denies_for(r["id"], pack_arns))})}}
-        t["Resources"][L] = {"Type": "AWS::IAM::Role", "Properties": {
-            "RoleName": r["role_name"], "PermissionsBoundary": {"Ref": L + "Boundary"}, "Description": r["plain"],
-            "MaxSessionDuration": 3600, "AssumeRolePolicyDocument": trust(r, idmap)}}
-        t["Resources"][L + "Policy"] = {"Type": "AWS::IAM::RolePolicy", "Properties": {
-            "RoleName": {"Ref": L}, "PolicyName": "grant",
-            "PolicyDocument": sub({"Version": "2012-10-17", "Statement": r["statements"]})}}
-        t["Outputs"][L + "Arn"] = {"Value": {"Fn::GetAtt": [L, "Arn"]}}
-    with open(os.path.join(HERE, OUT[EDITION]), "w") as fh: json.dump(t, fh, indent=1); fh.write("\n")
-    print(f"{EDITION}: {len(roles)} roles, {len(packs)} lockdown packs: {OUT[EDITION]} ({len(t['Resources'])} resources)")
+            "PolicyDocument": sub({"Version": "2012-10-17", "Statement": r["statements"] + denies_for(r["id"])})}}
+        role = {"RoleName": r["role_name"], "PermissionsBoundary": {"Ref": L + "Boundary"},
+                "Description": r["plain"], "MaxSessionDuration": 3600, "AssumeRolePolicyDocument": sub(service_trust()) if r.get("trust") == "service" else trust(r, idmap)}
+        if admin or r.get("trust") == "service":  # neither may be changed from the site: policy in the console stack
+            role["Policies"] = [{"PolicyName": r["id"], "PolicyDocument": sub({"Version": "2012-10-17", "Statement": r["statements"]})}]
+        else:
+            p["Resources"][L + "Policy"] = {"Type": "AWS::IAM::RolePolicy", "Properties": {
+                "RoleName": r["role_name"], "PolicyName": "grant",
+                "PolicyDocument": sub({"Version": "2012-10-17", "Statement": r["statements"]})}}
+        f["Resources"][L] = {"Type": "AWS::IAM::Role", "Properties": role}
+        f["Outputs"][L + "Arn"] = {"Value": {"Fn::GetAtt": [L, "Arn"]}}
+    # security.aws.a, for Dinis's option A (30 Nov): every use of roles-admin raises an email, from the foundation stack.
+    # An EventBridge rule on CloudTrail's AssumeRoleWithWebIdentity into roles-admin, sending to an SNS topic with one
+    # email subscription (Dinis confirms it once). No IAM role, no PassRole: EventBridge publishes under the topic policy.
+    f["Parameters"]["AlarmEmail"] = {"Type": "String", "AllowedPattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$",
+                                     "Description": "The address that gets an email each time roles-admin is used (not committed anywhere; confirm the subscription email once)"}
+    f["Resources"]["AdminUseTopic"] = {"Type": "AWS::SNS::Topic", "Properties": {"TopicName": "sws-aws-platform-admin-use"}}
+    f["Resources"]["AdminUseEmail"] = {"Type": "AWS::SNS::Subscription", "Properties": {
+        "TopicArn": {"Ref": "AdminUseTopic"}, "Protocol": "email", "Endpoint": {"Ref": "AlarmEmail"}}}
+    f["Resources"]["AdminUseRule"] = {"Type": "AWS::Events::Rule", "Properties": {
+        "Name": "sws-aws-platform-admin-use", "State": "ENABLED",
+        "Description": "Each AssumeRoleWithWebIdentity into sws-aws-platform-roles-admin (security.aws.a, option A)",
+        "EventPattern": {"source": ["aws.sts"], "detail-type": ["AWS API Call via CloudTrail"],
+                         "detail": {"eventSource": ["sts.amazonaws.com"], "eventName": ["AssumeRoleWithWebIdentity"],
+                                    "requestParameters": {"roleArn": [{"Fn::GetAtt": ["RolesAdmin", "Arn"]}]}}},
+        "Targets": [{"Id": "email", "Arn": {"Ref": "AdminUseTopic"}}]}}
+    f["Resources"]["AdminUseTopicPolicy"] = {"Type": "AWS::SNS::TopicPolicy", "Properties": {
+        "Topics": [{"Ref": "AdminUseTopic"}],
+        "PolicyDocument": {"Version": "2012-10-17", "Statement": [{
+            "Sid": "OnlyTheAdminUseRule", "Effect": "Allow", "Principal": {"Service": "events.amazonaws.com"},
+            "Action": "sns:Publish", "Resource": {"Ref": "AdminUseTopic"},
+            "Condition": {"ArnEquals": {"aws:SourceArn": {"Fn::GetAtt": ["AdminUseRule", "Arn"]}}}}]}}}
+    f["Outputs"]["AdminUseTopicArn"] = {"Value": {"Ref": "AdminUseTopic"}}
+    for name, t in (("foundation.json", f), ("platform.json", p)):
+        with open(os.path.join(HERE, name), "w") as fh: json.dump(t, fh, indent=1); fh.write("\n")
+    print(f"{len(roles)} roles: foundation.json ({len(f['Resources'])} resources), platform.json ({len(p['Resources'])} resources)")
 
 if __name__ == "__main__":
-    import sys
-    for edition in (["v1"] if "--web-v1" in sys.argv else ["v-next"] if "--v-next" in sys.argv else ["v1", "v-next"]):
-        EDITION = edition
-        main()
+    main()

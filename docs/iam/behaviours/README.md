@@ -16,7 +16,7 @@ demand     { actions: [...], resource: ARN with <placeholders>, conditions?: IAM
 - **Session names:** every step's role session is named `plan-<id>-s<step>`, for example `plan-7f3a9c-s2` (cloudtrail.aws.a, a472f4e). CloudTrail then groups calls by plan and step. The name fits STS's 2 to 64 characters of `[A-Za-z0-9_+=,.@-]`. The token holder chooses it, so the page also ties events to a step by accessKeyId: the name is bookkeeping, not a control. aws.c names sessions this way.
 - **Granted against used** (cloudtrail.aws.a): iam:PassRole is never an event of its own, and is inferred from CloudFormation calls. s3:GetObject, s3:PutObject, s3:ListBucket and lambda:InvokeFunction are data events. Without a data event selector their absence proves nothing, so they show as unknown, never unused.
 - **`acts_as`** names a service role that does the work on the step's behalf. That is cfn-roles, for roles-admin's change sets. The graph draws it as an edge.
-- **`narrows: true`** marks a behaviour that takes rights away (lock-down-a-role). Since 30 Nov 19:30 no browser behaviour may widen anything: changing what a role may do is a console act (P-IAM-003). The only grant edge a step may demand is attach-managed-policy, in roles-narrow's step of a narrows behaviour, and its demand must name a lockdown pack.
+- **`escalation: true`** marks a behaviour that changes what someone may do. Only such a behaviour may demand an escalation action, and only in a roles-admin step.
 
 ## The five behaviours
 
@@ -26,7 +26,7 @@ demand     { actions: [...], resource: ARN with <placeholders>, conditions?: IAM
 | read-dns | read-dns: ListHostedZones; then read-dns: the records of the one zone opened |
 | edit-record | read-dns: that zone's records; dns-edit-records: one record, one type, one action in that zone; read-activity: CloudTrail events |
 | set-cors | read-s3-list: that bucket's CORS; s3-set-cors: CORS on that bucket through Cloud Control; read-s3-list: read it back |
-| lock-down-a-role (narrows) | read-iam: the packs on that role; roles-narrow: attach one lockdown pack (by exact ARN); read-iam: read them back |
+| change-role (escalation) | read-iam: that role's policy; roles-admin: one change set, run as cfn-roles; read-iam: read it back |
 
 ## The escalation catalogue: security.aws.a's file, the one source
 
@@ -39,12 +39,12 @@ demand     { actions: [...], resource: ARN with <placeholders>, conditions?: IAM
 
 **Where each kind may be:**
 - **secret:** only in look-sensitive and admin roles (got on a press, never stored).
-- **Every other kind:** nowhere in the browser, except attach-managed-policy on roles-narrow (lockdown packs only, proven by check_boundary_v3.py). In a step, only in a `narrows` behaviour.
+- **Every other kind:** only in roles-admin and cfn-roles. In a step, only in roles-admin's step of a behaviour marked `escalation`.
 
 **Today:**
-- **secret:** read-s3-objects, read-lambda and read-logs, as intended. (roles-admin's GetTemplate exception no longer applies: roles-admin is console-only.)
-- **attach-managed-policy:** roles-narrow, held to the deny-only lockdown packs.
-- roles-admin and cfn-roles are console-only since 30 Nov 19:30, so their edges are gone.
+- **secret:** read-s3-objects, read-lambda and read-logs, as intended. roles-admin also holds it, through cloudformation:GetTemplate. security.aws.a accepts that as admin-level: it reads only the platform stack's template, which holds RolePolicy resources only.
+- **pass-to-cloudformation and change-what-runs:** roles-admin, by design (v3.1).
+- **put-inline-policy:** cfn-roles, by design.
 
 ## The check (check_behaviours.py)
 
