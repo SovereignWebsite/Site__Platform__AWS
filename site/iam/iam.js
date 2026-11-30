@@ -168,6 +168,11 @@
     for (const k of RISK) if (d.risk_levels && d.risk_levels[k]) $("#scale").append(el("div", {}, [pill(k), el("span", { text: d.risk_levels[k] })]));
     count = el("span", { class: "count", "aria-live": "polite" });
     $("#controls").append(chips("Area", "area", [...new Set(d.roles.map((r) => r.area))]), chips("Risk", "risk", RISK), chips("When", "status", [...new Set(d.roles.map((r) => r.status || "v3"))]), count);
+    if ((d.lockdown_packs || []).length) {
+      for (const k of d.lockdown_packs) $("#packs").append(el("article", {}, [el("h3", { text: k.name || k.id }), el("p", { text: k.plain || "" }), el("p", { class: "id", text: k.policy_name || "" })]));
+      if (d.lockdown_packs_note) $("#packs-note").textContent = d.lockdown_packs_note;
+      $("#packs-sec").hidden = false;
+    }
     renderCards();
     renderTree();
     renderMatrix();

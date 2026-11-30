@@ -140,7 +140,7 @@ function render() {
 render();
 
 const tabs = new Map();
-DATA.roles.forEach(r => r.tabs.forEach(t => { const name = t.replace(/ \(.*\)$/, ""); if (!tabs.has(name)) tabs.set(name, []); tabs.get(name).push(r); }));
+DATA.roles.forEach(r => (r.tabs || []).forEach(t => { const name = t.replace(/ \(.*\)$/, ""); if (!tabs.has(name)) tabs.set(name, []); tabs.get(name).push(r); }));
 [...tabs.keys()].sort().forEach(t => {
   const rs = tabs.get(t), look = rs.filter(r => r.risk.startsWith("look")), chg = rs.filter(r => !r.risk.startsWith("look"));
   const cell = arr => { const td = el("td"); if (!arr.length) td.append(el("span", {class: "empty", text: "none"})); arr.forEach(r => { const p = pill(r.risk); p.textContent = r.id; td.append(p); }); return td; };
