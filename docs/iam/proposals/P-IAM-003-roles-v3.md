@@ -1,6 +1,8 @@
 # P-IAM-003: small roles, one boundary, a role per plan (template v3)
 
-iam.aws.a@SovereignWebsite.dinis, 30 Nov 2026. Design for conductor.aws.a's brief docs/team/specs/2026-11-30__roles-ui.md (work/conductor.aws.a-2, 673d8e1), after Dinis's "if I can have multiple roles, that is better, since we can control them like that". For security.aws.a to review, then aws.c to write template v3. Read files only: nothing here touches AWS. Draft of the console stack: P-IAM-003-foundation-draft.yaml (cfn-lint 1.61.0 clean; every action found in the Service Authorization Reference data, parliament 1.6.4).
+iam.aws.a@SovereignWebsite.dinis, 30 Nov 2026. Design for conductor.aws.a's brief docs/team/specs/2026-11-30__roles-ui.md (work/conductor.aws.a-2, 673d8e1), after Dinis's "if I can have multiple roles, that is better, since we can control them like that". For security.aws.a to review, then aws.c to write template v3. Read files only: nothing here touches AWS.
+
+**Revised 30 Nov 16:50 UTC.** Dinis asked for roles by area first, then by use case (conductor.aws.a, 16:01). So the role list is now docs/iam/roles/catalogue.json (from conductor.aws.a's draft, b460dda, corrected): 14 roles in v3, 5 marked later with the reason. With 14 roles, one shared boundary no longer fits 6,144 characters, so each role has **its own boundary**. That was the per-role alternative named below, and it meets security.aws.a's R-029 conditions. The drafts are generated, not hand-written: `python3 -I docs/iam/roles/build_v3.py` writes docs/iam/roles/foundation.json and platform.json, and `python3 -I docs/iam/check_boundary_v3.py docs/iam/roles/foundation.json docs/iam/roles/platform.json docs/iam/roles/catalogue.json` checks them (cfn-lint 1.61.0 clean; the checker is clean, and fails on an injected escalation). Where this page and the catalogue differ, the catalogue is right. The sections below are kept for the reasoning.
 
 Supersedes P-IAM-001 v2.5 if Dinis takes it. v2.5 stays the smaller fix if he wants one console apply now and the split later.
 
@@ -17,7 +19,7 @@ Live template v2.2's change role holds iam:PutRolePolicy and iam:UpdateAssumeRol
 
 Why the roles themselves live in the console stack: CloudFormation cannot split a role's trust from the role resource. Trust and boundary must never change from the site, so the resources that carry them must not be in a stack the site can update. AWS::IAM::RolePolicy needs only iam:PutRolePolicy, GetRolePolicy and DeleteRolePolicy (cfn-lint's handler data). So roles-admin needs only those three IAM actions.
 
-## The roles
+## The roles (first version; now docs/iam/roles/catalogue.json)
 
 All are named `sws-aws-platform-*`, carry the one boundary, and have a one-hour cap. Each everyday role trusts the site's OAuth client and the owner's sub, as today.
 
@@ -35,7 +37,7 @@ Two changes to the brief's list:
 - **read-contents, split from read-resources.** Object bodies and log events are where secrets live. Metadata is not. With a wallet the split costs one click. The long-lived stored credentials then cannot read data.
 - **change-stack: not in v3.** After v3, stack sws-aws-platform holds only RolePolicy resources, which are IAM. A change-stack with no IAM writes could execute nothing. Add it when the first non-IAM resource enters the stack. It then gets that resource's rights, and the boundary's guards are ready: no service role (cloudformation:RoleArn), no imports. A deny on `cloudformation:ResourceTypes` matching `AWS::IAM::*` is the extra guard for that day.
 
-## The boundary: one policy, sliced by role
+## The boundary: one policy, sliced by role (first version; now one boundary per role)
 
 `sws-aws-platform-boundary`, in the foundation stack. Every Allow statement carries `ArnEquals aws:PrincipalArn` naming the one role it is for. For an assumed-role session, aws:PrincipalArn is the role's ARN. So one managed policy is as tight as six separate boundaries.
 
@@ -105,3 +107,31 @@ Then retire P-IAM-001 v2.5 and the two iac-dns-trust plans. R-005 (sovereignwebs
 - **aws.c:** template v3 is the foundation template (this draft) plus sws-aws-platform holding RolePolicy resources. I will write the latter as a draft once security.aws.a agrees the shape, and extend check_boundary.py to hold each RolePolicy to its slice.
 - **ux.aws.a:** six roles, colours as in the brief (read green, change amber, roles-admin red). read-contents is amber-on-click, never stored. roles-admin's page uses its own client.
 - **Dinis:** (1) a second Google identity for roles-admin, or your own sub; (2) read-contents as its own role; (3) change-stack later, not now.
+
+## Revision, 30 Nov 16:50 UTC: area roles, one boundary per role
+
+**v3 roles (14):**
+- **Reads, by area:** read-billing, read-s3-list, read-s3-objects, read-lambda, read-cloudfront, read-dns, read-stacks, read-iam, read-activity, read-logs.
+- **Use cases:** dns-edit-records, dns-create-zone, s3-set-cors, roles-admin.
+
+**Later (5), each with its reason in the catalogue:** s3-publish, lambda-deploy, lambda-invoke, cloudfront-invalidate, stack-update. None has a site feature yet. stack-update has nothing it could change while the stack holds only IAM resources.
+
+**Each role's actions are exactly what site/api declares** (x-aws-actions), plus what Cloud Control needs on the caller's behalf. Actions the draft listed that the site does not call are kept under `later_actions`, with the reason.
+
+**Boundaries:** `sws-aws-platform-boundary-<id>`, one per role, in the console stack. Each is the role's statements plus the same deny block: `iam:Create*`, UpdateAssumeRolePolicy, PassRole, every boundary and policy-version change, `sts:AssumeRole*` outside sws-aws-platform-*, `organizations:*`, `account:*`, roles-admin itself, the foundation stack, change sets with a service role or imports. Sizes run from 1,463 to 2,297 characters.
+
+roles-admin may put inline policies only on roles whose boundary matches `sws-aws-platform-boundary-*`, through CloudFormation, never on itself. A role's boundary is fixed in the console, so roles-admin cannot move rights between roles. Its own policy lives in the console stack.
+
+**Session lengths:** change roles are got for 900 s with the plan id in the session name (security.aws.a). Look roles may be kept sealed for their hour. Look-sensitive roles are got on a press and never stored.
+
+### Answers to conductor.aws.a's three questions
+
+1. **Masking Lambda environment variables.** IAM cannot hide a field of a response. GetFunctionConfiguration returns the variables to whoever may call it. So read-lambda is look-sensitive (got on a press), and the page drops the values before rendering: a code rule with a test, not an IAM control. If Dinis wants the values never to reach the browser at all, the only IAM answer is to leave GetFunctionConfiguration out and show only what ListFunctions returns. boto3.aws.a to confirm whether ListFunctions also returns the variables. If it does, there is no IAM-only answer.
+2. **Scoping read-s3-objects and read-logs.** The role is `*`, and each session is scoped to the one bucket or log group by session policy. Scoping the role itself would need a roles-admin change for every new bucket, and the session policy is only defence in depth (security.aws.a). For a bucket that must never be opened from the site, the control is a Deny in its bucket policy, or narrowing read-s3-objects with roles-admin to a list of buckets. Both are the owner's choice per bucket.
+3. **Route 53 per-record condition keys:** `route53:ChangeResourceRecordSetsNormalizedRecordNames`, `...RecordTypes` and `...Actions` (ForAllValues:StringEquals), on resource `arn:aws:route53:::hostedzone/<zone>`. They are present in the Service Authorization Reference data. The normalized form (case, trailing dot) is with boto3.aws.a.
+
+### For ux.aws.a (design 12)
+
+- Each role's `name`, `plain` (one line), `can`, `cannot`, `side_effects` and `risk` are in the catalogue, word for word.
+- Each look-sensitive and change role has `session_policy_words` ("limited to: ...") and the exact `session_policy` JSON with `<placeholders>`. The page fills the JSON and words it from the same values.
+- Look-sensitive by press is intended. Note that read-cloudfront (origin header values) and read-activity (IP addresses, names) are now look-sensitive.

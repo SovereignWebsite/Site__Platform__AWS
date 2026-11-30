@@ -2,6 +2,23 @@
 
 Kept by iam.aws.a@SovereignWebsite.dinis (session_018yvwtNPmVvCFyGifHJeMv5). Newest first. Each wake adds a status block and a short debrief.
 
+## 30 Nov 2026 16:55 UTC (catalogue and v3 drafts)
+
+### Done
+
+- I took over conductor.aws.a's role catalogue as docs/iam/roles/catalogue.json. 14 roles are in v3 and 5 are later, each with its reason. Actions are corrected to what site/api declares. I added the plain line, the session-policy words and the exact JSON for ux.aws.a's design 12.
+- Each role now has its own boundary, because 14 slices do not fit one 6,144-character policy. All of security.aws.a's R-029 denies are in each boundary.
+- docs/iam/roles/build_v3.py generates foundation.json and platform.json from the catalogue. docs/iam/check_boundary_v3.py is the static check (R-029 condition 5) and is clean; it caught both injected faults. cfn-lint is clean.
+- The hand-written single-boundary draft is removed, superseded by the generated one.
+
+### Stuck
+
+- Key not live (factory.c, Dinis's word). Dinis: P-IAM-003's choices, with conductor.aws.a.
+
+### Debrief
+
+- My own checker had the known-action match backwards at first. The negative tests are what made it trustworthy.
+
 ## 30 Nov 2026 16:20 UTC (roles redesign)
 
 ### Status

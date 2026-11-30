@@ -1,0 +1,123 @@
+#!/usr/bin/env python3
+"""Static check of template v3 (P-IAM-003). No AWS call: cfn-lint's IAM action list only.
+
+security.aws.a R-029 condition 5: an inline "*" policy on any platform role must yield nothing beyond its boundary.
+For each role, give it Action "*" and keep what its boundary allows for it (minus the boundary's unconditional denies
+on Resource "*"). Fail if any role then reaches an IAM write (roles-admin: only PutRolePolicy and DeleteRolePolicy),
+sts:AssumeRole*, organizations:* or account:*.
+
+Also: every role carries a boundary of its own (one role per boundary, or a shared one whose Allows each name one
+role by aws:PrincipalArn); every boundary holds the common denies and is under 6,144 characters; every trust is
+accounts.google.com with aud and sub only; every action exists; with a platform template, each RolePolicy names a
+role of the foundation and stays inside that role's boundary; with the catalogue, each session-policy shape stays
+inside its role's slice.
+
+Usage: python3 -I docs/iam/check_boundary_v3.py FOUNDATION [PLATFORM] [CATALOGUE]
+Exit 0 when clean. Written by iam.aws.a, 30 Nov 2026.
+"""
+import fnmatch, json, os, sys
+import cfnlint
+from cfnlint.decode import decode
+
+ACCOUNT, REGION = "123456789012", "eu-west-2"
+IAM_READ = ("iam:get", "iam:list", "iam:generate", "iam:simulate")
+ROLES_ADMIN_WRITES = {"iam:putrolepolicy", "iam:deleterolepolicy"}
+MUST_DENY = ["iam:create*", "iam:updateassumerolepolicy", "iam:passrole", "iam:putrolepermissionsboundary",
+             "iam:deleterolepermissionsboundary", "iam:createpolicyversion", "iam:setdefaultpolicyversion",
+             "iam:deletepolicy", "organizations:*", "account:*"]
+
+def known_actions():
+    p = json.load(open(os.path.join(os.path.dirname(cfnlint.__file__), "data", "AdditionalSpecs", "Policies.json")))
+    return sorted({f"{svc}:{a}" for svc, v in p.items() for a in v.get("Actions", {})})
+
+def render(o):
+    if isinstance(o, dict):
+        if "Fn::Sub" in o and isinstance(o["Fn::Sub"], str):
+            return o["Fn::Sub"].replace("${AWS::AccountId}", ACCOUNT).replace("${AWS::Region}", REGION)
+        if "Ref" in o: return "REF:" + o["Ref"]
+        return {k: render(v) for k, v in o.items()}
+    if isinstance(o, list): return [render(x) for x in o]
+    return o
+
+def lst(x): return x if isinstance(x, list) else [x]
+def load(path):
+    t, m = decode(path)
+    if t is None: sys.exit(f"cannot read {path}: {m}")
+    return t
+
+def matches(action, pats): return any(fnmatch.fnmatchcase(action, p) for p in pats)
+
+def main(fpath, ppath=None, cpath=None):
+    known = known_actions(); problems = []
+    res = load(fpath)["Resources"]
+    roles = {render(r["Properties"]["RoleName"]): r for r in res.values() if r["Type"] == "AWS::IAM::Role"}
+    arn_of = {n: f"arn:aws:iam::{ACCOUNT}:role/{n}" for n in roles}
+    users = {}
+    slice_of = {}
+    for name, r in roles.items():
+        p = r["Properties"]; ref = (p.get("PermissionsBoundary") or {}).get("Ref")
+        if not ref or res.get(ref, {}).get("Type") != "AWS::IAM::ManagedPolicy":
+            problems.append(f"{name}: carries no boundary of this template"); continue
+        users.setdefault(ref, []).append(name)
+        doc = render(res[ref]["Properties"]["PolicyDocument"])
+        size = len("".join(json.dumps(doc, separators=(",", ":")).split()))
+        if size > 6144: problems.append(f"{ref}: {size} characters, over 6,144")
+        allows, denies = [], []
+        for st in doc["Statement"]:
+            acts = [a.lower() for a in lst(st.get("Action", []))]
+            for a in acts:
+                if not any(fnmatch.fnmatchcase(k, a) for k in known): problems.append(f"{ref}/{st.get('Sid')}: {a} is not a known action")
+            if st["Effect"] == "Deny":
+                if st.get("Resource") == "*" and not st.get("Condition"): denies += acts
+                continue
+            who = lst(((st.get("Condition") or {}).get("ArnEquals") or {}).get("aws:PrincipalArn", []))
+            if who and arn_of[name] not in who: continue  # a shared boundary's slice for another role
+            allows += acts
+        for need in MUST_DENY:
+            if not any(fnmatch.fnmatchcase(need, d) or need == d for d in denies):
+                problems.append(f"{ref}: does not deny {need} on Resource '*'")
+        for st in render(p["AssumeRolePolicyDocument"])["Statement"]:
+            c = st.get("Condition") or {}
+            if st.get("Principal") != {"Federated": "accounts.google.com"} or lst(st.get("Action")) != ["sts:AssumeRoleWithWebIdentity"] \
+               or set(c) != {"StringEquals"} or set(c["StringEquals"]) != {"accounts.google.com:aud", "accounts.google.com:sub"}:
+                problems.append(f"{name}: trust is not Google web identity with aud and sub only")
+        eff = [k for k in known if matches(k, allows) and not matches(k, denies)]
+        for k in eff:
+            svc = k.split(":")[0]
+            if (svc == "iam" and not k.startswith(IAM_READ) and not (name.endswith("-roles-admin") and k in ROLES_ADMIN_WRITES)) \
+               or svc in ("organizations", "account") or k.startswith("sts:assumerole"):
+                problems.append(f"{name}: inline '*' would reach {k}")
+        slice_of[name] = allows
+        print(f"{name}: inline '*' reaches {len(eff)} actions ({ref}, {size} chars)")
+    for ref, who in users.items():
+        shared = any(((st.get("Condition") or {}).get("ArnEquals") or {}).get("aws:PrincipalArn")
+                     for st in render(res[ref]["Properties"]["PolicyDocument"])["Statement"] if st["Effect"] == "Allow")
+        if len(who) > 1 and not shared: problems.append(f"{ref}: shared by {who} without per-role slices")
+
+    if ppath:
+        for n, r in load(ppath)["Resources"].items():
+            if r["Type"] != "AWS::IAM::RolePolicy": problems.append(f"platform {n}: {r['Type']} is not a RolePolicy"); continue
+            role = render(r["Properties"]["RoleName"])
+            if role not in slice_of: problems.append(f"platform {n}: role {role} is not a foundation role"); continue
+            if role.endswith("-roles-admin"): problems.append(f"platform {n}: roles-admin's policy must stay in the foundation")
+            for st in render(r["Properties"]["PolicyDocument"])["Statement"]:
+                for a in lst(st["Action"]):
+                    if not matches(a.lower(), slice_of[role]): problems.append(f"platform {n}: {a} is outside {role}'s boundary")
+        print(f"platform: {len(load(ppath)['Resources'])} role policies checked against their boundaries")
+
+    if cpath:
+        for c in json.load(open(cpath))["roles"]:
+            sp = c.get("session_policy"); name = c.get("role_name")
+            if not sp or name not in slice_of: continue
+            for st in sp["Statement"]:
+                for a in lst(st["Action"]):
+                    if not matches(a.lower(), slice_of[name]): problems.append(f"session policy of {name}: {a} is outside its slice")
+            if len(json.dumps(sp, separators=(",", ":"))) > 2048: problems.append(f"session policy of {name}: over 2,048 characters")
+        print("catalogue: session-policy shapes checked against their roles' slices")
+
+    for x in problems: print("PROBLEM", x)
+    print("clean" if not problems else f"{len(problems)} problem(s)")
+    return 1 if problems else 0
+
+if __name__ == "__main__":
+    sys.exit(main(*sys.argv[1:4]))
