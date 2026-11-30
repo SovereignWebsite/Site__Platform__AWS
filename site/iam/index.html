@@ -195,7 +195,7 @@ svg.chain{display:block;min-width:46rem;width:100%;height:auto;font-family:syste
 <p>What a role can actually do is the overlap of three limits. AWS allows an action only when all three allow it.</p>
 <div class="rings" aria-hidden="true">
   <div class="ring r1"><b>Boundary</b><span>The most the role may ever do. Made in the console; no platform role can change it.</span>
-    <div class="ring r2"><b>Role policy</b><span>What the role is given today. Only the AWS console can change it, and never past the boundary.</span>
+    <div class="ring r2"><b>Role policy</b><span>What the role is given today. Only roles-admin can change it, and never past the boundary.</span>
       <div class="ring r3"><b>Session policy</b><span>What these 15 minutes of credentials may touch: one bucket, one record, one plan.</span></div>
     </div>
   </div>
@@ -233,29 +233,29 @@ svg.chain{display:block;min-width:46rem;width:100%;height:auto;font-family:syste
 </div>
 
 <div role="tabpanel" id="v-chain" aria-labelledby="t-chain" hidden>
-  <p>Who can hand out or change rights, in the later lock-down version. No browser sign-in can create or widen anything. Roles, trust, boundaries and policies are set by hand in the AWS console. From the browser, roles-narrow can only switch on deny-only lock-downs that the console made.</p>
+  <p>Who can hand out or change rights. The everyday roles cannot change any role. Only roles-admin can, from its own sign-in on its own subdomain, and only through CloudFormation's service role, never past a boundary. Boundaries and trust are set once, by hand, in the console. Every roles-admin sign-in sends the owner an email alarm.</p>
   <div class="scroll">
   <svg class="chain" viewBox="0 0 920 470" role="img" aria-labelledby="chain-t chain-d">
     <title id="chain-t">Who can change whom</title>
-    <desc id="chain-d">The owner's sign-in assumes the everyday roles. The change sign-in may also assume roles-narrow, which can only attach deny-only lock-down packs to the everyday roles, so it can only narrow them. The AWS console, used by hand with a passkey, sets roles, trust, boundaries, policies and the packs.</desc>
+    <desc id="chain-d">The owner's sign-in assumes the everyday roles. A separate admin sign-in assumes roles-admin, which can only create change sets that CloudFormation runs as cfn-roles. cfn-roles can only put, get or delete inline policies on everyday roles that carry a boundary. The AWS console, used by hand, sets the boundaries, the trust and cfn-roles itself.</desc>
     <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ahead"/></marker></defs>
     <g class="node who"><rect x="10" y="40" width="190" height="70" rx="8"/><text x="105" y="70">Owner's Google sign-in</text><text x="105" y="90" class="sub">this site's client</text></g>
-    <g class="node who"><rect x="10" y="230" width="190" height="70" rx="8"/><text x="105" y="260">Owner's change sign-in</text><text x="105" y="280" class="sub">one plan at a time</text></g>
-    <g class="node hand"><rect x="10" y="380" width="190" height="70" rx="8"/><text x="105" y="410">AWS console</text><text x="105" y="430" class="sub">the owner, passkey MFA</text></g>
+    <g class="node who"><rect x="10" y="230" width="190" height="70" rx="8"/><text x="105" y="260">Admin sign-in</text><text x="105" y="280" class="sub">own client and subdomain</text></g>
+    <g class="node hand"><rect x="10" y="380" width="190" height="70" rx="8"/><text x="105" y="410">AWS console</text><text x="105" y="430" class="sub">the owner, by hand</text></g>
     <g class="node look"><rect x="300" y="10" width="230" height="60" rx="8"/><text x="415" y="36">10 read roles</text><text x="415" y="55" class="sub">1 hour, or 15 min if sensitive</text></g>
     <g class="node chg"><rect x="300" y="90" width="230" height="60" rx="8"/><text x="415" y="116">3 change roles</text><text x="415" y="135" class="sub">15 min, one plan, never stored</text></g>
-    <g class="node chg"><rect x="300" y="235" width="230" height="60" rx="8"/><text x="415" y="261">roles-narrow</text><text x="415" y="280" class="sub">attach lock-downs only</text></g>
-    <g class="node look"><rect x="640" y="235" width="270" height="60" rx="8"/><text x="775" y="261">Lock-down packs</text><text x="775" y="280" class="sub">deny-only, made in the console</text></g>
-    <g class="node hand"><rect x="640" y="380" width="270" height="70" rx="8"/><text x="775" y="408">Roles, trust, boundaries</text><text x="775" y="428" class="sub">policies and packs too</text></g>
+    <g class="node admin"><rect x="300" y="235" width="230" height="60" rx="8"/><text x="415" y="261">roles-admin</text><text x="415" y="280" class="sub">change sets of role policies only</text></g>
+    <g class="node admin"><rect x="640" y="235" width="270" height="60" rx="8"/><text x="775" y="261">cfn-roles (service role)</text><text x="775" y="280" class="sub">put, get, delete inline policies</text></g>
+    <g class="node hand"><rect x="640" y="380" width="270" height="70" rx="8"/><text x="775" y="408">Boundaries and trust</text><text x="775" y="428" class="sub">one ceiling per role</text></g>
     <path class="edge" d="M200 70 C250 60 260 40 300 40" marker-end="url(#ah)"/>
     <path class="edge" d="M200 80 C250 90 260 120 300 120" marker-end="url(#ah)"/>
     <text class="lbl" x="250" y="30">assume</text>
     <path class="edge" d="M200 265 L300 265" marker-end="url(#ah)"/>
     <text class="lbl" x="250" y="255">assume</text>
     <path class="edge" d="M530 265 L640 265" marker-end="url(#ah)"/>
-    <text class="lbl" x="585" y="250">attaches</text>
-    <path class="edge" d="M775 235 C775 120 640 80 530 80" marker-end="url(#ah)"/>
-    <text class="lbl" x="855" y="180">can only narrow</text>
+    <text class="lbl" x="585" y="250">change set</text>
+    <path class="edge danger" d="M775 235 C775 120 640 80 530 80" marker-end="url(#ah)"/>
+    <text class="lbl" x="855" y="180">changes their policies</text>
     <path class="edge hand" d="M200 415 L640 415" marker-end="url(#ah)"/>
     <text class="lbl" x="420" y="405">sets, once</text>
     <path class="edge cap" d="M640 395 C560 360 560 200 530 160" marker-end="url(#ah)"/>
@@ -263,9 +263,9 @@ svg.chain{display:block;min-width:46rem;width:100%;height:auto;font-family:syste
   </svg>
   </div>
   <ul class="plain">
-    <li>No browser role can write a policy, change a boundary or change anyone's trust.</li>
+    <li>No role can change its own policies, any boundary, or anyone's trust.</li>
     <li>No role can create a role, a user or an access key.</li>
-    <li>roles-narrow can attach only the console-made deny-only packs, never to itself. Removing a lock-down is done in the console.</li>
+    <li>roles-admin cannot run a change set with anything but role policies: no custom resources, macros or transforms that could run code.</li>
   </ul>
 </div>
 </section>
@@ -285,7 +285,7 @@ svg.chain{display:block;min-width:46rem;width:100%;height:auto;font-family:syste
   <article><h3>Granted against used</h3><p>Grey out every action CloudTrail has never seen a role use. What is never used is a candidate to remove, shown as a plan.</p></article>
   <article><h3>A plan shows its credentials</h3><p>Beside each change: "runs as dns-edit-records, limited to record app.example.com in zone Z". You see what the credentials could do, not only what the plan intends.</p></article>
   <article><h3>Blast radius</h3><p>For each role, what a mistake reaches: one record, one bucket, every visitor of a site, or every other role. Drawn as rings, not a number.</p></article>
-  <article><h3>Before and after</h3><p>When the console changes a role, show the tree before and after, with what is added in amber and what is removed struck out.</p></article>
+  <article><h3>Before and after</h3><p>When roles-admin changes a role, show the tree before and after, with what is added in amber and what is removed struck out.</p></article>
   <article><h3>Capabilities, not policies</h3><p>Describe a right as a verb, a thing and a scope ("change one DNS record in zone Z, for 15 minutes"). The page writes the session policy from it; the role is only the ceiling.</p></article>
 </div>
 </section>

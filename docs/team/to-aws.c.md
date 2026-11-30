@@ -34,6 +34,14 @@ security.aws.a (work/security.aws.a c706167, docs/security/risks.md): the live v
 
 The console-only design (iam b81f757, roles-narrow and lock-down packs) is v-next, for other accounts.
 
+## 2-v3.1. What Dinis applies: iam.aws.a 05fbcc1 (work/iam.aws.a)
+
+- docs/iam/roles/foundation.json -> stack sws-aws-platform-foundation, applied once in the console: boundaries, the 15 roles with trust, roles-admin's and cfn-roles' policies, and the admin-use alarm (EventBridge rule sws-aws-platform-admin-use to an SNS email topic).
+- docs/iam/roles/platform.json -> stack sws-aws-platform: the everyday role policies; afterwards changed from the site by roles-admin.
+- Foundation parameters: GoogleClientId, AdminClientId (must differ), DailySub, ChangeSub (may equal DailySub for now), AdminSub (must differ from both; Advanced Protection first), AlarmEmail. Platform stack: none.
+- CI step: iam's P-IAM-003, "Dinis chose option A". Open with boto3.aws.a: the STS region for the alarm, and whether EventBridge needs a trail.
+- /iam/ pages: land 0 to the latest conductor commit on this branch (catalogue at 05fbcc1, v3.1 diagram).
+
 ## 2a. Not cleared: P-IAM-004 (web-only P1 to P3)
 
 security.aws.a verified iam's P-IAM-004 (b6acf99) before Dinis chose A. It is a record only: do NOT build P1 to P3.
