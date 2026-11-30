@@ -74,8 +74,11 @@ Every entry in the map now carries boto3.aws.a's `check` and its `check_source`.
 From iam.aws.a, recorded in P-IAM-003 (842cb96). roles-narrow attaches deny-only lockdown packs and is attach-only, at security.aws.a's condition.
 - **Notice (low), rule planned-lockdown:** an AttachRolePolicy on a platform role where:
   - the session name is an approved plan step, `plan-<id>-s<step>`, given as `run(events, { approvedSteps })`;
-  - the call's accessKeyId was issued by an AssumeRoleWithWebIdentity in the same read, for that step name and the same role.
+  - the call's accessKeyId was issued by an AssumeRoleWithWebIdentity in the same read, for that step name and the same role;
+  - the caller is sws-aws-platform-roles-narrow itself (security.aws.a);
+  - the attached policyArn is one of the lockdown packs by exact ARN, given as `lockdownPacks` from the catalogue or template, never from the event (security.aws.a). An approved step attaching AdministratorAccess because a boundary was widened by mistake stays high.
+- `approvedSteps` comes from the site's own approval record in page memory, never from the trail and never from a URL.
 - **High alarm, rule iam-trust-or-permissions:** any other AttachRolePolicy on a platform role. That includes the case where the step's sign-in is not in the read: then the page cannot prove the key, so it takes the safe side.
 - **Always high:** any DetachRolePolicy. Only the console should make one.
 
-Tests: 7 cases in ct-alarms.test.mjs (now 11 rules, 71 cases).
+Tests: 11 cases in ct-alarms.test.mjs (now 11 rules, 75 cases). Agreed by security.aws.a (G) with the two conditions above.

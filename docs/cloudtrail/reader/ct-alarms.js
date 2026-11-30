@@ -33,11 +33,17 @@
   // The session name alone is not proof (the token holder picks it), so the call's accessKeyId must be one that an
   // AssumeRoleWithWebIdentity in the same read issued for that step name and that role. ctx.stepKeys holds those.
   // Without that sign-in in the read, the call stays a high alarm (the safe side). DetachRolePolicy is never planned:
-  // roles-narrow is attach-only, so a detach is always high.
+  // roles-narrow is attach-only, so a detach is always high. security.aws.a's two conditions (review of f6cdc98): the
+  // caller must be roles-narrow itself, and the attached policy must be one of the lockdown packs by exact ARN, from
+  // the catalogue or template (ctx.lockdownPacks), never from the event. The alarm is the layer that catches a mistake
+  // in IAM: an approved step attaching AdministratorAccess because a boundary was widened stays high.
+  var NARROW_ROLE = "sws-aws-platform-roles-narrow";
   function plannedLockdown(e, ctx) {
     if (e.service !== "iam" || e.action !== "AttachRolePolicy" || e.failed) return false;
     var u = (e.raw && e.raw.userIdentity) || {}, m = /^arn:aws:sts::\d{12}:assumed-role\/([^/]+)\/(.+)$/.exec(u.arn || "");
-    if (u.type !== "AssumedRole" || !m || !u.accessKeyId) return false;
+    if (u.type !== "AssumedRole" || !m || !u.accessKeyId || m[1] !== NARROW_ROLE) return false;
+    var pa = e.raw.requestParameters && e.raw.requestParameters.policyArn;
+    if (typeof pa !== "string" || ctx.lockdownPacks[pa] !== 1) return false;
     var k = ctx.stepKeys[m[2]];
     return !!k && k[u.accessKeyId] === m[1];
   }
@@ -114,10 +120,13 @@
 
   // Returns alarms, newest first: { rule, level, words, events, time }. Levels: high, medium, low (a notice).
   // opts.templatesPublisher: the role allowed to publish Vault templates (ARN or role name).
-  // opts.approvedSteps: session names of approved plan steps, plan-<id>-s<step>, from the site's approvals.
+  // opts.approvedSteps: session names of approved plan steps, plan-<id>-s<step>, from the site's own approval record
+  // in page memory, never from the trail and never from a URL (security.aws.a).
+  // opts.lockdownPacks: the exact ARNs of the deny-only lockdown packs, from the catalogue or template.
   function run(events, opts) {
     opts = opts || {};
-    var alarms = [], ctx = { trailBuckets: Object.create(null), templatesPublisher: opts.templatesPublisher || "sws-vault-templates-publisher", stepKeys: Object.create(null) };
+    var alarms = [], ctx = { trailBuckets: Object.create(null), templatesPublisher: opts.templatesPublisher || "sws-vault-templates-publisher", stepKeys: Object.create(null),
+      lockdownPacks: set((opts.lockdownPacks || []).filter(function (a) { return typeof a === "string"; })) };
     var approved = set((opts.approvedSteps || []).filter(function (n) { return /^plan-[A-Za-z0-9]{1,40}-s[0-9]{1,3}$/.test(n); }));
     events.forEach(function (e) {
       if (e.service !== "sts" || e.action !== "AssumeRoleWithWebIdentity" || e.failed) return;
