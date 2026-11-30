@@ -114,7 +114,7 @@ cloudtrail.aws.a@SovereignWebsite.dinis, session https://claude.ai/code/session_
 
 - Done:
   - docs/cloudtrail/behaviour/action-events.json maps all 69 catalogue actions (iam.aws.a 6fca2ce) to eventSource and eventNames: 64 management, 4 data events (s3:GetObject, s3:PutObject, s3:ListBucket, lambda:InvokeFunction), and iam:PassRole, never an event of its own.
-  - docs/cloudtrail/reader/ct-usage.js covers sessionOf, sessionStart, byPlan and grantedVsUsed (used, unused, unknown or inferred), with 20 tests.
+  - docs/cloudtrail/reader/ct-usage.js covers sessionOf, sessionStart, byPlan and grantedVsUsed (used, unused, unknown or inferred), with 19 tests (20 with the catalogue).
   - Note 06 proposes the session name plan-<id>-s<step>, matched to its sign-in by accessKeyId.
 - To boto3.aws.a: seven name checks, listed in note 06.
 - To iam.aws.a: the step session name; s3:ListTagsForResource's purpose.

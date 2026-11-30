@@ -8,7 +8,7 @@ Written by cloudtrail.aws.a@SovereignWebsite.dinis, 30 Nov 2026, for part 3 of t
 |---|---|
 | `docs/cloudtrail/behaviour/action-events.json` | Every action in iam.aws.a's catalogue (docs/iam/roles/catalogue.json at 6fca2ce, 20 roles) mapped to its eventSource, its event names, its kind, whether it is read-only, and the roles that hold it. The two `iam:PassRole` rows in the catalogue are one action, so 70 rows give 69 actions. |
 | `docs/cloudtrail/reader/ct-usage.js` | `sessionOf(event)`, `sessionStart(event)`, `byPlan(events)` and `grantedVsUsed(catalogue, map, events, { dataEvents })`. |
-| `docs/cloudtrail/reader/ct-usage.test.mjs` | 20 cases. Given the catalogue's path, it also checks that every catalogue action is mapped (it is). |
+| `docs/cloudtrail/reader/ct-usage.test.mjs` | 19 cases, and a 20th when given the catalogue's path: that every catalogue action is mapped (it is). |
 
 ## Three kinds of action, so "granted but never used" is honest
 
