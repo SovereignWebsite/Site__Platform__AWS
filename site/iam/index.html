@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>How we think about IAM: AWS Platform Sovereign Website</title>
+<meta name="description" content="Many small AWS roles, each with a ceiling it can never pass: what each can do, what it cannot, and what can go wrong.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="AWS Platform Sovereign Website">
+<meta property="og:locale" content="en_GB">
+<meta property="og:url" content="https://aws.platform.sovereignweb.site/iam/">
+<meta property="og:title" content="How we think about IAM: AWS Platform Sovereign Website">
+<meta property="og:description" content="Many small AWS roles, each with a ceiling it can never pass: what each can do, what it cannot, and what can go wrong.">
+<meta property="og:image" content="https://aws.platform.sovereignweb.site/assets/share/card-1200x630.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="AWS Platform Sovereign Website">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="How we think about IAM: AWS Platform Sovereign Website">
+<meta name="twitter:description" content="Many small AWS roles, each with a ceiling it can never pass: what each can do, what it cannot, and what can go wrong.">
+<meta name="twitter:image" content="https://aws.platform.sovereignweb.site/assets/share/card-1200x630.jpg">
+<link rel="canonical" href="https://aws.platform.sovereignweb.site/iam/">
+<style>
+:root{--bg:#fbfaf7;--fg:#1d1d1b;--muted:#5d5c57;--accent:#2f6b4f;--line:#e4e1d8}
+@media (prefers-color-scheme:dark){:root{--bg:#141513;--fg:#ecebe6;--muted:#a8a69e;--accent:#7fc3a0;--line:#2c2d29}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:18px/1.6 system-ui,-apple-system,Segoe UI,sans-serif}
+main{max-width:44rem;margin:0 auto;padding:10vh 1rem 4rem}
+.skip{position:absolute;left:-999px}.skip:focus{left:1rem;top:1rem}
+.mark{font-size:.8rem;letter-spacing:.12em;text-transform:uppercase;color:var(--accent);font-weight:600}
+h1{font-size:clamp(2rem,6vw,3rem);line-height:1.1;margin:.4rem 0 1rem}
+p{color:var(--muted);margin:0 0 1rem}a{color:var(--accent)}
+footer{margin-top:3rem;padding-top:1rem;border-top:1px solid var(--line);font-size:.85rem;color:var(--muted)}
+/* The Sovereign Website credit on a customer's site: one small, muted control at the far top right that opens a
+   pop-up menu of the family links. Not a strip and not a menu bar: the site is about its owner (Dinis, 20 November
+   2026: "It needs to fundamentally be about the site and who is it about ... top right pop-up menu").
+   CSS only (details/summary), so no script and no CSP issue. It sits in the page's corner, above the owner's header;
+   a site whose own header uses that corner moves it with --family-top / --family-right.
+   To remove it, the owner sets one attribute: <html data-family-credit="off">. */
+.family-credit{--fam-fg:var(--family-fg,#5a5a5a);--fam-strong:var(--family-fg-strong,#111);--fam-bg:var(--family-bg,#fff);
+  position:absolute;top:var(--family-top,.4rem);right:var(--family-right,.75rem);z-index:50;font-size:.75rem;line-height:1.4}
+@media (prefers-color-scheme:dark){.family-credit{--fam-fg:var(--family-fg,#b5b5b5);--fam-strong:var(--family-fg-strong,#fff);--fam-bg:var(--family-bg,#1c1c1c)}}
+.family-credit summary{display:inline-flex;align-items:center;gap:.3rem;cursor:pointer;color:var(--fam-fg);list-style:none;min-height:24px;padding:.15rem .3rem;border-radius:4px}
+.family-credit summary::-webkit-details-marker{display:none}
+.family-credit summary::after{content:"";width:.35rem;height:.35rem;border:solid currentColor;border-width:0 1px 1px 0;transform:rotate(45deg) translateY(-2px)}
+.family-credit summary:hover,.family-credit summary:focus-visible,.family-credit[open] summary{color:var(--fam-strong)}
+.family-credit ul{position:absolute;right:0;top:100%;margin:.25rem 0 0;padding:.35rem 0;list-style:none;min-width:11rem;
+  background:var(--fam-bg);border:1px solid rgba(127,127,127,.3);border-radius:6px;box-shadow:0 4px 16px rgba(0,0,0,.12)}
+.family-credit a{display:block;padding:.3rem .8rem;min-height:24px;color:var(--fam-fg);text-decoration:none}
+.family-credit a:hover,.family-credit a:focus-visible{color:var(--fam-strong);background:rgba(127,127,127,.1)}
+.family-credit .family-gap{border-bottom:1px solid rgba(127,127,127,.25);padding-bottom:.3rem;margin-bottom:.3rem}
+[data-family-credit="off"] .family-credit{display:none}
+@media print{.family-credit{display:none}}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem 1.5rem;max-width:44rem;margin:0 auto;padding:2.2rem 1rem 0}
+.top .name{font-weight:600;color:var(--fg);text-decoration:none}
+.own{display:flex;gap:1rem;margin-left:auto;font-size:.95rem}
+.own a,.site-links a{color:var(--accent);font-weight:600}
+.site-links{display:flex;flex-wrap:wrap;gap:.25rem 1.25rem;margin-bottom:.8rem;font-size:.95rem}
+@media (max-width:40rem){.own{margin:0;width:100%}}
+h2{font-size:1.25rem;margin:2rem 0 .5rem}ol,ul.plain{color:var(--muted);padding-left:1.2rem}li{margin:.35rem 0}
+pre{background:rgba(127,127,127,.1);padding:.8rem 1rem;border-radius:6px;white-space:pre-wrap;font-size:.9rem;color:var(--fg)}
+code{font-size:.9em}main a,main code{overflow-wrap:anywhere}
+/* How we think about IAM: wider than the reading pages, for the cards, the tree and the matrix. */
+:root{--surface:#ffffff;--look:#1f7a4d;--look-bg:#e3f3ea;--sens:#7a5d00;--sens-bg:#fbf1cf;--chg:#a14f00;--chg-bg:#fde8d2;--wide:#a8321a;--wide-bg:#fbe0d9;--admin:#8f1f45;--admin-bg:#f6dbe5;--mono:ui-monospace,SFMono-Regular,Menlo,monospace}
+@media (prefers-color-scheme:dark){:root{--surface:#1c1d1a;--look:#6fd3a0;--look-bg:#173326;--sens:#f0cd5c;--sens-bg:#3a3214;--chg:#f5a960;--chg-bg:#3d2a15;--wide:#f48a72;--wide-bg:#3e1f18;--admin:#f08fb3;--admin-bg:#3d1a28}}
+main.iam{max-width:72rem;padding-top:6vh}
+main.iam > *{min-width:0}
+.top{max-width:72rem}
+.lede{font-size:1.1rem;max-width:44rem}
+.note{font-size:.9rem;border-left:3px solid var(--accent);padding-left:.75rem;max-width:44rem}
+.small{font-size:.85rem}
+section{margin-top:2.5rem}
+.rules{color:var(--fg);max-width:50rem;padding-left:1.3rem}.rules li{color:var(--muted)}
+.rings{max-width:40rem;margin:1rem 0}
+.ring{border:2px solid var(--line);border-radius:14px;padding:.8rem 1rem;display:grid;gap:.25rem}
+.ring b{font-size:.95rem}.ring span{font-size:.85rem;color:var(--muted)}
+.r1{border-color:var(--admin);background:var(--admin-bg)}
+.r2{border-color:var(--chg);background:var(--surface);margin-top:.5rem}
+.r3{border-color:var(--look);background:var(--look-bg);margin-top:.5rem}
+.scale{display:grid;gap:.5rem;max-width:50rem}
+.scale div{display:grid;grid-template-columns:9rem 1fr;gap:.75rem;align-items:baseline;font-size:.92rem;color:var(--muted)}
+@media (max-width:30rem){.scale div{grid-template-columns:1fr;gap:.2rem}}
+.pill{display:inline-block;font:600 .7rem/1 var(--mono);text-transform:uppercase;letter-spacing:.05em;padding:.3rem .45rem;border-radius:4px;white-space:nowrap}
+.r-look{color:var(--look);background:var(--look-bg)}.r-look-sensitive{color:var(--sens);background:var(--sens-bg)}
+.r-change{color:var(--chg);background:var(--chg-bg)}.r-change-wide{color:var(--wide);background:var(--wide-bg)}.r-admin{color:var(--admin);background:var(--admin-bg)}
+.tabs{display:flex;flex-wrap:wrap;gap:.4rem;border-bottom:1px solid var(--line);margin:1rem 0}
+.tabs button{font:600 .95rem system-ui,sans-serif;background:none;border:0;border-bottom:3px solid transparent;color:var(--muted);padding:.55rem .7rem;cursor:pointer;min-height:44px}
+.tabs button[aria-selected="true"]{color:var(--fg);border-bottom-color:var(--accent)}
+.tabs button:focus-visible,button.chip:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.controls{display:flex;flex-wrap:wrap;gap:.6rem 1.25rem;align-items:center;margin-bottom:1rem}
+.group{display:flex;flex-wrap:wrap;gap:.35rem;align-items:center}
+.group > span{font:600 .72rem var(--mono);text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+button.chip{font:500 .85rem system-ui,sans-serif;border:1px solid var(--line);background:var(--surface);color:var(--fg);padding:.3rem .7rem;border-radius:999px;cursor:pointer;min-height:36px}
+button.chip[aria-pressed="true"]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.count{font:500 .85rem var(--mono);color:var(--muted)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,20rem),1fr));gap:1rem;align-items:start}
+.card{background:var(--surface);border:1px solid var(--line);border-top:4px solid var(--line);border-radius:8px;padding:1rem;display:grid;gap:.6rem;min-width:0;font-size:.92rem}
+.card p{margin:0}
+.card.look{border-top-color:var(--look)}.card.look-sensitive{border-top-color:var(--sens)}.card.change{border-top-color:var(--chg)}.card.change-wide{border-top-color:var(--wide)}.card.admin{border-top-color:var(--admin)}
+.card.later{border-style:dashed;border-top-style:solid}
+.card header{display:flex;justify-content:space-between;gap:.5rem;align-items:flex-start}
+.card h3{font-size:1.02rem;line-height:1.3;margin:0}
+.badges{display:grid;gap:.3rem;justify-items:end}
+.st{font:500 .7rem var(--mono);color:var(--muted);text-transform:uppercase;margin-left:.4rem}
+.id{font:400 .78rem var(--mono);color:var(--muted);overflow-wrap:anywhere}
+.card .plain{color:var(--fg);font-weight:500}
+.meta,.aside{font-size:.82rem}.uc{font-style:italic}
+.aside{border-left:3px solid var(--line);padding-left:.6rem}
+.limit{font:400 .8rem var(--mono);color:var(--fg);background:var(--bg);border-radius:6px;padding:.4rem .55rem;overflow-wrap:anywhere}
+.list h4{font:600 .7rem var(--mono);text-transform:uppercase;letter-spacing:.07em;color:var(--muted);margin:0 0 .2rem}
+.list ul{margin:0;padding-left:1.05rem;color:var(--fg)}.list li{margin:.15rem 0}
+.fx{background:var(--wide-bg);border-radius:6px;padding:.55rem .7rem}
+details summary{cursor:pointer;min-height:24px}
+.card details summary{font:500 .8rem var(--mono);color:var(--accent)}
+.card pre{font-size:.75rem;overflow-wrap:anywhere;margin:.4rem 0 0}
+.tree ul{list-style:none;margin:0;padding-left:1.1rem;border-left:1px dashed var(--line)}
+.tree li{margin:.2rem 0}
+.tree summary{padding:.2rem .3rem;border-radius:4px;color:var(--fg)}
+.tree summary:hover{background:var(--surface)}
+.tc{color:var(--muted);font-size:.85rem}
+.t0 > summary{font-size:1.05rem}
+.limits{display:grid;gap:.25rem;margin:.4rem 0 .4rem 1.1rem;font-size:.82rem;max-width:46rem}
+.lim{border-left:4px solid;padding:.25rem .5rem;background:var(--surface);overflow-wrap:anywhere}
+.lim b{margin-right:.3rem}.lim span{color:var(--muted)}
+.lim.b{border-color:var(--admin)}.lim.p{border-color:var(--chg);margin-left:.8rem}.lim.s{border-color:var(--look);margin-left:1.6rem}
+.svc{font-weight:600;font-size:.88rem}
+.acts{border-left:0}
+.a{font:400 .8rem var(--mono);overflow-wrap:anywhere;padding-left:.5rem;border-left:3px solid}
+.a.read{border-color:var(--look)}.a.write{border-color:var(--chg)}.a.iam{border-color:var(--admin)}
+.scroll{overflow-x:auto;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+table{border-collapse:collapse;font-size:.85rem;min-width:52rem;width:100%}
+th,td{border-bottom:1px solid var(--line);padding:.4rem .5rem;text-align:left;vertical-align:middle;white-space:nowrap}
+thead th{font:600 .72rem var(--mono);text-transform:uppercase;color:var(--muted)}
+tbody th{font:500 .82rem var(--mono);white-space:nowrap}
+tr.later th{color:var(--muted);font-style:italic}
+.m{display:inline-block;font:700 .7rem var(--mono);padding:.2rem .35rem;border-radius:3px;margin-right:.2rem}
+.m.read{color:var(--look);background:var(--look-bg)}.m.write{color:var(--chg);background:var(--chg-bg)}.m.iam{color:var(--admin);background:var(--admin-bg)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+svg.chain{display:block;min-width:46rem;width:100%;height:auto;font-family:system-ui,sans-serif}
+.chain text{text-anchor:middle;font-size:14px;font-weight:600;fill:var(--fg)}
+.chain text.sub{font-size:11.5px;font-weight:400;fill:var(--muted)}
+.chain text.lbl{font-size:11.5px;font-weight:500;fill:var(--muted)}
+.chain .node rect{fill:var(--bg);stroke:var(--line);stroke-width:2}
+.chain .look rect{stroke:var(--look);fill:var(--look-bg)}.chain .chg rect{stroke:var(--chg);fill:var(--chg-bg)}
+.chain .admin rect{stroke:var(--admin);fill:var(--admin-bg)}.chain .who rect{stroke:var(--accent)}.chain .hand rect{stroke:var(--muted);stroke-dasharray:5 4}
+.chain .edge{fill:none;stroke:var(--muted);stroke-width:1.6}
+.chain .edge.danger{stroke:var(--admin);stroke-width:2}.chain .edge.hand,.chain .edge.cap{stroke-dasharray:5 4}
+.chain .ahead{fill:var(--muted)}
+.ideas{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,19rem),1fr));gap:1rem}
+.ideas article{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:.9rem 1rem}
+.ideas h3{font-size:1rem;margin:0 0 .3rem}.ideas p{font-size:.9rem;margin:0}
+</style>
+<script src="/iam/iam.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<details class="family-credit">
+  <summary>Sovereign Website</summary>
+  <ul>
+    <li><a href="/start/">Start here</a></li>
+    <li><a href="/agents/">Use with your AI</a></li>
+    <li class="family-gap"><a href="/admin/">How this site was made</a></li>
+    <li><a href="https://sovereignwebsite.ai/">Sovereign Website</a></li>
+    <li><a href="https://sovereignwebsite.org/">Principles</a></li>
+    <li><a href="https://sovereignwebsite.site/">Hosted</a></li>
+    <li><a href="https://hub.sovereignweb.site/">Hub</a></li>
+    <li><a href="https://agents.sovereignweb.site/">Agents</a></li>
+    <li><a href="https://vault.sovereignwebsite.site/">Vault</a></li>
+    <li><a href="https://agenticcells.ai/">AgentiCCells</a></li>
+    <li><a href="https://riskmandate.ai/">RiskMandate</a></li>
+    <li><a href="https://newsroom.sgit.ai/">Newsroom</a></li>
+  </ul>
+</details>
+<header class="top">
+  <a class="name" href="/">AWS Platform Sovereign Website</a>
+  <nav class="own" aria-label="This site">
+    <a href="/start/">Start here</a>
+    <a href="/agents/">Use with your AI</a>
+  </nav>
+</header>
+<main id="main" class="iam">
+<div class="mark">How we think about IAM</div>
+<h1>Many small roles, each one visible</h1>
+<p class="lede">This site never holds a long-lived AWS key. When you sign in with Google, the page asks AWS for a short-lived role for the job in hand: one to read your bill, one to change one DNS record, one to change what the roles may do. Each role is small, has a ceiling it can never pass, and says here, in plain words, what it can do and what can go wrong.</p>
+<p class="note" id="status">Design v3.1, agreed by the team's IAM and security agents on 30 November 2026. It is not in the AWS account yet: the owner applies it once, by hand, in the AWS console.</p>
+
+<section aria-labelledby="h-rules">
+<h2 id="h-rules">Five rules every role keeps</h2>
+<ol class="rules" id="every"></ol>
+</section>
+
+<section aria-labelledby="h-limits">
+<h2 id="h-limits">Three limits, one inside the other</h2>
+<p>What a role can actually do is the overlap of three limits. AWS allows an action only when all three allow it.</p>
+<div class="rings" aria-hidden="true">
+  <div class="ring r1"><b>Boundary</b><span>The most the role may ever do. Made in the console; no platform role can change it.</span>
+    <div class="ring r2"><b>Role policy</b><span>What the role is given today. Only roles-admin can change it, and never past the boundary.</span>
+      <div class="ring r3"><b>Session policy</b><span>What these 15 minutes of credentials may touch: one bucket, one record, one plan.</span></div>
+    </div>
+  </div>
+</div>
+<p class="small">The boundary is the control. Session policies are written by the page, so they are defence in depth, not a guarantee.</p>
+</section>
+
+<section aria-labelledby="h-risk">
+<h2 id="h-risk">Five levels of risk</h2>
+<div class="scale" id="scale"></div>
+</section>
+
+<section aria-labelledby="h-views">
+<h2 id="h-views">The roles, four ways</h2>
+<div class="tabs" role="tablist" aria-label="Views of the roles">
+  <button role="tab" id="t-roles" aria-controls="v-roles" aria-selected="true" data-view="roles">Cards</button>
+  <button role="tab" id="t-tree" aria-controls="v-tree" aria-selected="false" data-view="tree">Permission tree</button>
+  <button role="tab" id="t-matrix" aria-controls="v-matrix" aria-selected="false" data-view="matrix">Role by service</button>
+  <button role="tab" id="t-chain" aria-controls="v-chain" aria-selected="false" data-view="chain">Who can change whom</button>
+</div>
+
+<div role="tabpanel" id="v-roles" aria-labelledby="t-roles">
+  <div class="controls" id="controls"></div>
+  <div class="grid" id="grid"></div>
+</div>
+
+<div role="tabpanel" id="v-tree" aria-labelledby="t-tree" hidden>
+  <p>Your sign-in at the root, then each area, its roles, the AWS services they reach, and every action. Green actions only read; amber ones change something; red ones change IAM.</p>
+  <div class="tree" id="tree"></div>
+</div>
+
+<div role="tabpanel" id="v-matrix" aria-labelledby="t-matrix" hidden>
+  <p>Each row is a role, each column an AWS service. <span class="m read">R</span> reads, <span class="m write">W</span> changes, <span class="m iam">IAM</span> changes what roles can do.</p>
+  <div class="scroll"><table id="matrix"><caption class="sr">Roles against AWS services</caption></table></div>
+</div>
+
+<div role="tabpanel" id="v-chain" aria-labelledby="t-chain" hidden>
+  <p>Who can hand out or change rights. The everyday roles cannot change any role. Only roles-admin can, from its own sign-in, and only through CloudFormation's service role, never past a boundary. Boundaries and trust are set by hand in the console.</p>
+  <div class="scroll">
+  <svg class="chain" viewBox="0 0 920 470" role="img" aria-labelledby="chain-t chain-d">
+    <title id="chain-t">Who can change whom</title>
+    <desc id="chain-d">The owner's sign-in assumes the everyday roles. A separate admin sign-in assumes roles-admin, which can only create change sets that CloudFormation runs as cfn-roles. cfn-roles can only put, get or delete inline policies on everyday roles that carry a boundary. The AWS console, used by hand, sets the boundaries, the trust and cfn-roles itself.</desc>
+    <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ahead"/></marker></defs>
+    <g class="node who"><rect x="10" y="40" width="190" height="70" rx="8"/><text x="105" y="70">Owner's Google sign-in</text><text x="105" y="90" class="sub">this site's client</text></g>
+    <g class="node who"><rect x="10" y="230" width="190" height="70" rx="8"/><text x="105" y="260">Admin sign-in</text><text x="105" y="280" class="sub">separate client and page</text></g>
+    <g class="node hand"><rect x="10" y="380" width="190" height="70" rx="8"/><text x="105" y="410">AWS console</text><text x="105" y="430" class="sub">the owner, by hand</text></g>
+    <g class="node look"><rect x="300" y="10" width="230" height="60" rx="8"/><text x="415" y="36">10 read roles</text><text x="415" y="55" class="sub">1 hour, or 15 min if sensitive</text></g>
+    <g class="node chg"><rect x="300" y="90" width="230" height="60" rx="8"/><text x="415" y="116">3 change roles</text><text x="415" y="135" class="sub">15 min, one plan, never stored</text></g>
+    <g class="node admin"><rect x="300" y="235" width="230" height="60" rx="8"/><text x="415" y="261">roles-admin</text><text x="415" y="280" class="sub">change sets of role policies only</text></g>
+    <g class="node admin"><rect x="640" y="235" width="270" height="60" rx="8"/><text x="775" y="261">cfn-roles (service role)</text><text x="775" y="280" class="sub">put, get, delete inline policies</text></g>
+    <g class="node hand"><rect x="640" y="380" width="270" height="70" rx="8"/><text x="775" y="408">Boundaries and trust</text><text x="775" y="428" class="sub">one ceiling per role</text></g>
+    <path class="edge" d="M200 70 C250 60 260 40 300 40" marker-end="url(#ah)"/>
+    <path class="edge" d="M200 80 C250 90 260 120 300 120" marker-end="url(#ah)"/>
+    <text class="lbl" x="250" y="30">assume</text>
+    <path class="edge" d="M200 265 L300 265" marker-end="url(#ah)"/>
+    <text class="lbl" x="250" y="255">assume</text>
+    <path class="edge" d="M530 265 L640 265" marker-end="url(#ah)"/>
+    <text class="lbl" x="585" y="250">change set</text>
+    <path class="edge danger" d="M775 235 C775 120 640 80 530 80" marker-end="url(#ah)"/>
+    <text class="lbl" x="855" y="180">changes their policies</text>
+    <path class="edge hand" d="M200 415 L640 415" marker-end="url(#ah)"/>
+    <text class="lbl" x="420" y="405">sets, once</text>
+    <path class="edge cap" d="M640 395 C560 360 560 200 530 160" marker-end="url(#ah)"/>
+    <text class="lbl" x="665" y="345">caps every role</text>
+  </svg>
+  </div>
+  <ul class="plain">
+    <li>No role can change its own policies, any boundary, or anyone's trust.</li>
+    <li>No role can create a role, a user or an access key.</li>
+    <li>roles-admin cannot run a change set with anything but role policies: no custom resources, macros or transforms that could run code.</li>
+  </ul>
+</div>
+</section>
+
+<section aria-labelledby="h-ideas">
+<h2 id="h-ideas">Ideas we are exploring</h2>
+<p>Ways to rethink AWS permissions so the owner can see them, not only read them. These are proposals, not yet built.</p>
+<div class="ideas">
+  <article><h3>Start from the resource</h3><p>Pick a bucket, a zone or a function and see every role that can touch it, and how. The same tree, turned inside out.</p></article>
+  <article><h3>Granted against used</h3><p>Grey out every action CloudTrail has never seen a role use. What is never used is a candidate to remove, shown as a plan.</p></article>
+  <article><h3>A plan shows its credentials</h3><p>Beside each change: "runs as dns-edit-records, limited to record app.example.com in zone Z". You see what the credentials could do, not only what the plan intends.</p></article>
+  <article><h3>Blast radius</h3><p>For each role, what a mistake reaches: one record, one bucket, every visitor of a site, or every other role. Drawn as rings, not a number.</p></article>
+  <article><h3>Before and after</h3><p>When roles-admin changes a role, show the tree before and after, with what is added in amber and what is removed struck out.</p></article>
+  <article><h3>Capabilities, not policies</h3><p>Describe a right as a verb, a thing and a scope ("change one DNS record in zone Z, for 15 minutes"). The page writes the session policy from it; the role is only the ceiling.</p></article>
+</div>
+</section>
+
+<section aria-labelledby="h-source">
+<h2 id="h-source">Where this comes from</h2>
+<ul class="plain">
+<li><a href="/iam/catalogue.json">iam/catalogue.json</a>: every role, its exact permissions and its policy statements, as data.</li>
+<li>The role list is written by the team's IAM agent and reviewed by its security agent, in <a href="https://github.com/SovereignWebsite/Site__Platform__AWS/tree/dev/docs">the repository's docs</a>.</li>
+</ul>
+</section>
+<footer>
+<nav class="site-links" aria-label="About this site">
+  <a href="/start/">Start here</a>
+  <a href="/agents/">Use with your AI</a>
+  <a href="/admin/">How this site was made</a>
+  <a href="/policy/">How this site is governed</a>
+</nav>
+A sovereign website, made with the <a href="https://sovereignwebsite.org/">open pattern</a>. Source: <a href="https://github.com/SovereignWebsite/Site__Platform__AWS">github.com/SovereignWebsite/Site__Platform__AWS</a>.
+</footer>
+</main>
+</body>
+</html>
