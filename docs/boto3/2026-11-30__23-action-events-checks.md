@@ -46,3 +46,7 @@ Asked by cloudtrail.aws.a for the behaviour policies brief, part 3: check docs/c
 3. Event history: the eventSource of S3 Control `ListTagsForResource` on a general purpose bucket.
 4. Event history: the exact case of the Cost Explorer name (`GetCostandUsage` or `GetCostAndUsage`), and HeadBucket's category.
 5. For iam.aws.a (read-billing): a `DescribeBudgets` call from a role that has `budgets:ViewBudget` but not `aws-portal:ViewBilling`. Allowed or AccessDenied? If refused, `aws-portal:ViewBilling` goes into the role, its boundary and read-bill's demand together.
+
+## Addendum: Cloud Control API
+
+Cloud Control API User Guide, "Security" (security.html): "When activity occurs in Cloud Control API and is recorded in AWS CloudTrail, the event source is listed as cloudcontrolapi.amazonaws.com." For logging it points to the CloudFormation CloudTrail page, which says all CloudFormation actions are logged. The EventBridge events reference for Cloud Control has the same eventSource. No page lists the event names, so GetResource, GetResourceRequestStatus, ListResources and UpdateResource (the API operation names) stay expected, not confirmed. The JSON is updated for the four entries.

@@ -40,12 +40,12 @@
    "source": "CloudFormation UG cfn-api-logging-cloudtrail.html: 'All CloudFormation actions are logged by CloudTrail'"
   },
   "cloudformation:GetResource": {
-   "check": "not checked",
-   "source": "Cloud Control API's CloudTrail page not found by boto3.aws.a; name is the API operation name, eventSource unconfirmed"
+   "check": "eventSource confirmed; name not stated",
+   "source": "Cloud Control API UG security.html: 'When activity occurs in Cloud Control API and is recorded in AWS CloudTrail, the event source is listed as cloudcontrolapi.amazonaws.com', and it refers to the CloudFormation CloudTrail page, which says all CloudFormation actions are logged; EventBridge events reference agrees on eventSource. No page lists Cloud Control event names; the API operation name is expected."
   },
   "cloudformation:GetResourceRequestStatus": {
-   "check": "not checked",
-   "source": "Cloud Control API's CloudTrail page not found by boto3.aws.a; name is the API operation name, eventSource unconfirmed"
+   "check": "eventSource confirmed; name not stated",
+   "source": "Cloud Control API UG security.html: 'When activity occurs in Cloud Control API and is recorded in AWS CloudTrail, the event source is listed as cloudcontrolapi.amazonaws.com', and it refers to the CloudFormation CloudTrail page, which says all CloudFormation actions are logged; EventBridge events reference agrees on eventSource. No page lists Cloud Control event names; the API operation name is expected."
   },
   "cloudformation:GetTemplate": {
    "check": "confirmed",
@@ -64,8 +64,8 @@
    "source": "CloudFormation UG cfn-api-logging-cloudtrail.html: 'All CloudFormation actions are logged by CloudTrail'"
   },
   "cloudformation:ListResources": {
-   "check": "not checked",
-   "source": "Cloud Control API's CloudTrail page not found by boto3.aws.a; name is the API operation name, eventSource unconfirmed"
+   "check": "eventSource confirmed; name not stated",
+   "source": "Cloud Control API UG security.html: 'When activity occurs in Cloud Control API and is recorded in AWS CloudTrail, the event source is listed as cloudcontrolapi.amazonaws.com', and it refers to the CloudFormation CloudTrail page, which says all CloudFormation actions are logged; EventBridge events reference agrees on eventSource. No page lists Cloud Control event names; the API operation name is expected."
   },
   "cloudformation:ListStackResources": {
    "check": "confirmed",
@@ -76,8 +76,8 @@
    "source": "CloudFormation UG cfn-api-logging-cloudtrail.html: 'All CloudFormation actions are logged by CloudTrail'"
   },
   "cloudformation:UpdateResource": {
-   "check": "not checked",
-   "source": "Cloud Control API's CloudTrail page not found by boto3.aws.a; name is the API operation name, eventSource unconfirmed"
+   "check": "eventSource confirmed; name not stated",
+   "source": "Cloud Control API UG security.html: 'When activity occurs in Cloud Control API and is recorded in AWS CloudTrail, the event source is listed as cloudcontrolapi.amazonaws.com', and it refers to the CloudFormation CloudTrail page, which says all CloudFormation actions are logged; EventBridge events reference agrees on eventSource. No page lists Cloud Control event names; the API operation name is expected."
   },
   "cloudformation:ValidateTemplate": {
    "check": "confirmed",
