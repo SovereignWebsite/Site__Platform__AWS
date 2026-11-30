@@ -323,3 +323,14 @@ The checker covers each condition. Three more injected faults are caught: roles-
 - **A console update that would strip a lockdown:** if boto3.aws.a finds that it would, the page warns Dinis before he applies.
 
 **cloudtrail.aws.a (e273878):** AttachRolePolicy is a management event (iam.amazonaws.com, recorded in us-east-1), with roleName and policyArn in requestParameters. ct-alarms raises iam-trust-or-permissions (high) on it. My answer: a lockdown that matches an approved plan step (session name `plan-<id>-s<step>` and that step's accessKeyId) reads as a notice. Any other AttachRolePolicy on a platform role stays a high alarm, and so does any DetachRolePolicy, which only the console should ever make.
+
+**boto3.aws.a, note 24 (work/boto3.aws.a 7d9e0df), and security.aws.a (56225c3: the console-only revision agreed):**
+- **In-place stack update: expected to leave out-of-stack packs alone,** but this is not stated in words. The Role provider's update handler does not list ListAttachedRolePolicies, so it can only compare the template's ManagedPolicyArns, and there are none. One real test settles it: attach a pack out of stack, change only Description, check. It goes on the test-stack list.
+- **Replacement loses packs (documented).** A new RoleName or Path, or a new logical ID, replaces the role, and the new role carries only the template's policies.
+  - The generator keeps role names and logical IDs fixed from the catalogue ids. Changing an id is a replacement.
+  - The page re-reads the packs after every stack update. Before Dinis applies a change set that shows a role Replacement, it warns him.
+  - Deleting a role detaches everything; that is console-only anyway.
+- **Alternative, for Dinis if he prefers:** put a lockdown in the stack itself, as ManagedPolicyArns. A replacement then re-attaches it, and its removal shows in the change set. But it is then a console act, not a browser one, and roles-narrow exists to make it a browser one.
+- **Quota:** 20 managed policies per role by default, raisable to 25 (IAM quotas page). Not 10. Corrected in the catalogue.
+- **A rule:** a role Dinis makes by hand in the console never carries a policy named `sws-aws-platform-boundary-*`. roles-narrow's targets are named by ARN too, so such a role is out of reach twice over.
+- R-029 goes to Low once template-v3 is applied and the old change role is gone (security.aws.a).
