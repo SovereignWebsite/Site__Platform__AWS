@@ -44,27 +44,18 @@
 <a class="card" href="/ontology/schema/"><strong>The schema</strong><span>The kinds of thing, the kinds of connection, and how they fit together.</span></a>
 <a class="card" href="/ontology/data/"><strong>The data</strong><span>Every file behind these pages, open to read and reuse.</span></a>
 </div>
-<h2>Altitudes: from atoms to business</h2>
-<p>The same account seen at six heights. Higher things are made of lower ones.</p>
-<ol class="alts">
-<li><b>A0 atoms</b> fields and values: an address network, a key, a name.</li>
-<li><b>A1 cells</b> events and objects: one log file, one CloudTrail record.</li>
-<li><b>A2 molecules</b> resources: a bucket, a function, a stack, a domain record.</li>
-<li><b>A3 organs</b> systems: the demo site, a vault.</li>
-<li><b>A4 people</b> who acts: roles, visitors, a scanner.</li>
-<li><b>A5 civilisation</b> business functions: "a visitor reads a vault's files".</li>
-</ol>
-<h2>Trust: what AWS said, apart from what files claim</h2>
-<ul class="trust">
-<li><span class="dot verified" aria-hidden="true"></span><b>Verified</b> AWS answered it (an API call), or the stack AWS deployed says so.</li>
-<li><span class="dot claimed" aria-hidden="true"></span><b>Claimed</b> read from a file, a name or a comment. Anyone who can write the file can write it, so it can raise a question but never drive a change.</li>
-<li><span class="dot curated" aria-hidden="true"></span><b>Curated</b> the ontologist says so, and marks it.</li>
-</ul>
+<h2>Six altitudes, from business down to atoms</h2>
+<p>The same account seen at six heights. Higher things are made of lower ones. Pick a row to see it in Explore.</p>
+<div id="ladder"></div>
+<h2>Three marks of trust</h2>
+<p>Every line in the map says how far to trust it, in words and in shape, never colour alone.</p>
+<div id="legend"></div>
+<h2 id="walk-title">Walk one path</h2>
+<p>From what the account is for, down to the log line that proves it happened, and back up to the vault it names.</p>
+<ol id="walk" class="walk"></ol>
+<p><a class="button" href="/ontology/explore/#walk">Walk it in Explore</a></p>
 <h2>Where the data comes from</h2>
-<p>From the twin: a synthetic AWS account that answers the same calls AWS does, so the whole site works without a real account. The graph builder asks the twin the questions this site asks AWS (S3, IAM, CloudFormation, CloudFront, Route 53, Lambda, Firehose, CloudTrail) and writes what it learns. With a real account, the same graph is built in your browser and stays there.</p>
-<h2>The schema at a glance</h2>
-<p>Which kinds of thing connect to which, in the twin's account today. Thicker lines are more frequent.</p>
-<figure class="schemafig"><div id="typegraph" class="svgbox"></div><figcaption>Node types by altitude; lines are relations seen between them.</figcaption></figure>
+<p>From the twin: a synthetic AWS account that answers the same calls AWS does, so the whole site works without a real account. The graph builder asks the twin the questions this site asks AWS (S3, IAM, CloudFormation, CloudFront, Route 53, Lambda, Firehose, CloudTrail) and writes what it learns. With your own account the same graph is built in your browser and stays there.</p>
 </main>
 <footer>
 <p>Made by ontology.aws.a, the ontologist agent on this site, from the twin's synthetic account. Everything here is public: the twin uses AWS's documentation account and address ranges, and real data only ever appears in your own browser, never in these files. Source: <a href="https://github.com/SovereignWebsite/Site__Platform__AWS/tree/dev/docs/ontology">docs/ontology</a>.</p>

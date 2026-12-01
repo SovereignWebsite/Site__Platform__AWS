@@ -67,7 +67,7 @@ svg .te{fill:none;stroke:var(--accent);opacity:.45}
 .filters fieldset{border:0;margin:0;padding:0;display:flex;gap:.8rem;align-items:center}
 .filters legend{float:left;margin-right:.6rem;color:var(--muted)}
 .filters select,.filters input[type=search]{font:inherit;padding:.3rem .5rem;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--fg)}
-.explore{display:grid;grid-template-columns:minmax(0,1fr) 22rem;gap:1rem;align-items:start}
+.explore{display:grid;grid-template-columns:minmax(0,26rem) minmax(0,1fr);gap:1.25rem;align-items:start}
 @media (max-width:60rem){.explore{grid-template-columns:1fr}}
 .panel{border:1px solid var(--line);border-radius:10px;background:var(--card);padding:1rem;font-size:.92rem;max-height:80vh;overflow:auto}
 .panel h3{margin:0 0 .2rem;font-size:1.05rem;overflow-wrap:anywhere}
@@ -87,3 +87,46 @@ th,td{text-align:left;vertical-align:top;padding:.4rem .6rem;border-bottom:1px s
 th{color:var(--muted);font-weight:600}
 td code{color:var(--fg)}
 .tablewrap{overflow-x:auto}
+
+/* Design 15: the node card, trust marks, ladder, walk and picture. */
+.mark-t{display:inline-block;font-size:.78rem;font-weight:600;padding:0 .4rem;border-radius:999px;border:1.5px solid;line-height:1.5;white-space:nowrap}
+.mark-t.verified{color:var(--verified);border-color:var(--verified)}
+.mark-t.claimed{color:var(--claimed);border-color:var(--claimed);border-style:dashed}
+.mark-t.curated{color:var(--curated);border-color:var(--curated);border-style:dotted}
+.legend{list-style:none;padding:0;margin:.5rem 0 1rem;font-size:.9rem}
+.legend li{margin:.35rem 0;color:var(--fg)}.legend .says{color:var(--muted)}
+.card-panel{border:1px solid var(--line);border-radius:12px;background:var(--card);padding:1.1rem 1.2rem;font-size:.93rem}
+.card-head .kind{font-size:.78rem;letter-spacing:.06em;text-transform:uppercase;color:var(--accent);font-weight:600}
+.card-title{font-size:1.35rem;margin:.2rem 0 .4rem;overflow-wrap:anywhere}
+.card-trust{margin:0 0 .4rem}.card-plain{margin:0 0 .4rem;color:var(--fg)}
+.card-panel .id{font-size:.75rem;margin:0 0 .8rem}.card-panel .id code{color:var(--muted)}
+.card-panel section.rel{border-top:1px solid var(--line);padding-top:.5rem;margin-top:.5rem}
+.card-panel h3{margin:.2rem 0;font-size:.8rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.card-panel ul{list-style:none;padding:0;margin:.3rem 0 .4rem}
+.card-panel li{margin:.4rem 0;color:var(--fg)}
+.card-panel li small{display:block;color:var(--muted);font-size:.8rem;overflow-wrap:anywhere}
+.card-panel .k{color:var(--muted);font-size:.85rem}
+.card-panel details summary{cursor:pointer}
+.card-panel details ul{margin-left:1rem}
+button.link{font:inherit;color:var(--accent);background:none;border:0;padding:0;cursor:pointer;text-decoration:underline;text-align:left;overflow-wrap:anywhere}
+.walk-note{background:rgba(127,127,127,.08);border-radius:8px;padding:.6rem .8rem;margin-bottom:1rem}
+.walk-note h3{text-transform:none;letter-spacing:0;font-size:.95rem;color:var(--fg)}
+.walk-note ol{padding-left:1.2rem;margin:.3rem 0}.walk-note li{margin:.3rem 0;color:var(--muted)}
+.picture>summary{cursor:pointer;font-weight:600;color:var(--accent);margin-bottom:.5rem}
+@media (min-width:40.01rem){.picture>summary{display:none}}
+.view-switch{display:flex;flex-wrap:wrap;gap:.4rem;margin:0 0 .6rem}
+.view-switch button{font:inherit;font-size:.88rem;padding:.25rem .7rem;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--fg);cursor:pointer}
+.view-switch button[aria-pressed="true"]{border-color:var(--accent);color:var(--accent);font-weight:600}
+.svgbox svg{min-width:0}
+.svgbox.wide-svg svg{min-width:60rem}
+svg .n text.sub{fill:var(--muted);font-size:10px}
+svg .n.onpath circle{stroke:var(--accent);stroke-width:4}
+.packstory{font-size:.95rem;color:var(--fg);margin:.2rem 0 1rem}
+.ladder{list-style:none;padding:0;margin:.5rem 0 1rem;display:grid;gap:.4rem}
+.ladder .step{border:1px solid var(--line);border-radius:10px;background:var(--card);padding:.6rem .9rem;display:grid;grid-template-columns:12rem 1fr;gap:.1rem 1rem}
+.ladder .step.A5{margin-right:0}.ladder .step.A4{margin-left:1.2rem}.ladder .step.A3{margin-left:2.4rem}.ladder .step.A2{margin-left:3.6rem}.ladder .step.A1{margin-left:4.8rem}.ladder .step.A0{margin-left:6rem}
+@media (max-width:40rem){.ladder .step{grid-template-columns:1fr;margin-left:0!important}}
+.ladder a{text-decoration:none;grid-row:span 2}.ladder a b{display:block;color:var(--fg)}.ladder .count{font-size:.85rem;color:var(--accent)}
+.ladder .says{color:var(--muted);font-size:.95rem}.ladder .ex{font-size:.85rem;color:var(--muted);overflow-wrap:anywhere}
+.walk{padding-left:1.4rem}.walk li{margin:.6rem 0;color:var(--fg)}.walk li p{margin:.1rem 0 0}.walk .alt{color:var(--muted);font-size:.85rem}
+a.button{display:inline-block;padding:.45rem 1rem;border-radius:999px;border:1.5px solid var(--accent);font-weight:600;text-decoration:none}

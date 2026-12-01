@@ -38,13 +38,15 @@
 <div class="mark">Ontology</div>
 <h1>The schema</h1>
 <p class="lead">The graph has a small, fixed vocabulary: kinds of node, kinds of connection, and kinds of evidence. The machine-readable form is <a href="/ontology/data/twin-graph.schema.json">twin-graph.schema.json</a> (JSON Schema 2020-12).</p>
-<h2>How the kinds of thing connect</h2>
-<figure class="schemafig"><div id="typegraph" class="svgbox"></div><figcaption>Seen in the twin's baseline account. Thicker lines are more frequent.</figcaption></figure>
+<h2>Kinds of thing, by altitude</h2>
+<div id="types"></div>
 <h2>Kinds of connection</h2>
 <p>Every connection reads naturally from either end.</p>
 <div id="relations"></div>
-<h2>Kinds of thing</h2>
-<div id="types"></div>
+<h2>How the kinds of thing connect</h2>
+<p>One pair of altitudes at a time, as seen in the twin's baseline account. Thicker lines are more frequent.</p>
+<div class="view-switch" id="pairs" role="group" aria-label="Altitude pair"></div>
+<figure class="schemafig"><div id="typegraph" class="svgbox"></div><figcaption id="paircap"></figcaption></figure>
 <h2>Kinds of evidence</h2>
 <div id="evidence"></div>
 <h2>Ids</h2>

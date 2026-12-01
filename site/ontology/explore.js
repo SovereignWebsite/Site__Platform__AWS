@@ -1,158 +1,110 @@
-// The graph explorer: every node by altitude, coloured by trust; select one to see what it is connected to,
-// read both ways (relation-readings.json) and ordered by trust, as docs/ontology/explain.mjs does.
-// By ontology.aws.a@SovereignWebsite.dinis.
+// Explore (design 15): opens on a node's card, with the picture one hop around it; "Whole graph" shows every node
+// in altitude bands and "The walk" highlights walk.json's path. Addresses: #<node id>?pack=<pack>&alt=<A0..A5>, or
+// #walk. The hash is only ever compared with the loaded graph's ids, the three pack names and the altitudes, and is
+// never written as markup (security.aws.a, design 15 section 3). By ontology.aws.a@SovereignWebsite.dinis.
 (function () {
   "use strict";
   var O = window.Ontology;
-  var box = document.getElementById("graph"), panel = document.getElementById("panel"), list = document.getElementById("list");
-  var pack = document.getElementById("pack"), find = document.getElementById("find"), filters = document.getElementById("filters");
-  var state = { g: null, words: null, labels: null, sel: null, byId: {}, dom: {} };
-  var PER_ROW = 9, W = 1200, SUB = 76;
-
-  function layout(g) {
-    var rows = O.ALT.filter(function (a) { return g.nodes.some(function (n) { return n.altitude === a; }); }).reverse();
-    var y = 20, pos = {}, bands = [];
-    rows.forEach(function (a) {
-      var ns = g.nodes.filter(function (n) { return n.altitude === a; })
-        .sort(function (p, q) { return p.type === q.type ? (p.label < q.label ? -1 : 1) : (p.type < q.type ? -1 : 1); });
-      var subs = Math.ceil(ns.length / PER_ROW), top = y;
-      ns.forEach(function (n, i) {
-        var r = Math.floor(i / PER_ROW), inRow = Math.min(PER_ROW, ns.length - r * PER_ROW), c = i % PER_ROW;
-        var step = (W - 150) / inRow;
-        pos[n.id] = { x: 140 + step * c + step / 2 + (r % 2 ? step / 4 : 0), y: y + 42 + r * SUB, up: c % 2 === 1 };
-      });
-      y += 42 + subs * SUB + 10;
-      bands.push({ a: a, top: top, bottom: y });
-    });
-    return { pos: pos, bands: bands, H: y + 10 };
-  }
-
-  function draw() {
-    var g = state.g, L = layout(g);
-    state.byId = {}; state.dom = { nodes: {}, edges: [] };
-    g.nodes.forEach(function (n) { state.byId[n.id] = n; });
-    var s = O.svg("svg", { viewBox: "0 0 " + W + " " + L.H, role: "group", "aria-label": "Resource graph: " + g.nodes.length + " nodes, " + g.edges.length + " connections" });
-    L.bands.forEach(function (b, i) {
-      if (i % 2) O.svg("rect", { x: 0, y: b.top, width: W, height: b.bottom - b.top, class: "band" }, s);
-      O.svg("text", { x: 10, y: b.top + 18, class: "row-label" }, s).textContent = O.ALT_NAME[b.a];
-    });
-    var eg = O.svg("g", { "aria-hidden": "true" }, s);
-    g.edges.forEach(function (e) {
-      var a = L.pos[e.from], b = L.pos[e.to]; if (!a || !b) return;
-      var mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2 - Math.min(60, Math.abs(a.x - b.x) / 6);
-      var p = O.svg("path", { d: "M" + a.x + " " + a.y + " Q" + mx + " " + my + " " + b.x + " " + b.y, class: "e" }, eg);
-      state.dom.edges.push({ e: e, p: p });
-    });
-    var ng = O.svg("g", {}, s);
-    g.nodes.forEach(function (n) {
-      var p = L.pos[n.id];
-      var gr = O.svg("g", { class: "n " + n.trust, tabindex: "0", role: "button", "aria-label": O.kind(n.type) + " " + n.label + ", " + n.trust }, ng);
-      O.svg("circle", { cx: p.x, cy: p.y, r: 8 }, gr);
-      O.svg("text", { x: p.x, y: p.up ? p.y - 14 : p.y + 23, "text-anchor": "middle" }, gr).textContent = O.short(n);
-      O.svg("title", {}, gr).textContent = O.kind(n.type) + ": " + n.label + " (" + n.trust + ")";
-      gr.addEventListener("click", function () { select(n.id); });
-      gr.addEventListener("keydown", function (ev) { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); select(n.id); } });
-      state.dom.nodes[n.id] = gr;
-    });
-    box.textContent = ""; box.appendChild(s);
-    drawList(); apply();
-  }
-
-  function drawList() {
-    list.textContent = "";
-    var byType = {};
-    state.g.nodes.forEach(function (n) { (byType[n.type] = byType[n.type] || []).push(n); });
-    Object.keys(byType).sort().forEach(function (t) {
-      var sec = O.el("section"); sec.appendChild(O.el("h3", {}, O.kind(t) + " (" + byType[t].length + ")"));
-      byType[t].sort(function (p, q) { return p.label < q.label ? -1 : 1; }).forEach(function (n) {
-        var b = O.el("button", { type: "button" }, O.short(n)); b.addEventListener("click", function () { select(n.id); box.scrollIntoView({ block: "nearest" }); }); sec.appendChild(b);
-      });
-      list.appendChild(sec);
-    });
-  }
-
-  function shown() {
-    var t = {}; filters.querySelectorAll("input[name=trust]").forEach(function (c) { if (c.checked) t[c.value] = 1; });
-    return t;
-  }
-  function apply() {
-    var t = shown(), q = find.value.trim().toLowerCase(), sel = state.sel;
-    var near = {}; if (sel) { near[sel] = 1; state.g.edges.forEach(function (e) { if (e.from === sel) near[e.to] = 1; if (e.to === sel) near[e.from] = 1; }); }
-    Object.keys(state.dom.nodes).forEach(function (id) {
-      var n = state.byId[id], g = state.dom.nodes[id];
-      var hit = t[n.trust] && (!q || (n.label + " " + n.type + " " + id).toLowerCase().indexOf(q) >= 0) && (!sel || near[id]);
-      g.classList.toggle("dim", !hit); g.classList.toggle("sel", id === sel);
-    });
-    state.dom.edges.forEach(function (x) {
-      var on = sel && (x.e.from === sel || x.e.to === sel);
-      x.p.classList.toggle("hi", !!on);
-      x.p.classList.toggle("dim", !t[x.e.trust] || (sel && !on));
-    });
-  }
-
-  function select(id) {
-    state.sel = state.sel === id ? null : id; apply(); writeHash();
-    if (!state.sel) { panel.textContent = ""; panel.appendChild(O.el("p", {}, "Select a resource in the graph or the list.")); return; }
-    var n = state.byId[id], words = state.words, how = words.how;
-    panel.textContent = "";
-    panel.appendChild(O.el("h3", {}, n.label));
-    var lab = state.labels && n.cfn_type && state.labels.types[n.cfn_type];
-    panel.appendChild(O.el("div", { class: "kind" }, O.kind(n.type) + " · " + n.altitude + " · " + n.trust + (lab ? " · " + lab.label : "")));
-    panel.appendChild(O.el("div", { class: "id" }, n.id));
-    var lines = [];
-    state.g.edges.forEach(function (e) {
-      if (e.from !== id && e.to !== id) return;
-      var fwd = e.from === id, other = state.byId[fwd ? e.to : e.from]; if (!other) return;
-      var r = words.read[e.rel] || [e.rel, e.rel];
-      lines.push({ e: e, other: other, words: r[fwd ? 0 : 1] });
-    });
-    lines.sort(function (a, b) { return (O.TRUST_ORDER[a.e.trust] - O.TRUST_ORDER[b.e.trust]) || (a.words < b.words ? -1 : 1); });
-    ["verified", "claimed", "curated"].forEach(function (tr) {
-      var ls = lines.filter(function (l) { return l.e.trust === tr; }); if (!ls.length) return;
-      panel.appendChild(O.el("h4", {}, tr + " (" + ls.length + ")"));
-      var ul = O.el("ul");
-      ls.forEach(function (l) {
-        var li = O.el("li"); li.appendChild(document.createTextNode(l.words + " "));
-        var b = O.el("button", { type: "button", class: "link" }, O.short(l.other)); b.addEventListener("click", function () { select(l.other.id); });
-        li.appendChild(b); li.appendChild(document.createTextNode(" (" + O.kind(l.other.type) + ")"));
-        li.appendChild(O.el("small", {}, (how[l.e.evidence] || l.e.evidence) + ": " + l.e.source + (l.e.event ? " [" + l.e.event + " " + l.e.path + "]" : "")));
-        ul.appendChild(li);
-      });
-      panel.appendChild(ul);
-    });
-    if (!lines.length) panel.appendChild(O.el("p", {}, "Nothing connects to it yet."));
-  }
-
-  // Addresses: /ontology/explore/#<node id>?pack=baseline|attack|surge (design 15). The hash is only ever compared
-  // with the loaded graph's ids and the three pack names; it is never written into the page as markup (R: design 15, 3).
   var PACKS = { baseline: "twin-graph.json", attack: "twin-graph.attack.json", surge: "twin-graph.surge.json" };
+  var STORY = {
+    baseline: "Baseline: an ordinary day. Visitors read two vaults, each about an eighth of all requests.",
+    attack: "Attack: a scanner's network, 203.0.113.0/24, sends 90 requests and all 90 are refused. It targets vault-demo-001.",
+    surge: "Surge: one vault takes off. vault-demo-001 has three quarters of all requests."
+  };
+  var START = "urn:sws:business-function:visitor-reads-vault-files";
+  var $ = function (id) { return document.getElementById(id); };
+  var st = { pack: "baseline", g: null, words: null, labels: null, walk: null, sel: START, view: "hop", alt: "" };
+
   function readHash() {
-    var h = decodeURIComponent(location.hash.slice(1)), q = h.indexOf("?pack="), id = q >= 0 ? h.slice(0, q) : h, p = q >= 0 ? h.slice(q + 6) : "";
-    return { id: id, pack: Object.prototype.hasOwnProperty.call(PACKS, p) ? PACKS[p] : null };
+    var h = decodeURIComponent(location.hash.slice(1)), q = h.indexOf("?"), out = { id: q >= 0 ? h.slice(0, q) : h };
+    (q >= 0 ? h.slice(q + 1) : "").split("&").forEach(function (kv) {
+      var i = kv.indexOf("="), k = kv.slice(0, i), v = kv.slice(i + 1);
+      if (k === "pack" && Object.prototype.hasOwnProperty.call(PACKS, v)) out.pack = v;
+      if (k === "alt" && O.ALT.indexOf(v) >= 0) out.alt = v;
+    });
+    return out;
   }
   function writeHash() {
-    var name = Object.keys(PACKS).filter(function (k) { return PACKS[k] === pack.value; })[0];
-    history.replaceState(null, "", state.sel ? "#" + encodeURIComponent(state.sel) + (name !== "baseline" ? "?pack=" + name : "") : location.pathname);
+    var q = [];
+    if (st.pack !== "baseline") q.push("pack=" + st.pack);
+    if (st.alt) q.push("alt=" + st.alt);
+    var h = (st.view === "walk" ? "walk" : st.sel === START ? "" : encodeURIComponent(st.sel)) + (q.length ? "?" + q.join("&") : "");
+    history.replaceState(null, "", h ? "#" + h : location.pathname);
   }
-  function start(want) {
-    Promise.all([O.load(pack.value), O.load("relation-readings.json"), O.load("type-labels.json")]).then(function (r) {
-      state.g = r[0]; state.words = r[1]; state.labels = r[2]; state.sel = null; draw(); select(null);
-      if (want) {
-        if (state.byId[want]) select(want);
-        else { panel.textContent = ""; panel.appendChild(O.el("p", {}, "Not found in this graph.")); }
-      }
-    }).catch(function (e) { O.fail(box, e); });
+  function trust() { var t = {}; document.querySelectorAll("input[name=trust]").forEach(function (c) { if (c.checked) t[c.value] = 1; }); return t; }
+  function walkPath() { var p = {}; st.walk.steps.forEach(function (s) { p[s.id] = 1; }); return p; }
+
+  function render() {
+    var ctx = { words: st.words, labels: st.labels, onPick: pick, sel: st.sel, trust: trust(), alt: st.alt, path: st.view === "walk" ? walkPath() : null };
+    O.card($("card"), st.g, st.sel, ctx);
+    if (st.view === "walk") walkNote();
+    if (st.view === "hop") O.ego($("graph"), st.g, st.sel, ctx); else O.whole($("graph"), st.g, ctx);
+    ["hop", "all", "walk"].forEach(function (v) { $("v-" + v).setAttribute("aria-pressed", String(st.view === v)); });
+    $("graph").classList.toggle("wide-svg", st.view !== "hop");
+    $("story").textContent = STORY[st.pack];
+    list();
+    writeHash();
   }
-  pack.addEventListener("change", function () { start(state.sel); });
-  filters.addEventListener("change", apply);
-  find.addEventListener("input", apply);
-  filters.addEventListener("submit", function (ev) { ev.preventDefault(); });
+  function walkNote() {
+    var box = O.el("section", { class: "walk-note" });
+    O.el("h3", {}, st.walk.title, box);
+    var ol = O.el("ol", {}, null, box);
+    st.walk.steps.forEach(function (s) {
+      var n = st.g._byId[s.id], li = O.el("li", {}, null, ol);
+      if (!n) { O.el("span", {}, "Not in this demo pack: " + O.mid(s.id, 40), li); return; }
+      var b = O.el("button", { type: "button", class: "link", title: n.id }, O.mid(O.name(n), 34), li);
+      b.addEventListener("click", function () { pick(s.id); });
+      O.el("span", {}, " " + s.says, li);
+    });
+    $("card").insertBefore(box, $("card").firstChild);
+  }
+  function list() {
+    var box = $("list"), q = $("find").value.trim().toLowerCase(), t = trust(), byType = {};
+    box.textContent = "";
+    st.g.nodes.forEach(function (n) {
+      if (!t[n.trust] || (st.alt && n.altitude !== st.alt)) return;
+      if (q && (n.label + " " + n.type + " " + n.id).toLowerCase().indexOf(q) < 0) return;
+      (byType[n.type] = byType[n.type] || []).push(n);
+    });
+    var types = Object.keys(byType).sort();
+    if (!types.length) O.el("p", {}, "Nothing matches.", box);
+    types.forEach(function (ty) {
+      var sec = O.el("section", {}, null, box);
+      O.el("h3", {}, O.kind(ty) + " (" + byType[ty].length + ")", sec);
+      byType[ty].sort(function (a, b) { return a.label < b.label ? -1 : 1; }).forEach(function (n) {
+        var b = O.el("button", { type: "button", title: n.id }, O.mid(O.name(n), 40), sec);
+        b.addEventListener("click", function () { pick(n.id); $("card").scrollIntoView({ block: "start" }); });
+      });
+    });
+  }
+  function pick(id) { st.sel = id; if (st.view === "walk") st.view = "hop"; render(); }
+  function loadPack() {
+    Promise.all([O.load(PACKS[st.pack]), O.load("relation-readings.json"), O.load("type-labels.json"), O.load("walk.json")]).then(function (r) {
+      st.g = O.index(r[0]); st.words = r[1]; st.labels = r[2]; st.walk = r[3];
+      render();
+    }).catch(function (e) { O.fail($("card"), e); });
+  }
   function fromHash() {
     var h = readHash();
-    if (h.id && h.id === state.sel && (!h.pack || h.pack === pack.value)) return;
-    if (h.pack) pack.value = h.pack;
-    start(h.id || null);
+    st.pack = h.pack || "baseline"; st.alt = h.alt || ""; $("pack").value = st.pack; $("alt").value = st.alt;
+    if (h.id === "walk") { st.view = "walk"; st.sel = START; }
+    else { if (st.view === "walk") st.view = "hop"; if (st.alt) st.view = "all"; st.sel = h.id || START; }
+    loadPack();
   }
-  window.addEventListener("hashchange", fromHash);
+  $("pack").addEventListener("change", function () { st.pack = $("pack").value; loadPack(); });
+  $("alt").addEventListener("change", function () { st.alt = $("alt").value; if (st.alt) st.view = "all"; render(); });
+  $("filters").addEventListener("change", function (ev) { if (ev.target.name === "trust") render(); });
+  $("filters").addEventListener("submit", function (ev) { ev.preventDefault(); });
+  $("find").addEventListener("input", list);
+  $("v-hop").addEventListener("click", function () { st.view = "hop"; render(); });
+  $("v-all").addEventListener("click", function () { st.view = "all"; render(); });
+  $("v-walk").addEventListener("click", function () { st.view = "walk"; st.sel = START; render(); });
+  window.addEventListener("hashchange", function () {
+    var h = readHash();
+    if (h.id === "walk" ? st.view !== "walk" : (h.id || START) !== st.sel || (h.pack || "baseline") !== st.pack || (h.alt || "") !== st.alt) fromHash();
+  });
+  // On a phone the card comes first and the picture waits behind its button (design 15).
+  if (window.matchMedia && window.matchMedia("(max-width: 40rem)").matches) $("picture").removeAttribute("open");
+  O.legend($("legend"));
   fromHash();
 })();
