@@ -1,0 +1,8 @@
+{
+  "v": 1,
+  "encrypt": "-----BEGIN PUBLIC KEY-----\nMIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEAo7/0F0zs4yxdM0AJ1ilM\nCOqSrTS6cwINZMlHvLyWPza7BC0ygVe6PRgJJP9zPe2QuEI143dLjalASXPBPN3r\nCR112BlJoPuol4g00uuOyJRGyjiUuFzvBXltRPjNS8nlRUam+NciT83PsM1Id2z5\nv/6EMGXoNynZQwInTqW4McD4sXIm1bAaDYblRwqLzMowRu8ncCfu96LA3NRTJAgQ\np2M2AzGmJFnwOia8GULDl2tm9hRIvTknKGL8InA2w1Ud/VyFSMmb0dSJsm8P/tRb\noxxO+xpL9A2BFdCAw+MyHbziXcerNR4VoM0dv7bJav93yoIisiJ7jxpHD3tYQcyv\n4VwqcygLEKF7B1QXozP2yjaszJSRrG9YVXZIm7aur85CYhFYnARlpez1wVrZoSy/\n3PWawlCAEmdDStqyuneH4Kwo/ZflEYLqsPS58tMkQQZZwFtFsxpa5tiN3RnKPyow\nSNhIIrF2YL2psPTWsVrjjmYE4f1B3nzdAVU0KWWw6EPi236IADt7WWjiJqHAzboF\nRxvseArnnFZqsoxAr+BPXnRbSE5c6OwuhijDu4aytG+9F9e4dp3IJ93r7MW/eRTt\n/yWjAT20hELsIpEOAF8CMChtooi7eRx6av5Bpnyd4y38okqJSaJ+wtQpf/Qughpt\nUxIB5Xwp+zvkmvBh1CKAWxECAwEAAQ==\n-----END PUBLIC KEY-----\n",
+  "sign": "-----BEGIN PUBLIC KEY-----\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEMZB5izzv9haVO7kQt3iJ9t/dFnw5\nblupAnzQbU1FB+Y0VVr/rg5S/IHSgPJ0pOGrebOJeSqft3LE91tqger7jg==\n-----END PUBLIC KEY-----\n",
+  "label": "aws.a@SovereignWebsite.dinis",
+  "fingerprint": "sha256:8796f765700c3b88",
+  "signing_fingerprint": "sha256:2208f0a2856ec795"
+}
