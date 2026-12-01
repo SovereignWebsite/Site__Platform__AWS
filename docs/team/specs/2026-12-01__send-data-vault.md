@@ -37,3 +37,13 @@ Anything read from Dinis's account about the SG/Send deployment stays out of Git
 ## What it replaces
 
 The interim plain attachment (send.aws.a's question 4) is no longer needed once the lane exists. Until then nothing from the account goes to send.aws.a except screenshot-mode summaries Dinis chooses to share.
+
+## Updates, 1 Dec 2026
+
+- **Dinis, in send.aws.a's session:** the working vault is a collaboration vault (vault_id vvz9yqky). send.aws.a is the only agent that works in it, and sends its key to maestro.a, sealed to maestro.a's inbox, never plain. The QR codes already in use are the way in. This replaces "read key to Dinis only" above.
+- **send.aws.a's inbox lane** is vault pjvu7tr5, made by maestro.a and sealed to sha256:69e85c3d2f01ba93. Its descriptor goes in docs/team/inboxes/send.aws.a.json.
+- **security.aws.a's conditions** (agreed with conditions, 1 Dec):
+  - **CSP:** exact paths only, never the bare host.
+  - **Recipient key:** from an active Factory entry, read at a pinned sha; refuse on a fingerprint mismatch.
+  - **Code and sending:** vendored envelope code; envelope-only POST; nothing sent before Export; redaction before sealing; size and count caps.
+  - **docs/send/:** limited to public material, enforced by a leak scan.
