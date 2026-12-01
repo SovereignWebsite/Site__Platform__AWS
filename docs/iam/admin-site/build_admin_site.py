@@ -6,8 +6,8 @@ A agent can deploy through GitHub Pages). Applied by Dinis in the console, in us
   S3 bucket (private, versioned, owner-enforced, TLS only), readable only by this distribution through OAC;
   CloudFront distribution: alias roles.aws.platform.sovereignweb.site, ACM certificate (us-east-1, DNS-validated),
      a response-headers policy with a real CSP, frame-ancestors 'none', HSTS and the other security headers;
-  publish role sws-aws-platform-admin-publish: trusted only by AdminSub on AdminClientId; s3:PutObject on the bucket
-     and cloudfront:CreateInvalidation/GetInvalidation on the distribution, nothing else; its own boundary, whose name
+  publish role sws-aws-platform-admin-publish: trusted only by AdminSub on AdminClientId; s3:PutObject on the bucket,
+     nothing else (no invalidation: index.html no-cache, hashed assets immutable); its own boundary, whose name
      is deliberately OUTSIDE sws-aws-platform-boundary-*, so roles-admin (via cfn-roles) can never change it;
   an admin-publish email: EventBridge on AssumeRoleWithWebIdentity into the publish role, to its own SNS topic.
 
@@ -38,8 +38,7 @@ def csp():
         "default-src 'none'; script-src 'self' https://accounts.google.com/gsi/client; "
         "style-src 'self' https://accounts.google.com/gsi/style; frame-src https://accounts.google.com/gsi/; "
         "connect-src https://accounts.google.com/gsi/ https://sts.amazonaws.com https://iam.amazonaws.com "
-        "https://cloudformation.${PlatformRegion}.amazonaws.com https://${Bucket}.s3.us-east-1.amazonaws.com "
-        "https://cloudfront.amazonaws.com; img-src 'self' data:; font-src 'self'; "
+        "https://cloudformation.${PlatformRegion}.amazonaws.com https://${Bucket}.s3.us-east-1.amazonaws.com; img-src 'self' data:; font-src 'self'; "
         "base-uri 'none'; form-action 'none'; frame-ancestors 'none'; upgrade-insecure-requests",
         {"PlatformRegion": {"Ref": "PlatformRegion"}, "Bucket": {"Fn::Sub": "sws-aws-platform-admin-site-${AWS::AccountId}"}}]}
 
@@ -62,7 +61,10 @@ def main():
         "PublicAccessBlockConfiguration": {"BlockPublicAcls": True, "BlockPublicPolicy": True, "IgnorePublicAcls": True, "RestrictPublicBuckets": True},
         "OwnershipControls": {"Rules": [{"ObjectOwnership": "BucketOwnerEnforced"}]},
         "BucketEncryption": {"ServerSideEncryptionConfiguration": [{"ServerSideEncryptionByDefault": {"SSEAlgorithm": "AES256"}}]},
-        "VersioningConfiguration": {"Status": "Enabled"}}}
+        "VersioningConfiguration": {"Status": "Enabled"},
+        # security.aws.a (e9e420c): the browser's PutObject needs CORS; only the admin page's own origin, only PUT.
+        "CorsConfiguration": {"CorsRules": [{"AllowedMethods": ["PUT"], "AllowedOrigins": [{"Fn::Sub": "https://${DomainName}"}],
+            "AllowedHeaders": ["authorization", "content-type", "cache-control", "x-amz-*"], "ExposedHeaders": ["ETag"], "MaxAge": 600}]}}}
     R["SiteOac"] = {"Type": "AWS::CloudFront::OriginAccessControl", "Properties": {"OriginAccessControlConfig": {
         "Name": "sws-aws-platform-admin-site", "OriginAccessControlOriginType": "s3", "SigningBehavior": "always", "SigningProtocol": "sigv4"}}}
     R["SiteCertificate"] = {"Type": "AWS::CertificateManager::Certificate", "Properties": {
@@ -97,13 +99,19 @@ def main():
              "Action": ["s3:PutObject", "s3:DeleteObject", "s3:DeleteObjectVersion", "s3:RestoreObject"],
              "Resource": {"Fn::Sub": "${SiteBucket.Arn}/*"},
              "Condition": {"ArnNotEquals": {"aws:PrincipalArn": {"Fn::Sub": f"arn:aws:iam::{A}:role/{ROLE}"}}}},
+            {"Sid": "NoPlatformRoleReconfigures", "Effect": "Deny", "Principal": "*",
+             "Action": ["s3:PutBucket*", "s3:DeleteBucket*", "s3:PutEncryptionConfiguration", "s3:PutLifecycleConfiguration",
+                        "s3:PutReplicationConfiguration", "s3:PutObjectAcl", "s3:PutObjectVersionAcl"],
+             "Resource": [{"Fn::GetAtt": ["SiteBucket", "Arn"]}, {"Fn::Sub": "${SiteBucket.Arn}/*"}],
+             "Condition": {"ArnLike": {"aws:PrincipalArn": {"Fn::Sub": f"arn:aws:iam::{A}:role/sws-aws-platform-*"}}}},
             {"Sid": "TlsOnly", "Effect": "Deny", "Principal": "*", "Action": "s3:*",
              "Resource": [{"Fn::GetAtt": ["SiteBucket", "Arn"]}, {"Fn::Sub": "${SiteBucket.Arn}/*"}],
              "Condition": {"Bool": {"aws:SecureTransport": "false"}}}]}}}
+    # security.aws.a (e9e420c): no invalidation (CloudFront's API sends no CORS headers to a browser). index.html is
+    # uploaded with Cache-Control no-cache, every other file under a content-hashed name as immutable, so the publish
+    # role needs only s3:PutObject.
     publish = [
-        {"Sid": "UploadThePage", "Effect": "Allow", "Action": ["s3:PutObject"], "Resource": {"Fn::Sub": "${SiteBucket.Arn}/*"}},
-        {"Sid": "ClearTheCache", "Effect": "Allow", "Action": ["cloudfront:CreateInvalidation", "cloudfront:GetInvalidation"],
-         "Resource": {"Fn::Sub": f"arn:aws:cloudfront::{A}:distribution/${{SiteDistribution}}"}}]
+        {"Sid": "UploadThePage", "Effect": "Allow", "Action": ["s3:PutObject"], "Resource": {"Fn::Sub": "${SiteBucket.Arn}/*"}}]
     extra_denies = [{"Sid": "NeverDeleteOrReconfigure", "Effect": "Deny", "Resource": "*",
                      "Action": ["s3:DeleteObject*", "s3:PutBucket*", "s3:DeleteBucket*", "s3:PutObjectAcl", "s3:PutLifecycleConfiguration",
                                 "cloudfront:UpdateDistribution", "cloudfront:DeleteDistribution", "cloudfront:Update*Policy", "cloudfront:Delete*Policy"]}]

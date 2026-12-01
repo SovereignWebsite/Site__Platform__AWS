@@ -79,6 +79,30 @@
     },
     "VersioningConfiguration": {
      "Status": "Enabled"
+    },
+    "CorsConfiguration": {
+     "CorsRules": [
+      {
+       "AllowedMethods": [
+        "PUT"
+       ],
+       "AllowedOrigins": [
+        {
+         "Fn::Sub": "https://${DomainName}"
+        }
+       ],
+       "AllowedHeaders": [
+        "authorization",
+        "content-type",
+        "cache-control",
+        "x-amz-*"
+       ],
+       "ExposedHeaders": [
+        "ETag"
+       ],
+       "MaxAge": 600
+      }
+     ]
     }
    }
   },
@@ -111,7 +135,7 @@
       "ContentSecurityPolicy": {
        "ContentSecurityPolicy": {
         "Fn::Sub": [
-         "default-src 'none'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' https://accounts.google.com/gsi/style; frame-src https://accounts.google.com/gsi/; connect-src https://accounts.google.com/gsi/ https://sts.amazonaws.com https://iam.amazonaws.com https://cloudformation.${PlatformRegion}.amazonaws.com https://${Bucket}.s3.us-east-1.amazonaws.com https://cloudfront.amazonaws.com; img-src 'self' data:; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; upgrade-insecure-requests",
+         "default-src 'none'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' https://accounts.google.com/gsi/style; frame-src https://accounts.google.com/gsi/; connect-src https://accounts.google.com/gsi/ https://sts.amazonaws.com https://iam.amazonaws.com https://cloudformation.${PlatformRegion}.amazonaws.com https://${Bucket}.s3.us-east-1.amazonaws.com; img-src 'self' data:; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; upgrade-insecure-requests",
          {
           "PlatformRegion": {
            "Ref": "PlatformRegion"
@@ -269,6 +293,38 @@
        }
       },
       {
+       "Sid": "NoPlatformRoleReconfigures",
+       "Effect": "Deny",
+       "Principal": "*",
+       "Action": [
+        "s3:PutBucket*",
+        "s3:DeleteBucket*",
+        "s3:PutEncryptionConfiguration",
+        "s3:PutLifecycleConfiguration",
+        "s3:PutReplicationConfiguration",
+        "s3:PutObjectAcl",
+        "s3:PutObjectVersionAcl"
+       ],
+       "Resource": [
+        {
+         "Fn::GetAtt": [
+          "SiteBucket",
+          "Arn"
+         ]
+        },
+        {
+         "Fn::Sub": "${SiteBucket.Arn}/*"
+        }
+       ],
+       "Condition": {
+        "ArnLike": {
+         "aws:PrincipalArn": {
+          "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-*"
+         }
+        }
+       }
+      },
+      {
        "Sid": "TlsOnly",
        "Effect": "Deny",
        "Principal": "*",
@@ -310,17 +366,6 @@
        ],
        "Resource": {
         "Fn::Sub": "${SiteBucket.Arn}/*"
-       }
-      },
-      {
-       "Sid": "ClearTheCache",
-       "Effect": "Allow",
-       "Action": [
-        "cloudfront:CreateInvalidation",
-        "cloudfront:GetInvalidation"
-       ],
-       "Resource": {
-        "Fn::Sub": "arn:aws:cloudfront::${AWS::AccountId}:distribution/${SiteDistribution}"
        }
       },
       {
@@ -496,17 +541,6 @@
          ],
          "Resource": {
           "Fn::Sub": "${SiteBucket.Arn}/*"
-         }
-        },
-        {
-         "Sid": "ClearTheCache",
-         "Effect": "Allow",
-         "Action": [
-          "cloudfront:CreateInvalidation",
-          "cloudfront:GetInvalidation"
-         ],
-         "Resource": {
-          "Fn::Sub": "arn:aws:cloudfront::${AWS::AccountId}:distribution/${SiteDistribution}"
          }
         }
        ]

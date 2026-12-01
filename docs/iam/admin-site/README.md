@@ -14,7 +14,7 @@ iam.aws.a, 1 Dec 2026, for security.aws.a's condition, relayed by conductor.aws.
 | SiteCertificate | ACM certificate for DomainName, DNS-validated, in us-east-1 (CloudFront needs it there) |
 | SiteHeaders | Response-headers policy (see below) |
 | SiteDistribution | CloudFront: alias DomainName, TLS 1.2 (2021 policy) and up, HTTPS only, GET and HEAD, AWS's managed CachingOptimized policy, SiteHeaders |
-| PublishRole, PublishBoundary | `sws-aws-platform-admin-publish`, trusted only by AdminSub on AdminClientId. Allowed: s3:PutObject on the bucket, cloudfront:CreateInvalidation and GetInvalidation on the distribution. Its boundary carries the platform's common denies, plus no deletes and no bucket or distribution changes |
+| PublishRole, PublishBoundary | `sws-aws-platform-admin-publish`, trusted only by AdminSub on AdminClientId. Allowed: s3:PutObject on the bucket, nothing else (no invalidation, see below). Its boundary carries the platform's common denies, plus no deletes and no bucket or distribution changes |
 | PublishUse* | An email on every AssumeRoleWithWebIdentity into the publish role: an EventBridge rule on read-only events, its own SNS topic, and a topic policy limited to that rule |
 
 **The publish role is out of roles-admin's reach.** Its boundary is named `sws-aws-platform-adminsite-publish-boundary`, outside `sws-aws-platform-boundary-*`. cfn-roles may change only roles whose boundary matches that pattern. So the publisher is changed only by this console stack.
@@ -42,7 +42,7 @@ DomainName (default roles.aws.platform.sovereignweb.site), AdminClientId, AdminS
 1. **Create the stack** in us-east-1 from admin-site.json.
 2. **The certificate waits** for DNS validation: the stack stays in CREATE_IN_PROGRESS on SiteCertificate. Its Events tab (and ACM) shows a CNAME name and value. a.factory adds that record where the sovereignweb.site zone is held. Once ACM sees it, the stack carries on and finishes.
 3. **a.factory moves** roles.aws.platform from GitHub Pages to the stack's DistributionDomainName output (a CNAME, or an alias if the zone is in Route 53).
-4. **The first publish**, from the admin page's own build (aws.a): sign in as the admin identity on the admin client, get sws-aws-platform-admin-publish for 900 s, put the files, invalidate `/*`. The publish email arrives.
+4. **The first publish is a console upload by Dinis** of a build he has checked (see below), never a copy of the GitHub Pages files.
 5. **security.aws.a checks**, read-only, that the response headers are served as above, the bucket is private, and the page loads only what the CSP allows.
 
 ## For the reviewers
@@ -69,7 +69,7 @@ The bucket name is now fixed, `sws-aws-platform-admin-site-<account id>`, so it 
 - `script-src 'self' https://accounts.google.com/gsi/client`;
 - `style-src 'self' https://accounts.google.com/gsi/style`;
 - `frame-src https://accounts.google.com/gsi/`;
-- `connect-src https://accounts.google.com/gsi/ https://sts.amazonaws.com https://iam.amazonaws.com https://cloudformation.<PlatformRegion>.amazonaws.com https://sws-aws-platform-admin-site-<account>.s3.us-east-1.amazonaws.com https://cloudfront.amazonaws.com`.
+- `connect-src https://accounts.google.com/gsi/ https://sts.amazonaws.com https://iam.amazonaws.com https://cloudformation.<PlatformRegion>.amazonaws.com https://sws-aws-platform-admin-site-<account>.s3.us-east-1.amazonaws.com` (cloudfront.amazonaws.com dropped with the invalidation, below).
 
 COOP `same-origin-allow-popups` stays: Google says plain same-origin blanks the non-FedCM popup, and the page cannot know which path a browser takes. The managed CachingOptimized id is confirmed (boto3.aws.a note 28).
 
@@ -79,3 +79,24 @@ COOP `same-origin-allow-popups` stays: Google says plain same-origin blanks the 
 - **The publish-use alarm** sees only the global STS endpoint and needs the same management-events trail as v3.1. So the v3.1 close-out applies here too: the first publish must send the email, or the alarm does not work.
 
 **A residual, recorded:** whoever holds the sovereignweb.site DNS zone controls this page's address. If account A agents (a.factory) can edit that zone, R-030 and R-031 reach the admin page through DNS. They could point the name at another server with its own certificate. A CAA record allowing only amazon.com narrows this (only ACM may issue certificates for the name) but does not close it. Closing it means the zone's write access belongs to Dinis alone: a decision for Dinis.
+
+## security.aws.a's build blockers (e9e420c), both in
+
+1. **A CORS rule on the bucket.** PUT only, from `https://<DomainName>` only. Headers: authorization, content-type, cache-control and x-amz-*; ETag exposed. Without it the browser's PutObject fails.
+2. **No invalidation.** CloudFront's API sends no CORS headers to a browser (boto3.aws.a to confirm), so the page cannot call CreateInvalidation. Instead:
+   - `index.html` is uploaded with `Cache-Control: no-cache`. AWS's CachingOptimized policy then keeps it for its 1 s minimum TTL at most.
+   - Every other file goes under a content-hashed name with `Cache-Control: public, max-age=31536000, immutable`.
+
+   The publish role now holds only s3:PutObject, and the CSP's connect-src reaches only the fixed bucket's S3 endpoint (plus STS, IAM, CloudFormation and Google's sign-in).
+
+**Found while doing it:** s3-set-cors holds s3:PutBucketCORS on `"*"`, so it could have changed this bucket's CORS. Only its session policy, defence in depth, held it to one bucket. Closed in the bucket's own policy: `NoPlatformRoleReconfigures` denies PutBucket*, DeleteBucket*, encryption, lifecycle, replication and ACL changes to every `role/sws-aws-platform-*`. check_admin_site_reach.py now counts PutBucketCORS among the protected actions and reads that deny. Removing the deny makes the check fail on s3-set-cors.
+
+## How the page is published (security.aws.a, for aws.a and Dinis)
+
+- **The first publish:** Dinis uploads, in the S3 console, a build he has checked: the source commit, signed, with its files' SHA-256s listed. It is never copied from the GitHub Pages copy.
+- **Every later self-publish from the admin page:**
+  1. The page shows the source commit and each file's SHA-256.
+  2. It runs the signer check on that commit, the same rule as `.github/ci/signers.mjs`: every commit signed by a live key.
+  3. It waits for Dinis's confirmation before the first PutObject.
+
+  The publish-use email arrives on each sign-in to the publish role.

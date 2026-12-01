@@ -6,6 +6,8 @@ For every role in docs/iam/roles/foundation.json (the 19 bounded roles, roles-ad
 everything its boundary allows (as if its own policy were "*"), minus the boundary's unconditional denies, and fail if
 any of it matches a protected action below. Boundaries are allow-lists, so this is a proof over the templates, not a
 sample. Resource scoping is ignored on purpose: an allow on a narrower resource still fails here (safe side).
+S3 bucket actions that admin-site.json's bucket policy denies to every sws-aws-platform-* role count as unreachable
+(s3-set-cors' PutBucketCORS on "*" is closed that way for this bucket).
 
 Usage: python3 -I docs/iam/admin-site/check_admin_site_reach.py   Exit 0 when no role reaches any. iam.aws.a, 1 Dec 2026.
 """
@@ -18,7 +20,7 @@ PROTECTED = [
     "cloudfront:DeleteResponseHeadersPolicy", "cloudfront:UpdateOriginAccessControl", "cloudfront:DeleteOriginAccessControl",
     "cloudformation:UpdateStack", "cloudformation:DeleteStack", "cloudformation:CreateChangeSet", "cloudformation:ExecuteChangeSet",
     "acm:DeleteCertificate", "s3:PutBucketPolicy", "s3:DeleteBucketPolicy", "s3:PutBucketPublicAccessBlock",
-    "s3:PutBucketOwnershipControls", "s3:PutObject", "s3:DeleteObject", "s3:DeleteObjectVersion", "s3:DeleteBucket",
+    "s3:PutBucketOwnershipControls", "s3:PutBucketCORS", "s3:PutObject", "s3:DeleteObject", "s3:DeleteObjectVersion", "s3:DeleteBucket",
     "iam:PutRolePolicy", "iam:AttachRolePolicy", "iam:UpdateAssumeRolePolicy", "iam:PutRolePermissionsBoundary",
     "iam:DeleteRolePermissionsBoundary", "iam:CreatePolicyVersion", "iam:SetDefaultPolicyVersion",
 ]
@@ -34,11 +36,22 @@ SCOPED_OK = {
 def lst(x): return x if isinstance(x, list) else [x]
 def flat(o): return json.dumps(o)
 
+def bucket_policy_denies(path):
+    """Bucket actions that admin-site.json's bucket policy denies to every sws-aws-platform-* role (ArnLike aws:PrincipalArn)."""
+    t = json.load(open(path)); out = []
+    for st in t["Resources"]["SiteBucketPolicy"]["Properties"]["PolicyDocument"]["Statement"]:
+        c = (st.get("Condition") or {}).get("ArnLike", {}).get("aws:PrincipalArn")
+        c = c.get("Fn::Sub") if isinstance(c, dict) else c
+        if st["Effect"] == "Deny" and isinstance(c, str) and c.endswith(":role/sws-aws-platform-*"):
+            out += [a.lower() for a in lst(st["Action"])]
+    return out
+
 def main():
     p = json.load(open(os.path.join(os.path.dirname(cfnlint.__file__), "data", "AdditionalSpecs", "Policies.json")))
     known = sorted({f"{s}:{a}" for s, v in p.items() for a in v.get("Actions", {})})
     t = json.load(open(os.path.join(HERE, "..", "roles", "foundation.json")))
     res = t["Resources"]; problems = []; checked = 0
+    bpd = bucket_policy_denies(os.path.join(HERE, "admin-site.json"))
     for n, r in res.items():
         if r["Type"] != "AWS::IAM::Role": continue
         name = r["Properties"]["RoleName"]; ref = r["Properties"]["PermissionsBoundary"]["Ref"]
@@ -53,6 +66,7 @@ def main():
                     k = prot.lower()
                     if not (fnmatch.fnmatchcase(k, pat) or fnmatch.fnmatchcase(pat, k)): continue
                     if any(fnmatch.fnmatchcase(k, d) for d in denies): continue
+                    if k.startswith("s3:") and any(fnmatch.fnmatchcase(k, d) for d in bpd): continue  # the bucket policy denies it to every platform role
                     scope = SCOPED_OK.get((name, k))
                     where = flat(st.get("Resource")) + flat(st.get("Condition", {}))
                     if scope and scope in where and "admin-site" not in where: continue
