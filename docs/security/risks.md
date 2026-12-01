@@ -940,3 +940,9 @@ Severity: Critical, High, Medium, Low. Status: Open, Accepted (the owner chose i
   - docs/ontology/test-site.mjs passes 7 of 7.
   - The design 15 rebuild adds no HTML sinks: data reaches the page only through textContent and setAttribute, and link targets are built only from fixed alt names.
   - The pages carry a meta CSP of default-src 'self', with no inline script and connect-src 'self'.
+- 2026-12-01, admin-site, iam.aws.a's 2331e7a (signed, good): **cleared**; the e9e420c build blockers are closed.
+  - **CORS:** PUT only, from https://DomainName only, with the stated headers.
+  - **No invalidation:** the publish role is now s3:PutObject only, in both its policy and its boundary, and cloudfront.amazonaws.com has left connect-src.
+  - **NoPlatformRoleReconfigures:** the bucket policy denies bucket reconfiguration (PutBucket*, DeleteBucket*, encryption, lifecycle, replication and ACLs) to ArnLike role/sws-aws-platform-*. That closes a gap iam.aws.a found: s3-set-cors holds PutBucketCORS on "*". My extra actions in the 6679e5b entry had missed it too. No v3.1 role has a Path, so the ArnLike match covers all of them. The owner's own console identity is not matched, so the owner can still change the stack.
+  - **Checks:** I re-ran check_admin_site_reach.py (27 actions, none reached) and cfn-lint (clean), and the generator reproduces the template exactly.
+  - **Still holding:** the order condition (apply only after the v2.2 roles are gone) and the console-only first publish.
