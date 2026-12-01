@@ -257,9 +257,11 @@
         "ontology.aws.a@SovereignWebsite.dinis": {
           "may_change": [
             "docs/ontology/**",
+            "site/ontology/**",
             "docs/team/from-a/ontology.aws.a.md",
             "docs/team/keys/ontology.aws.a.*"
-          ]
+          ],
+          "note": "site/ontology/** is public and static, twin data only. Until decision 3 (R-010) is answered, the keeper reviews any script there before it lands."
         },
         "pm.aws.a@SovereignWebsite.dinis": {
           "may_change": [
@@ -332,6 +334,15 @@
             "site/designs/**"
           ],
           "note": "HTML and CSS only, never JavaScript; every page sets script-src none (security R-010)."
+        },
+        "send.aws.a@SovereignWebsite.dinis": {
+          "may_change": [
+            "docs/send/**",
+            "docs/team/from-a/send.aws.a.md",
+            "docs/team/keys/send.aws.a.*",
+            "docs/team/inboxes/send.aws.a.json"
+          ],
+          "note": "docs/send/** holds public material only (schemas, redaction rules, behaviours, placeholder templates); account data stays in vaults, and docs/send/leak-scan.mjs runs before every commit (security.aws.a, 1 Dec)."
         }
       },
       "needs_owner_yes": [
@@ -356,7 +367,8 @@
         "add a server, cookies or tracking",
         "change AWS itself (only the owner does, by Approve on the site)"
       ],
-      "source": "Dinis Cruz, 23 Nov 2026 ~03:15 UTC in aws.c's session: \"Yes, to the team paths. So you can commit to their folders\", on the option \"docs paths only, aws.c adds each agent as it starts\". Paths as conductor.aws.c proposed (docs/team/stage-2.md); added by the keeper, aws.c. Stage 2 agents added 23 Nov 2026 03:36 UTC, docs paths only. Code paths for new agents wait for Dinis's yes in aws.c's session. Dinis Cruz, 23 Nov 2026 ~13:50 UTC in aws.c's session: \"yes to all of the questions above\": every .a agent added with its .c twin's paths, plus its own note and key files; code paths for dev.1 (S3 browser, twin), dev.2 (API layer, twin) and data (site/data); design.c for site/designs/** (HTML and CSS only); and landing the S3 browser update."
+      "source": "Dinis Cruz, 23 Nov 2026 ~03:15 UTC in aws.c's session: \"Yes, to the team paths. So you can commit to their folders\", on the option \"docs paths only, aws.c adds each agent as it starts\". Paths as conductor.aws.c proposed (docs/team/stage-2.md); added by the keeper, aws.c. Stage 2 agents added 23 Nov 2026 03:36 UTC, docs paths only. Code paths for new agents wait for Dinis's yes in aws.c's session. Dinis Cruz, 23 Nov 2026 ~13:50 UTC in aws.c's session: \"yes to all of the questions above\": every .a agent added with its .c twin's paths, plus its own note and key files; code paths for dev.1 (S3 browser, twin), dev.2 (API layer, twin) and data (site/data); design.c for site/designs/** (HTML and CSS only); and landing the S3 browser update.",
+      "source_2026_12_01": "Dinis Cruz, 1 Dec 2026 ~01:55 UTC, in conductor.aws.a@SovereignWebsite.dinis's session, answering the ask to add site/ontology/** for ontology.aws.a and docs/send/** for send.aws.a: \"Can you fix that policy? You should be able to fix it, right? Because you're the conductor here.\""
     }
   },
   "pipelines": {
