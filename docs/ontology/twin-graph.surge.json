@@ -10,14 +10,13 @@
   "curated"
  ],
  "counts": {
-  "nodes": 54,
-  "edges": 106,
+  "nodes": 63,
+  "edges": 129,
   "by_evidence": {
-   "api": 44,
+   "api": 72,
+   "content": 48,
    "curated": 7,
-   "template": 4,
-   "naming": 11,
-   "content": 40
+   "naming": 2
   }
  },
  "nodes": [
@@ -31,11 +30,11 @@
    "backend": "twin"
   },
   {
-   "id": "urn:sws:actor-net:203.0.113.0/24",
+   "id": "urn:sws:actor-net:192.0.2.0/24",
    "type": "actor",
-   "label": "203.0.113.0/24",
+   "label": "192.0.2.0/24",
    "altitude": "A4",
-   "src_net": "203.0.113.0/24",
+   "src_net": "192.0.2.0/24",
    "trust": "claimed",
    "backend": "twin"
   },
@@ -47,12 +46,13 @@
    "cfn_type": "AWS::S3::Bucket",
    "browser_readable": true,
    "requests": 2250,
-   "visitors": 246,
+   "visitors": 239,
    "countries": {
     "GB": 766,
     "IE": 754,
     "NL": 730
    },
+   "logical_id": "LogsBucket",
    "trust": "verified",
    "backend": "twin"
   },
@@ -63,6 +63,7 @@
    "altitude": "A2",
    "cfn_type": "AWS::S3::Bucket",
    "browser_readable": true,
+   "logical_id": "DepsBucket",
    "trust": "verified",
    "backend": "twin"
   },
@@ -73,6 +74,7 @@
    "altitude": "A2",
    "cfn_type": "AWS::S3::Bucket",
    "browser_readable": false,
+   "logical_id": "SiteBucket",
    "trust": "verified",
    "backend": "twin"
   },
@@ -97,6 +99,16 @@
    "backend": "twin"
   },
   {
+   "id": "arn:aws:s3:::old.example.com",
+   "type": "bucket",
+   "label": "old.example.com",
+   "altitude": "A2",
+   "dangling": true,
+   "note": "named by a DNS record; not in the account",
+   "trust": "claimed",
+   "backend": "twin"
+  },
+  {
    "id": "urn:sws:business-function:visitor-reads-vault-files",
    "type": "business_function",
    "label": "A visitor reads a vault's files",
@@ -105,14 +117,21 @@
    "backend": "twin"
   },
   {
-   "id": "urn:sws:cloudfront-distribution:demo-distribution-1",
+   "id": "arn:aws:cloudfront::111122223333:distribution/EDEMOTWIN00001",
    "type": "distribution",
-   "label": "demo-distribution-1",
+   "label": "EDEMOTWIN00001",
    "altitude": "A2",
    "cfn_type": "AWS::CloudFront::Distribution",
-   "inferred": true,
-   "note": "no CloudFront API in the twin; named by its log files",
-   "trust": "claimed",
+   "logical_id": "Distribution",
+   "domain": "d111111abcdef8.cloudfront.net",
+   "aliases": [
+    "www.example.com"
+   ],
+   "status": "Deployed",
+   "origins": [
+    "111122223333--demo-site--eu-west-2.s3.eu-west-2.amazonaws.com"
+   ],
+   "trust": "verified",
    "backend": "twin"
   },
   {
@@ -122,7 +141,7 @@
    "altitude": "A1",
    "ocsf_class": "API Activity",
    "time": "2026-11-22T10:01:02Z",
-   "src_net": "203.0.113.0/24",
+   "src_net": "192.0.2.0/24",
    "read_only": true,
    "trust": "claimed",
    "backend": "twin"
@@ -134,7 +153,7 @@
    "altitude": "A1",
    "ocsf_class": "API Activity",
    "time": "2026-11-22T10:04:40Z",
-   "src_net": "203.0.113.0/24",
+   "src_net": "192.0.2.0/24",
    "read_only": false,
    "trust": "claimed",
    "backend": "twin"
@@ -171,6 +190,7 @@
    "code_sha256": "SCHDmbmIz3O85E3OB7fG8xfYyhtBlM+Fm8eoaH9gmv0=",
    "modified": "2026-11-18T16:54:00.000+0000",
    "description": "Returns the vault ids in a request (vault API)",
+   "logical_id": "Handler",
    "trust": "verified",
    "backend": "twin"
   },
@@ -227,11 +247,11 @@
    "backend": "twin"
   },
   {
-   "id": "arn:aws:s3:::111122223333--demo-cloudfront-logs--eu-west-2/cloudfront/2026/11/20/09/demo-distribution-1-2026-11-20-09-00-00.gz",
+   "id": "arn:aws:s3:::111122223333--demo-cloudfront-logs--eu-west-2/cloudfront/2026/11/20/09/demo-cloudfront-logs-1-2026-11-20-09-00-00-60d0b979-a047-e548-d287-b047f387d3e9.gz",
    "type": "object",
-   "label": "cloudfront/2026/11/20/09/demo-distribution-1-2026-11-20-09-00-00.gz",
+   "label": "cloudfront/2026/11/20/09/demo-cloudfront-logs-1-2026-11-20-09-00-00-60d0b979-a047-e548-d287-b047f387d3e9.gz",
    "altitude": "A1",
-   "bytes": 4546,
+   "bytes": 4714,
    "modified": "2026-11-20T09:59:00.000Z",
    "requests": 250,
    "first": "2026-11-20T09:00:19Z",
@@ -241,11 +261,11 @@
    "backend": "twin"
   },
   {
-   "id": "arn:aws:s3:::111122223333--demo-cloudfront-logs--eu-west-2/cloudfront/2026/11/20/10/demo-distribution-1-2026-11-20-10-00-00.gz",
+   "id": "arn:aws:s3:::111122223333--demo-cloudfront-logs--eu-west-2/cloudfront/2026/11/20/10/demo-cloudfront-logs-1-2026-11-20-10-00-00-41aafbe3-fec3-1996-b62c-59d67c5e2b08.gz",
    "type": "object",
-   "label": "cloudfront/2026/11/20/10/demo-distribution-1-2026-11-20-10-00-00.gz",
+   "label": "cloudfront/2026/11/20/10/demo-cloudfront-logs-1-2026-11-20-10-00-00-41aafbe3-fec3-1996-b62c-59d67c5e2b08.gz",
    "altitude": "A1",
-   "bytes": 4537,
+   "bytes": 4717,
    "modified": "2026-11-20T10:59:00.000Z",
    "requests": 250,
    "first": "2026-11-20T10:00:15Z",
@@ -255,11 +275,11 @@
    "backend": "twin"
   },
   {
-   "id": "arn:aws:s3:::111122223333--demo-cloudfront-logs--eu-west-2/cloudfront/2026/11/20/11/demo-distribution-1-2026-11-20-11-00-00.gz",
+   "id": "arn:aws:s3:::111122223333--demo-cloudfront-logs--eu-west-2/cloudfront/2026/11/20/11/demo-cloudfront-logs-1-2026-11-20-11-00-00-26f3ecff-4be1-0a3b-7462-85576c577bfa.gz",
    "type": "object",
-   "label": "cloudfront/2026/11/20/11/demo-distribution-1-2026-11-20-11-00-00.gz",
+   "label": "cloudfront/2026/11/20/11/demo-cloudfront-logs-1-2026-11-20-11-00-00-26f3ecff-4be1-0a3b-7462-85576c577bfa.gz",
    "altitude": "A1",
-   "bytes": 4555,
+   "bytes": 4732,
    "modified": "2026-11-20T11:59:00.000Z",
    "requests": 250,
    "first": "2026-11-20T11:00:06Z",
@@ -269,11 +289,11 @@
    "backend": "twin"
   },
   {
-   "id": "arn:aws:s3:::111122223333--demo-cloudfront-logs--eu-west-2/cloudfront/2026/11/21/09/demo-distribution-1-2026-11-21-09-00-00.gz",
+   "id": "arn:aws:s3:::111122223333--demo-cloudfront-logs--eu-west-2/cloudfront/2026/11/21/09/demo-cloudfront-logs-1-2026-11-21-09-00-00-24167f31-57bf-554c-9845-3d4dc736240a.gz",
    "type": "object",
-   "label": "cloudfront/2026/11/21/09/demo-distribution-1-2026-11-21-09-00-00.gz",
+   "label": "cloudfront/2026/11/21/09/demo-cloudfront-logs-1-2026-11-21-09-00-00-24167f31-57bf-554c-9845-3d4dc736240a.gz",
    "altitude": "A1",
-   "bytes": 4489,
+   "bytes": 4674,
    "modified": "2026-11-21T09:59:00.000Z",
    "requests": 250,
    "first": "2026-11-21T09:00:06Z",
@@ -283,11 +303,11 @@
    "backend": "twin"
   },
   {
-   "id": "arn:aws:s3:::111122223333--demo-cloudfront-logs--eu-west-2/cloudfront/2026/11/21/10/demo-distribution-1-2026-11-21-10-00-00.gz",
+   "id": "arn:aws:s3:::111122223333--demo-cloudfront-logs--eu-west-2/cloudfront/2026/11/21/10/demo-cloudfront-logs-1-2026-11-21-10-00-00-07439fbe-f46c-0ab0-93ae-3d50fb64f81d.gz",
    "type": "object",
-   "label": "cloudfront/2026/11/21/10/demo-distribution-1-2026-11-21-10-00-00.gz",
+   "label": "cloudfront/2026/11/21/10/demo-cloudfront-logs-1-2026-11-21-10-00-00-07439fbe-f46c-0ab0-93ae-3d50fb64f81d.gz",
    "altitude": "A1",
-   "bytes": 4593,
+   "bytes": 4780,
    "modified": "2026-11-21T10:59:00.000Z",
    "requests": 250,
    "first": "2026-11-21T10:00:06Z",
@@ -297,11 +317,11 @@
    "backend": "twin"
   },
   {
-   "id": "arn:aws:s3:::111122223333--demo-cloudfront-logs--eu-west-2/cloudfront/2026/11/21/11/demo-distribution-1-2026-11-21-11-00-00.gz",
+   "id": "arn:aws:s3:::111122223333--demo-cloudfront-logs--eu-west-2/cloudfront/2026/11/21/11/demo-cloudfront-logs-1-2026-11-21-11-00-00-fe69b346-d460-947d-fdc8-b19a00644d15.gz",
    "type": "object",
-   "label": "cloudfront/2026/11/21/11/demo-distribution-1-2026-11-21-11-00-00.gz",
+   "label": "cloudfront/2026/11/21/11/demo-cloudfront-logs-1-2026-11-21-11-00-00-fe69b346-d460-947d-fdc8-b19a00644d15.gz",
    "altitude": "A1",
-   "bytes": 4547,
+   "bytes": 4751,
    "modified": "2026-11-21T11:59:00.000Z",
    "requests": 250,
    "first": "2026-11-21T11:00:40Z",
@@ -311,11 +331,11 @@
    "backend": "twin"
   },
   {
-   "id": "arn:aws:s3:::111122223333--demo-cloudfront-logs--eu-west-2/cloudfront/2026/11/22/09/demo-distribution-1-2026-11-22-09-00-00.gz",
+   "id": "arn:aws:s3:::111122223333--demo-cloudfront-logs--eu-west-2/cloudfront/2026/11/22/09/demo-cloudfront-logs-1-2026-11-22-09-00-00-dff8026e-ad4b-5e15-31b5-114685fa2e36.gz",
    "type": "object",
-   "label": "cloudfront/2026/11/22/09/demo-distribution-1-2026-11-22-09-00-00.gz",
+   "label": "cloudfront/2026/11/22/09/demo-cloudfront-logs-1-2026-11-22-09-00-00-dff8026e-ad4b-5e15-31b5-114685fa2e36.gz",
    "altitude": "A1",
-   "bytes": 4471,
+   "bytes": 4658,
    "modified": "2026-11-22T09:59:00.000Z",
    "requests": 250,
    "first": "2026-11-22T09:00:52Z",
@@ -325,11 +345,11 @@
    "backend": "twin"
   },
   {
-   "id": "arn:aws:s3:::111122223333--demo-cloudfront-logs--eu-west-2/cloudfront/2026/11/22/10/demo-distribution-1-2026-11-22-10-00-00.gz",
+   "id": "arn:aws:s3:::111122223333--demo-cloudfront-logs--eu-west-2/cloudfront/2026/11/22/10/demo-cloudfront-logs-1-2026-11-22-10-00-00-e35dc430-e385-afd8-a48d-1c55199ec8cc.gz",
    "type": "object",
-   "label": "cloudfront/2026/11/22/10/demo-distribution-1-2026-11-22-10-00-00.gz",
+   "label": "cloudfront/2026/11/22/10/demo-cloudfront-logs-1-2026-11-22-10-00-00-e35dc430-e385-afd8-a48d-1c55199ec8cc.gz",
    "altitude": "A1",
-   "bytes": 4519,
+   "bytes": 4694,
    "modified": "2026-11-22T10:59:00.000Z",
    "requests": 250,
    "first": "2026-11-22T10:00:06Z",
@@ -339,11 +359,11 @@
    "backend": "twin"
   },
   {
-   "id": "arn:aws:s3:::111122223333--demo-cloudfront-logs--eu-west-2/cloudfront/2026/11/22/11/demo-distribution-1-2026-11-22-11-00-00.gz",
+   "id": "arn:aws:s3:::111122223333--demo-cloudfront-logs--eu-west-2/cloudfront/2026/11/22/11/demo-cloudfront-logs-1-2026-11-22-11-00-00-5d63e379-e925-12b9-ac1b-88f9cae10a42.gz",
    "type": "object",
-   "label": "cloudfront/2026/11/22/11/demo-distribution-1-2026-11-22-11-00-00.gz",
+   "label": "cloudfront/2026/11/22/11/demo-cloudfront-logs-1-2026-11-22-11-00-00-5d63e379-e925-12b9-ac1b-88f9cae10a42.gz",
    "altitude": "A1",
-   "bytes": 4527,
+   "bytes": 4713,
    "modified": "2026-11-22T11:59:00.000Z",
    "requests": 250,
    "first": "2026-11-22T11:00:06Z",
@@ -464,6 +484,54 @@
    "backend": "twin"
   },
   {
+   "id": "urn:sws:route53-record:Z0DEMOTWIN0001/example.com/NS",
+   "type": "record",
+   "label": "example.com NS",
+   "altitude": "A2",
+   "cfn_type": "AWS::Route53::RecordSet",
+   "name": "example.com",
+   "record_type": "NS",
+   "zone_id": "Z0DEMOTWIN0001",
+   "trust": "verified",
+   "backend": "twin"
+  },
+  {
+   "id": "urn:sws:route53-record:Z0DEMOTWIN0001/example.com/SOA",
+   "type": "record",
+   "label": "example.com SOA",
+   "altitude": "A2",
+   "cfn_type": "AWS::Route53::RecordSet",
+   "name": "example.com",
+   "record_type": "SOA",
+   "zone_id": "Z0DEMOTWIN0001",
+   "trust": "verified",
+   "backend": "twin"
+  },
+  {
+   "id": "urn:sws:route53-record:Z0DEMOTWIN0001/old.example.com/CNAME",
+   "type": "record",
+   "label": "old.example.com CNAME",
+   "altitude": "A2",
+   "cfn_type": "AWS::Route53::RecordSet",
+   "name": "old.example.com",
+   "record_type": "CNAME",
+   "zone_id": "Z0DEMOTWIN0001",
+   "trust": "verified",
+   "backend": "twin"
+  },
+  {
+   "id": "urn:sws:route53-record:Z0DEMOTWIN0001/www.example.com/A",
+   "type": "record",
+   "label": "www.example.com A",
+   "altitude": "A2",
+   "cfn_type": "AWS::Route53::RecordSet",
+   "name": "www.example.com",
+   "record_type": "A",
+   "zone_id": "Z0DEMOTWIN0001",
+   "trust": "verified",
+   "backend": "twin"
+  },
+  {
    "id": "urn:sws:region:eu-west-1",
    "type": "region",
    "label": "eu-west-1",
@@ -484,7 +552,7 @@
    "type": "region",
    "label": "us-east-1",
    "altitude": "A2",
-   "trust": "claimed",
+   "trust": "verified",
    "backend": "twin"
   },
   {
@@ -493,8 +561,6 @@
    "label": "demo-cloudfront-logs-firehose",
    "altitude": "A4",
    "cfn_type": "AWS::IAM::Role",
-   "dangling": true,
-   "note": "named by Firehose DescribeDeliveryStream (demo-cloudfront-logs); IAM GetRole says NoSuchEntity",
    "trust": "verified",
    "backend": "twin"
   },
@@ -504,8 +570,7 @@
    "label": "demo-handler-role",
    "altitude": "A4",
    "cfn_type": "AWS::IAM::Role",
-   "dangling": true,
-   "note": "named by Lambda ListFunctions (demo-handler); IAM GetRole says NoSuchEntity",
+   "logical_id": "HandlerRole",
    "trust": "verified",
    "backend": "twin"
   },
@@ -515,8 +580,6 @@
    "label": "demo-log-enricher-role",
    "altitude": "A4",
    "cfn_type": "AWS::IAM::Role",
-   "dangling": true,
-   "note": "named by Lambda ListFunctions (demo-log-enricher); IAM GetRole says NoSuchEntity",
    "trust": "verified",
    "backend": "twin"
   },
@@ -526,8 +589,6 @@
    "label": "demo-nightly-report-role",
    "altitude": "A4",
    "cfn_type": "AWS::IAM::Role",
-   "dangling": true,
-   "note": "named by Lambda ListFunctions (demo-nightly-report); IAM GetRole says NoSuchEntity",
    "trust": "verified",
    "backend": "twin"
   },
@@ -570,13 +631,40 @@
    "backend": "twin"
   },
   {
-   "id": "arn:aws:cloudformation:eu-west-2:111122223333:stack/sws-aws-platform",
+   "id": "arn:aws:cloudformation:eu-west-2:111122223333:stack/demo-dns/00000000-0000-4000-8000-0000000c0003",
+   "type": "stack",
+   "label": "demo-dns",
+   "altitude": "A2",
+   "cfn_type": "AWS::CloudFormation::Stack",
+   "status": "CREATE_COMPLETE",
+   "trust": "verified",
+   "backend": "twin"
+  },
+  {
+   "id": "arn:aws:cloudformation:eu-west-2:111122223333:stack/demo-lambda/00000000-0000-4000-8000-0000000c0004",
+   "type": "stack",
+   "label": "demo-lambda",
+   "altitude": "A2",
+   "cfn_type": "AWS::CloudFormation::Stack",
+   "trust": "verified",
+   "backend": "twin"
+  },
+  {
+   "id": "arn:aws:cloudformation:eu-west-2:111122223333:stack/demo-site/00000000-0000-4000-8000-0000000c0002",
+   "type": "stack",
+   "label": "demo-site",
+   "altitude": "A2",
+   "cfn_type": "AWS::CloudFormation::Stack",
+   "status": "CREATE_COMPLETE",
+   "trust": "verified",
+   "backend": "twin"
+  },
+  {
+   "id": "arn:aws:cloudformation:us-east-1:111122223333:stack/sws-aws-platform/00000000-0000-4000-8000-0000000c0001",
    "type": "stack",
    "label": "sws-aws-platform",
    "altitude": "A2",
    "cfn_type": "AWS::CloudFormation::Stack",
-   "status": "CREATE_COMPLETE",
-   "note": "a real stack ARN ends in a stack id; the twin has none",
    "trust": "verified",
    "backend": "twin"
   },
@@ -609,7 +697,7 @@
    "id": "urn:sws:vault:vault-demo-001",
    "type": "vault",
    "label": "vault-demo-001",
-   "altitude": "A5",
+   "altitude": "A3",
    "files": 42,
    "requests": 1696,
    "share_of_requests": 0.754,
@@ -620,22 +708,97 @@
    "id": "urn:sws:vault:vault-demo-002",
    "type": "vault",
    "label": "vault-demo-002",
-   "altitude": "A5",
+   "altitude": "A3",
    "files": 7,
    "requests": 96,
    "share_of_requests": 0.043,
    "trust": "claimed",
    "backend": "twin"
+  },
+  {
+   "id": "arn:aws:route53:::hostedzone/Z0DEMOTWIN0001",
+   "type": "zone",
+   "label": "Z0DEMOTWIN0001",
+   "altitude": "A2",
+   "cfn_type": "AWS::Route53::HostedZone",
+   "logical_id": "Zone",
+   "zone_name": "example.com",
+   "trust": "verified",
+   "backend": "twin"
   }
  ],
  "edges": [
   {
-   "from": "arn:aws:cloudformation:eu-west-2:111122223333:stack/sws-aws-platform",
+   "from": "arn:aws:cloudformation:eu-west-2:111122223333:stack/demo-dns/00000000-0000-4000-8000-0000000c0003",
    "rel": "in",
    "to": "urn:sws:region:eu-west-2",
    "evidence": "api",
    "trust": "verified",
    "source": "CloudFormation DescribeStacks (endpoint region)"
+  },
+  {
+   "from": "arn:aws:cloudformation:eu-west-2:111122223333:stack/demo-dns/00000000-0000-4000-8000-0000000c0003",
+   "rel": "refers_to",
+   "to": "arn:aws:cloudformation:eu-west-2:111122223333:stack/demo-site/00000000-0000-4000-8000-0000000c0002",
+   "evidence": "api",
+   "trust": "verified",
+   "source": "CloudFormation ListImports (export demo-site-distribution-domain)"
+  },
+  {
+   "from": "arn:aws:cloudformation:eu-west-2:111122223333:stack/demo-lambda/00000000-0000-4000-8000-0000000c0004",
+   "rel": "in",
+   "to": "urn:sws:region:eu-west-2",
+   "evidence": "api",
+   "trust": "verified",
+   "source": "CloudFormation DescribeStacks (endpoint region)"
+  },
+  {
+   "from": "arn:aws:cloudformation:eu-west-2:111122223333:stack/demo-site/00000000-0000-4000-8000-0000000c0002",
+   "rel": "in",
+   "to": "urn:sws:region:eu-west-2",
+   "evidence": "api",
+   "trust": "verified",
+   "source": "CloudFormation DescribeStacks (endpoint region)"
+  },
+  {
+   "from": "arn:aws:cloudformation:us-east-1:111122223333:stack/sws-aws-platform/00000000-0000-4000-8000-0000000c0001",
+   "rel": "in",
+   "to": "urn:sws:region:us-east-1",
+   "evidence": "api",
+   "trust": "verified",
+   "source": "CloudFormation DescribeStacks (endpoint region)"
+  },
+  {
+   "from": "arn:aws:cloudfront::111122223333:distribution/EDEMOTWIN00001",
+   "rel": "logs_to",
+   "to": "arn:aws:firehose:eu-west-2:111122223333:deliverystream/demo-cloudfront-logs",
+   "evidence": "content",
+   "trust": "claimed",
+   "source": "log lines under the stream's prefix cloudfront/ name the distribution's host"
+  },
+  {
+   "from": "arn:aws:cloudfront::111122223333:distribution/EDEMOTWIN00001",
+   "rel": "made_by",
+   "to": "arn:aws:cloudformation:eu-west-2:111122223333:stack/demo-site/00000000-0000-4000-8000-0000000c0002",
+   "evidence": "api",
+   "trust": "verified",
+   "source": "CloudFormation ListStackResources (Distribution, AWS::CloudFront::Distribution)"
+  },
+  {
+   "from": "arn:aws:cloudfront::111122223333:distribution/EDEMOTWIN00001",
+   "rel": "part_of",
+   "to": "urn:sws:site:demo",
+   "evidence": "curated",
+   "trust": "curated",
+   "source": "ontology rule: the demo site's serving and logging path"
+  },
+  {
+   "from": "arn:aws:cloudfront::111122223333:distribution/EDEMOTWIN00001",
+   "rel": "serves_from",
+   "to": "arn:aws:s3:::111122223333--demo-site--eu-west-2",
+   "evidence": "api",
+   "trust": "verified",
+   "source": "CloudFront GetDistribution (origin demo-site)"
   },
   {
    "from": "arn:aws:firehose:eu-west-2:111122223333:deliverystream/demo-cloudfront-logs",
@@ -676,6 +839,46 @@
    "evidence": "api",
    "trust": "verified",
    "source": "Firehose DescribeDeliveryStream (BucketARN)"
+  },
+  {
+   "from": "arn:aws:iam::111122223333:role/demo-cloudfront-logs-firehose",
+   "rel": "in",
+   "to": "urn:sws:account:111122223333",
+   "evidence": "api",
+   "trust": "verified",
+   "source": "IAM GetRole"
+  },
+  {
+   "from": "arn:aws:iam::111122223333:role/demo-handler-role",
+   "rel": "in",
+   "to": "urn:sws:account:111122223333",
+   "evidence": "api",
+   "trust": "verified",
+   "source": "IAM GetRole"
+  },
+  {
+   "from": "arn:aws:iam::111122223333:role/demo-handler-role",
+   "rel": "made_by",
+   "to": "arn:aws:cloudformation:eu-west-2:111122223333:stack/demo-lambda/00000000-0000-4000-8000-0000000c0004",
+   "evidence": "api",
+   "trust": "verified",
+   "source": "CloudFormation ListStackResources (HandlerRole, AWS::IAM::Role)"
+  },
+  {
+   "from": "arn:aws:iam::111122223333:role/demo-log-enricher-role",
+   "rel": "in",
+   "to": "urn:sws:account:111122223333",
+   "evidence": "api",
+   "trust": "verified",
+   "source": "IAM GetRole"
+  },
+  {
+   "from": "arn:aws:iam::111122223333:role/demo-nightly-report-role",
+   "rel": "in",
+   "to": "urn:sws:account:111122223333",
+   "evidence": "api",
+   "trust": "verified",
+   "source": "IAM GetRole"
   },
   {
    "from": "arn:aws:iam::111122223333:role/sovereignwebsite-factory-dns",
@@ -720,10 +923,10 @@
   {
    "from": "arn:aws:iam::111122223333:role/sws-aws-platform-change",
    "rel": "made_by",
-   "to": "arn:aws:cloudformation:eu-west-2:111122223333:stack/sws-aws-platform",
-   "evidence": "template",
+   "to": "arn:aws:cloudformation:us-east-1:111122223333:stack/sws-aws-platform/00000000-0000-4000-8000-0000000c0001",
+   "evidence": "api",
    "trust": "verified",
-   "source": "the stack's template (GetTemplate), PlatformChange"
+   "source": "CloudFormation ListStackResources (PlatformChange, AWS::IAM::Role)"
   },
   {
    "from": "arn:aws:iam::111122223333:role/sws-aws-platform-change",
@@ -737,17 +940,17 @@
    "from": "arn:aws:iam::111122223333:role/sws-aws-platform-read",
    "rel": "has_policy",
    "to": "arn:aws:iam::aws:policy/SecurityAudit",
-   "evidence": "template",
+   "evidence": "api",
    "trust": "verified",
-   "source": "the stack's template (ManagedPolicyArns)"
+   "source": "IAM ListAttachedRolePolicies"
   },
   {
    "from": "arn:aws:iam::111122223333:role/sws-aws-platform-read",
    "rel": "has_policy",
    "to": "arn:aws:iam::aws:policy/job-function/ViewOnlyAccess",
-   "evidence": "template",
+   "evidence": "api",
    "trust": "verified",
-   "source": "the stack's template (ManagedPolicyArns)"
+   "source": "IAM ListAttachedRolePolicies"
   },
   {
    "from": "arn:aws:iam::111122223333:role/sws-aws-platform-read",
@@ -760,10 +963,10 @@
   {
    "from": "arn:aws:iam::111122223333:role/sws-aws-platform-read",
    "rel": "made_by",
-   "to": "arn:aws:cloudformation:eu-west-2:111122223333:stack/sws-aws-platform",
-   "evidence": "template",
+   "to": "arn:aws:cloudformation:us-east-1:111122223333:stack/sws-aws-platform/00000000-0000-4000-8000-0000000c0001",
+   "evidence": "api",
    "trust": "verified",
-   "source": "the stack's template (GetTemplate), PlatformRead"
+   "source": "CloudFormation ListStackResources (PlatformRead, AWS::IAM::Role)"
   },
   {
    "from": "arn:aws:iam::111122223333:role/sws-aws-platform-read",
@@ -780,6 +983,14 @@
    "evidence": "api",
    "trust": "verified",
    "source": "Lambda ListFunctions (FunctionArn)"
+  },
+  {
+   "from": "arn:aws:lambda:eu-west-2:111122223333:function:demo-handler",
+   "rel": "made_by",
+   "to": "arn:aws:cloudformation:eu-west-2:111122223333:stack/demo-lambda/00000000-0000-4000-8000-0000000c0004",
+   "evidence": "api",
+   "trust": "verified",
+   "source": "CloudFormation ListStackResources (Handler, AWS::Lambda::Function)"
   },
   {
    "from": "arn:aws:lambda:eu-west-2:111122223333:function:demo-handler",
@@ -822,15 +1033,31 @@
    "source": "Lambda ListFunctions (Role)"
   },
   {
-   "from": "arn:aws:s3:::111122223333--demo-cloudfront-logs--eu-west-2/cloudfront/2026/11/20/09/demo-distribution-1-2026-11-20-09-00-00.gz",
-   "rel": "records",
-   "to": "urn:sws:cloudfront-distribution:demo-distribution-1",
-   "evidence": "naming",
-   "trust": "claimed",
-   "source": "log object key names demo-distribution-1"
+   "from": "arn:aws:route53:::hostedzone/Z0DEMOTWIN0001",
+   "rel": "in",
+   "to": "urn:sws:account:111122223333",
+   "evidence": "api",
+   "trust": "verified",
+   "source": "Route 53 ListHostedZones"
   },
   {
-   "from": "arn:aws:s3:::111122223333--demo-cloudfront-logs--eu-west-2/cloudfront/2026/11/20/09/demo-distribution-1-2026-11-20-09-00-00.gz",
+   "from": "arn:aws:route53:::hostedzone/Z0DEMOTWIN0001",
+   "rel": "made_by",
+   "to": "arn:aws:cloudformation:eu-west-2:111122223333:stack/demo-dns/00000000-0000-4000-8000-0000000c0003",
+   "evidence": "api",
+   "trust": "verified",
+   "source": "CloudFormation ListStackResources (Zone, AWS::Route53::HostedZone)"
+  },
+  {
+   "from": "arn:aws:s3:::111122223333--demo-cloudfront-logs--eu-west-2/cloudfront/2026/11/20/09/demo-cloudfront-logs-1-2026-11-20-09-00-00-60d0b979-a047-e548-d287-b047f387d3e9.gz",
+   "rel": "records",
+   "to": "arn:aws:cloudfront::111122223333:distribution/EDEMOTWIN00001",
+   "evidence": "content",
+   "trust": "claimed",
+   "source": "log lines (host header d111111abcdef8.cloudfront.net is the distribution's domain)"
+  },
+  {
+   "from": "arn:aws:s3:::111122223333--demo-cloudfront-logs--eu-west-2/cloudfront/2026/11/20/09/demo-cloudfront-logs-1-2026-11-20-09-00-00-60d0b979-a047-e548-d287-b047f387d3e9.gz",
    "rel": "refers_to",
    "to": "urn:sws:vault:vault-demo-001",
    "evidence": "content",
@@ -838,7 +1065,7 @@
    "source": "log lines (cs_uri_stem /vault/vault-demo-001/files)"
   },
   {
-   "from": "arn:aws:s3:::111122223333--demo-cloudfront-logs--eu-west-2/cloudfront/2026/11/20/09/demo-distribution-1-2026-11-20-09-00-00.gz",
+   "from": "arn:aws:s3:::111122223333--demo-cloudfront-logs--eu-west-2/cloudfront/2026/11/20/09/demo-cloudfront-logs-1-2026-11-20-09-00-00-60d0b979-a047-e548-d287-b047f387d3e9.gz",
    "rel": "refers_to",
    "to": "urn:sws:vault:vault-demo-002",
    "evidence": "content",
@@ -846,15 +1073,15 @@
    "source": "log lines (cs_uri_stem /vault/vault-demo-002/files)"
   },
   {
-   "from": "arn:aws:s3:::111122223333--demo-cloudfront-logs--eu-west-2/cloudfront/2026/11/20/10/demo-distribution-1-2026-11-20-10-00-00.gz",
+   "from": "arn:aws:s3:::111122223333--demo-cloudfront-logs--eu-west-2/cloudfront/2026/11/20/10/demo-cloudfront-logs-1-2026-11-20-10-00-00-41aafbe3-fec3-1996-b62c-59d67c5e2b08.gz",
    "rel": "records",
-   "to": "urn:sws:cloudfront-distribution:demo-distribution-1",
-   "evidence": "naming",
+   "to": "arn:aws:cloudfront::111122223333:distribution/EDEMOTWIN00001",
+   "evidence": "content",
    "trust": "claimed",
-   "source": "log object key names demo-distribution-1"
+   "source": "log lines (host header d111111abcdef8.cloudfront.net is the distribution's domain)"
   },
   {
-   "from": "arn:aws:s3:::111122223333--demo-cloudfront-logs--eu-west-2/cloudfront/2026/11/20/10/demo-distribution-1-2026-11-20-10-00-00.gz",
+   "from": "arn:aws:s3:::111122223333--demo-cloudfront-logs--eu-west-2/cloudfront/2026/11/20/10/demo-cloudfront-logs-1-2026-11-20-10-00-00-41aafbe3-fec3-1996-b62c-59d67c5e2b08.gz",
    "rel": "refers_to",
    "to": "urn:sws:vault:vault-demo-001",
    "evidence": "content",
@@ -862,7 +1089,7 @@
    "source": "log lines (cs_uri_stem /vault/vault-demo-001/files)"
   },
   {
-   "from": "arn:aws:s3:::111122223333--demo-cloudfront-logs--eu-west-2/cloudfront/2026/11/20/10/demo-distribution-1-2026-11-20-10-00-00.gz",
+   "from": "arn:aws:s3:::111122223333--demo-cloudfront-logs--eu-west-2/cloudfront/2026/11/20/10/demo-cloudfront-logs-1-2026-11-20-10-00-00-41aafbe3-fec3-1996-b62c-59d67c5e2b08.gz",
    "rel": "refers_to",
    "to": "urn:sws:vault:vault-demo-002",
    "evidence": "content",
@@ -870,15 +1097,15 @@
    "source": "log lines (cs_uri_stem /vault/vault-demo-002/files)"
   },
   {
-   "from": "arn:aws:s3:::111122223333--demo-cloudfront-logs--eu-west-2/cloudfront/2026/11/20/11/demo-distribution-1-2026-11-20-11-00-00.gz",
+   "from": "arn:aws:s3:::111122223333--demo-cloudfront-logs--eu-west-2/cloudfront/2026/11/20/11/demo-cloudfront-logs-1-2026-11-20-11-00-00-26f3ecff-4be1-0a3b-7462-85576c577bfa.gz",
    "rel": "records",
-   "to": "urn:sws:cloudfront-distribution:demo-distribution-1",
-   "evidence": "naming",
+   "to": "arn:aws:cloudfront::111122223333:distribution/EDEMOTWIN00001",
+   "evidence": "content",
    "trust": "claimed",
-   "source": "log object key names demo-distribution-1"
+   "source": "log lines (host header d111111abcdef8.cloudfront.net is the distribution's domain)"
   },
   {
-   "from": "arn:aws:s3:::111122223333--demo-cloudfront-logs--eu-west-2/cloudfront/2026/11/20/11/demo-distribution-1-2026-11-20-11-00-00.gz",
+   "from": "arn:aws:s3:::111122223333--demo-cloudfront-logs--eu-west-2/cloudfront/2026/11/20/11/demo-cloudfront-logs-1-2026-11-20-11-00-00-26f3ecff-4be1-0a3b-7462-85576c577bfa.gz",
    "rel": "refers_to",
    "to": "urn:sws:vault:vault-demo-001",
    "evidence": "content",
@@ -886,7 +1113,7 @@
    "source": "log lines (cs_uri_stem /vault/vault-demo-001/files)"
   },
   {
-   "from": "arn:aws:s3:::111122223333--demo-cloudfront-logs--eu-west-2/cloudfront/2026/11/20/11/demo-distribution-1-2026-11-20-11-00-00.gz",
+   "from": "arn:aws:s3:::111122223333--demo-cloudfront-logs--eu-west-2/cloudfront/2026/11/20/11/demo-cloudfront-logs-1-2026-11-20-11-00-00-26f3ecff-4be1-0a3b-7462-85576c577bfa.gz",
    "rel": "refers_to",
    "to": "urn:sws:vault:vault-demo-002",
    "evidence": "content",
@@ -894,15 +1121,15 @@
    "source": "log lines (cs_uri_stem /vault/vault-demo-002/files)"
   },
   {
-   "from": "arn:aws:s3:::111122223333--demo-cloudfront-logs--eu-west-2/cloudfront/2026/11/21/09/demo-distribution-1-2026-11-21-09-00-00.gz",
+   "from": "arn:aws:s3:::111122223333--demo-cloudfront-logs--eu-west-2/cloudfront/2026/11/21/09/demo-cloudfront-logs-1-2026-11-21-09-00-00-24167f31-57bf-554c-9845-3d4dc736240a.gz",
    "rel": "records",
-   "to": "urn:sws:cloudfront-distribution:demo-distribution-1",
-   "evidence": "naming",
+   "to": "arn:aws:cloudfront::111122223333:distribution/EDEMOTWIN00001",
+   "evidence": "content",
    "trust": "claimed",
-   "source": "log object key names demo-distribution-1"
+   "source": "log lines (host header d111111abcdef8.cloudfront.net is the distribution's domain)"
   },
   {
-   "from": "arn:aws:s3:::111122223333--demo-cloudfront-logs--eu-west-2/cloudfront/2026/11/21/09/demo-distribution-1-2026-11-21-09-00-00.gz",
+   "from": "arn:aws:s3:::111122223333--demo-cloudfront-logs--eu-west-2/cloudfront/2026/11/21/09/demo-cloudfront-logs-1-2026-11-21-09-00-00-24167f31-57bf-554c-9845-3d4dc736240a.gz",
    "rel": "refers_to",
    "to": "urn:sws:vault:vault-demo-001",
    "evidence": "content",
@@ -910,7 +1137,7 @@
    "source": "log lines (cs_uri_stem /vault/vault-demo-001/files)"
   },
   {
-   "from": "arn:aws:s3:::111122223333--demo-cloudfront-logs--eu-west-2/cloudfront/2026/11/21/09/demo-distribution-1-2026-11-21-09-00-00.gz",
+   "from": "arn:aws:s3:::111122223333--demo-cloudfront-logs--eu-west-2/cloudfront/2026/11/21/09/demo-cloudfront-logs-1-2026-11-21-09-00-00-24167f31-57bf-554c-9845-3d4dc736240a.gz",
    "rel": "refers_to",
    "to": "urn:sws:vault:vault-demo-002",
    "evidence": "content",
@@ -918,15 +1145,15 @@
    "source": "log lines (cs_uri_stem /vault/vault-demo-002/files)"
   },
   {
-   "from": "arn:aws:s3:::111122223333--demo-cloudfront-logs--eu-west-2/cloudfront/2026/11/21/10/demo-distribution-1-2026-11-21-10-00-00.gz",
+   "from": "arn:aws:s3:::111122223333--demo-cloudfront-logs--eu-west-2/cloudfront/2026/11/21/10/demo-cloudfront-logs-1-2026-11-21-10-00-00-07439fbe-f46c-0ab0-93ae-3d50fb64f81d.gz",
    "rel": "records",
-   "to": "urn:sws:cloudfront-distribution:demo-distribution-1",
-   "evidence": "naming",
+   "to": "arn:aws:cloudfront::111122223333:distribution/EDEMOTWIN00001",
+   "evidence": "content",
    "trust": "claimed",
-   "source": "log object key names demo-distribution-1"
+   "source": "log lines (host header d111111abcdef8.cloudfront.net is the distribution's domain)"
   },
   {
-   "from": "arn:aws:s3:::111122223333--demo-cloudfront-logs--eu-west-2/cloudfront/2026/11/21/10/demo-distribution-1-2026-11-21-10-00-00.gz",
+   "from": "arn:aws:s3:::111122223333--demo-cloudfront-logs--eu-west-2/cloudfront/2026/11/21/10/demo-cloudfront-logs-1-2026-11-21-10-00-00-07439fbe-f46c-0ab0-93ae-3d50fb64f81d.gz",
    "rel": "refers_to",
    "to": "urn:sws:vault:vault-demo-001",
    "evidence": "content",
@@ -934,7 +1161,7 @@
    "source": "log lines (cs_uri_stem /vault/vault-demo-001/files)"
   },
   {
-   "from": "arn:aws:s3:::111122223333--demo-cloudfront-logs--eu-west-2/cloudfront/2026/11/21/10/demo-distribution-1-2026-11-21-10-00-00.gz",
+   "from": "arn:aws:s3:::111122223333--demo-cloudfront-logs--eu-west-2/cloudfront/2026/11/21/10/demo-cloudfront-logs-1-2026-11-21-10-00-00-07439fbe-f46c-0ab0-93ae-3d50fb64f81d.gz",
    "rel": "refers_to",
    "to": "urn:sws:vault:vault-demo-002",
    "evidence": "content",
@@ -942,15 +1169,15 @@
    "source": "log lines (cs_uri_stem /vault/vault-demo-002/files)"
   },
   {
-   "from": "arn:aws:s3:::111122223333--demo-cloudfront-logs--eu-west-2/cloudfront/2026/11/21/11/demo-distribution-1-2026-11-21-11-00-00.gz",
+   "from": "arn:aws:s3:::111122223333--demo-cloudfront-logs--eu-west-2/cloudfront/2026/11/21/11/demo-cloudfront-logs-1-2026-11-21-11-00-00-fe69b346-d460-947d-fdc8-b19a00644d15.gz",
    "rel": "records",
-   "to": "urn:sws:cloudfront-distribution:demo-distribution-1",
-   "evidence": "naming",
+   "to": "arn:aws:cloudfront::111122223333:distribution/EDEMOTWIN00001",
+   "evidence": "content",
    "trust": "claimed",
-   "source": "log object key names demo-distribution-1"
+   "source": "log lines (host header d111111abcdef8.cloudfront.net is the distribution's domain)"
   },
   {
-   "from": "arn:aws:s3:::111122223333--demo-cloudfront-logs--eu-west-2/cloudfront/2026/11/21/11/demo-distribution-1-2026-11-21-11-00-00.gz",
+   "from": "arn:aws:s3:::111122223333--demo-cloudfront-logs--eu-west-2/cloudfront/2026/11/21/11/demo-cloudfront-logs-1-2026-11-21-11-00-00-fe69b346-d460-947d-fdc8-b19a00644d15.gz",
    "rel": "refers_to",
    "to": "urn:sws:vault:vault-demo-001",
    "evidence": "content",
@@ -958,7 +1185,7 @@
    "source": "log lines (cs_uri_stem /vault/vault-demo-001/files)"
   },
   {
-   "from": "arn:aws:s3:::111122223333--demo-cloudfront-logs--eu-west-2/cloudfront/2026/11/21/11/demo-distribution-1-2026-11-21-11-00-00.gz",
+   "from": "arn:aws:s3:::111122223333--demo-cloudfront-logs--eu-west-2/cloudfront/2026/11/21/11/demo-cloudfront-logs-1-2026-11-21-11-00-00-fe69b346-d460-947d-fdc8-b19a00644d15.gz",
    "rel": "refers_to",
    "to": "urn:sws:vault:vault-demo-002",
    "evidence": "content",
@@ -966,15 +1193,15 @@
    "source": "log lines (cs_uri_stem /vault/vault-demo-002/files)"
   },
   {
-   "from": "arn:aws:s3:::111122223333--demo-cloudfront-logs--eu-west-2/cloudfront/2026/11/22/09/demo-distribution-1-2026-11-22-09-00-00.gz",
+   "from": "arn:aws:s3:::111122223333--demo-cloudfront-logs--eu-west-2/cloudfront/2026/11/22/09/demo-cloudfront-logs-1-2026-11-22-09-00-00-dff8026e-ad4b-5e15-31b5-114685fa2e36.gz",
    "rel": "records",
-   "to": "urn:sws:cloudfront-distribution:demo-distribution-1",
-   "evidence": "naming",
+   "to": "arn:aws:cloudfront::111122223333:distribution/EDEMOTWIN00001",
+   "evidence": "content",
    "trust": "claimed",
-   "source": "log object key names demo-distribution-1"
+   "source": "log lines (host header d111111abcdef8.cloudfront.net is the distribution's domain)"
   },
   {
-   "from": "arn:aws:s3:::111122223333--demo-cloudfront-logs--eu-west-2/cloudfront/2026/11/22/09/demo-distribution-1-2026-11-22-09-00-00.gz",
+   "from": "arn:aws:s3:::111122223333--demo-cloudfront-logs--eu-west-2/cloudfront/2026/11/22/09/demo-cloudfront-logs-1-2026-11-22-09-00-00-dff8026e-ad4b-5e15-31b5-114685fa2e36.gz",
    "rel": "refers_to",
    "to": "urn:sws:vault:vault-demo-001",
    "evidence": "content",
@@ -982,7 +1209,7 @@
    "source": "log lines (cs_uri_stem /vault/vault-demo-001/files)"
   },
   {
-   "from": "arn:aws:s3:::111122223333--demo-cloudfront-logs--eu-west-2/cloudfront/2026/11/22/09/demo-distribution-1-2026-11-22-09-00-00.gz",
+   "from": "arn:aws:s3:::111122223333--demo-cloudfront-logs--eu-west-2/cloudfront/2026/11/22/09/demo-cloudfront-logs-1-2026-11-22-09-00-00-dff8026e-ad4b-5e15-31b5-114685fa2e36.gz",
    "rel": "refers_to",
    "to": "urn:sws:vault:vault-demo-002",
    "evidence": "content",
@@ -990,15 +1217,15 @@
    "source": "log lines (cs_uri_stem /vault/vault-demo-002/files)"
   },
   {
-   "from": "arn:aws:s3:::111122223333--demo-cloudfront-logs--eu-west-2/cloudfront/2026/11/22/10/demo-distribution-1-2026-11-22-10-00-00.gz",
+   "from": "arn:aws:s3:::111122223333--demo-cloudfront-logs--eu-west-2/cloudfront/2026/11/22/10/demo-cloudfront-logs-1-2026-11-22-10-00-00-e35dc430-e385-afd8-a48d-1c55199ec8cc.gz",
    "rel": "records",
-   "to": "urn:sws:cloudfront-distribution:demo-distribution-1",
-   "evidence": "naming",
+   "to": "arn:aws:cloudfront::111122223333:distribution/EDEMOTWIN00001",
+   "evidence": "content",
    "trust": "claimed",
-   "source": "log object key names demo-distribution-1"
+   "source": "log lines (host header d111111abcdef8.cloudfront.net is the distribution's domain)"
   },
   {
-   "from": "arn:aws:s3:::111122223333--demo-cloudfront-logs--eu-west-2/cloudfront/2026/11/22/10/demo-distribution-1-2026-11-22-10-00-00.gz",
+   "from": "arn:aws:s3:::111122223333--demo-cloudfront-logs--eu-west-2/cloudfront/2026/11/22/10/demo-cloudfront-logs-1-2026-11-22-10-00-00-e35dc430-e385-afd8-a48d-1c55199ec8cc.gz",
    "rel": "refers_to",
    "to": "urn:sws:vault:vault-demo-001",
    "evidence": "content",
@@ -1006,7 +1233,7 @@
    "source": "log lines (cs_uri_stem /vault/vault-demo-001/files)"
   },
   {
-   "from": "arn:aws:s3:::111122223333--demo-cloudfront-logs--eu-west-2/cloudfront/2026/11/22/10/demo-distribution-1-2026-11-22-10-00-00.gz",
+   "from": "arn:aws:s3:::111122223333--demo-cloudfront-logs--eu-west-2/cloudfront/2026/11/22/10/demo-cloudfront-logs-1-2026-11-22-10-00-00-e35dc430-e385-afd8-a48d-1c55199ec8cc.gz",
    "rel": "refers_to",
    "to": "urn:sws:vault:vault-demo-002",
    "evidence": "content",
@@ -1014,15 +1241,15 @@
    "source": "log lines (cs_uri_stem /vault/vault-demo-002/files)"
   },
   {
-   "from": "arn:aws:s3:::111122223333--demo-cloudfront-logs--eu-west-2/cloudfront/2026/11/22/11/demo-distribution-1-2026-11-22-11-00-00.gz",
+   "from": "arn:aws:s3:::111122223333--demo-cloudfront-logs--eu-west-2/cloudfront/2026/11/22/11/demo-cloudfront-logs-1-2026-11-22-11-00-00-5d63e379-e925-12b9-ac1b-88f9cae10a42.gz",
    "rel": "records",
-   "to": "urn:sws:cloudfront-distribution:demo-distribution-1",
-   "evidence": "naming",
+   "to": "arn:aws:cloudfront::111122223333:distribution/EDEMOTWIN00001",
+   "evidence": "content",
    "trust": "claimed",
-   "source": "log object key names demo-distribution-1"
+   "source": "log lines (host header d111111abcdef8.cloudfront.net is the distribution's domain)"
   },
   {
-   "from": "arn:aws:s3:::111122223333--demo-cloudfront-logs--eu-west-2/cloudfront/2026/11/22/11/demo-distribution-1-2026-11-22-11-00-00.gz",
+   "from": "arn:aws:s3:::111122223333--demo-cloudfront-logs--eu-west-2/cloudfront/2026/11/22/11/demo-cloudfront-logs-1-2026-11-22-11-00-00-5d63e379-e925-12b9-ac1b-88f9cae10a42.gz",
    "rel": "refers_to",
    "to": "urn:sws:vault:vault-demo-001",
    "evidence": "content",
@@ -1030,7 +1257,7 @@
    "source": "log lines (cs_uri_stem /vault/vault-demo-001/files)"
   },
   {
-   "from": "arn:aws:s3:::111122223333--demo-cloudfront-logs--eu-west-2/cloudfront/2026/11/22/11/demo-distribution-1-2026-11-22-11-00-00.gz",
+   "from": "arn:aws:s3:::111122223333--demo-cloudfront-logs--eu-west-2/cloudfront/2026/11/22/11/demo-cloudfront-logs-1-2026-11-22-11-00-00-5d63e379-e925-12b9-ac1b-88f9cae10a42.gz",
    "rel": "refers_to",
    "to": "urn:sws:vault:vault-demo-002",
    "evidence": "content",
@@ -1040,7 +1267,7 @@
   {
    "from": "arn:aws:s3:::111122223333--demo-cloudfront-logs--eu-west-2",
    "rel": "holds",
-   "to": "arn:aws:s3:::111122223333--demo-cloudfront-logs--eu-west-2/cloudfront/2026/11/20/09/demo-distribution-1-2026-11-20-09-00-00.gz",
+   "to": "arn:aws:s3:::111122223333--demo-cloudfront-logs--eu-west-2/cloudfront/2026/11/20/09/demo-cloudfront-logs-1-2026-11-20-09-00-00-60d0b979-a047-e548-d287-b047f387d3e9.gz",
    "evidence": "api",
    "trust": "verified",
    "source": "S3 ListObjectsV2"
@@ -1048,7 +1275,7 @@
   {
    "from": "arn:aws:s3:::111122223333--demo-cloudfront-logs--eu-west-2",
    "rel": "holds",
-   "to": "arn:aws:s3:::111122223333--demo-cloudfront-logs--eu-west-2/cloudfront/2026/11/20/10/demo-distribution-1-2026-11-20-10-00-00.gz",
+   "to": "arn:aws:s3:::111122223333--demo-cloudfront-logs--eu-west-2/cloudfront/2026/11/20/10/demo-cloudfront-logs-1-2026-11-20-10-00-00-41aafbe3-fec3-1996-b62c-59d67c5e2b08.gz",
    "evidence": "api",
    "trust": "verified",
    "source": "S3 ListObjectsV2"
@@ -1056,7 +1283,7 @@
   {
    "from": "arn:aws:s3:::111122223333--demo-cloudfront-logs--eu-west-2",
    "rel": "holds",
-   "to": "arn:aws:s3:::111122223333--demo-cloudfront-logs--eu-west-2/cloudfront/2026/11/20/11/demo-distribution-1-2026-11-20-11-00-00.gz",
+   "to": "arn:aws:s3:::111122223333--demo-cloudfront-logs--eu-west-2/cloudfront/2026/11/20/11/demo-cloudfront-logs-1-2026-11-20-11-00-00-26f3ecff-4be1-0a3b-7462-85576c577bfa.gz",
    "evidence": "api",
    "trust": "verified",
    "source": "S3 ListObjectsV2"
@@ -1064,7 +1291,7 @@
   {
    "from": "arn:aws:s3:::111122223333--demo-cloudfront-logs--eu-west-2",
    "rel": "holds",
-   "to": "arn:aws:s3:::111122223333--demo-cloudfront-logs--eu-west-2/cloudfront/2026/11/21/09/demo-distribution-1-2026-11-21-09-00-00.gz",
+   "to": "arn:aws:s3:::111122223333--demo-cloudfront-logs--eu-west-2/cloudfront/2026/11/21/09/demo-cloudfront-logs-1-2026-11-21-09-00-00-24167f31-57bf-554c-9845-3d4dc736240a.gz",
    "evidence": "api",
    "trust": "verified",
    "source": "S3 ListObjectsV2"
@@ -1072,7 +1299,7 @@
   {
    "from": "arn:aws:s3:::111122223333--demo-cloudfront-logs--eu-west-2",
    "rel": "holds",
-   "to": "arn:aws:s3:::111122223333--demo-cloudfront-logs--eu-west-2/cloudfront/2026/11/21/10/demo-distribution-1-2026-11-21-10-00-00.gz",
+   "to": "arn:aws:s3:::111122223333--demo-cloudfront-logs--eu-west-2/cloudfront/2026/11/21/10/demo-cloudfront-logs-1-2026-11-21-10-00-00-07439fbe-f46c-0ab0-93ae-3d50fb64f81d.gz",
    "evidence": "api",
    "trust": "verified",
    "source": "S3 ListObjectsV2"
@@ -1080,7 +1307,7 @@
   {
    "from": "arn:aws:s3:::111122223333--demo-cloudfront-logs--eu-west-2",
    "rel": "holds",
-   "to": "arn:aws:s3:::111122223333--demo-cloudfront-logs--eu-west-2/cloudfront/2026/11/21/11/demo-distribution-1-2026-11-21-11-00-00.gz",
+   "to": "arn:aws:s3:::111122223333--demo-cloudfront-logs--eu-west-2/cloudfront/2026/11/21/11/demo-cloudfront-logs-1-2026-11-21-11-00-00-fe69b346-d460-947d-fdc8-b19a00644d15.gz",
    "evidence": "api",
    "trust": "verified",
    "source": "S3 ListObjectsV2"
@@ -1088,7 +1315,7 @@
   {
    "from": "arn:aws:s3:::111122223333--demo-cloudfront-logs--eu-west-2",
    "rel": "holds",
-   "to": "arn:aws:s3:::111122223333--demo-cloudfront-logs--eu-west-2/cloudfront/2026/11/22/09/demo-distribution-1-2026-11-22-09-00-00.gz",
+   "to": "arn:aws:s3:::111122223333--demo-cloudfront-logs--eu-west-2/cloudfront/2026/11/22/09/demo-cloudfront-logs-1-2026-11-22-09-00-00-dff8026e-ad4b-5e15-31b5-114685fa2e36.gz",
    "evidence": "api",
    "trust": "verified",
    "source": "S3 ListObjectsV2"
@@ -1096,7 +1323,7 @@
   {
    "from": "arn:aws:s3:::111122223333--demo-cloudfront-logs--eu-west-2",
    "rel": "holds",
-   "to": "arn:aws:s3:::111122223333--demo-cloudfront-logs--eu-west-2/cloudfront/2026/11/22/10/demo-distribution-1-2026-11-22-10-00-00.gz",
+   "to": "arn:aws:s3:::111122223333--demo-cloudfront-logs--eu-west-2/cloudfront/2026/11/22/10/demo-cloudfront-logs-1-2026-11-22-10-00-00-e35dc430-e385-afd8-a48d-1c55199ec8cc.gz",
    "evidence": "api",
    "trust": "verified",
    "source": "S3 ListObjectsV2"
@@ -1104,7 +1331,7 @@
   {
    "from": "arn:aws:s3:::111122223333--demo-cloudfront-logs--eu-west-2",
    "rel": "holds",
-   "to": "arn:aws:s3:::111122223333--demo-cloudfront-logs--eu-west-2/cloudfront/2026/11/22/11/demo-distribution-1-2026-11-22-11-00-00.gz",
+   "to": "arn:aws:s3:::111122223333--demo-cloudfront-logs--eu-west-2/cloudfront/2026/11/22/11/demo-cloudfront-logs-1-2026-11-22-11-00-00-5d63e379-e925-12b9-ac1b-88f9cae10a42.gz",
    "evidence": "api",
    "trust": "verified",
    "source": "S3 ListObjectsV2"
@@ -1116,6 +1343,14 @@
    "evidence": "api",
    "trust": "verified",
    "source": "Cloud Control GetResource (RegionalDomainName)"
+  },
+  {
+   "from": "arn:aws:s3:::111122223333--demo-cloudfront-logs--eu-west-2",
+   "rel": "made_by",
+   "to": "arn:aws:cloudformation:eu-west-2:111122223333:stack/demo-site/00000000-0000-4000-8000-0000000c0002",
+   "evidence": "api",
+   "trust": "verified",
+   "source": "CloudFormation ListStackResources (LogsBucket, AWS::S3::Bucket)"
   },
   {
    "from": "arn:aws:s3:::111122223333--demo-cloudfront-logs--eu-west-2",
@@ -1148,6 +1383,14 @@
    "evidence": "api",
    "trust": "verified",
    "source": "Cloud Control GetResource (RegionalDomainName)"
+  },
+  {
+   "from": "arn:aws:s3:::111122223333--demo-lambda-deps--eu-west-2",
+   "rel": "made_by",
+   "to": "arn:aws:cloudformation:eu-west-2:111122223333:stack/demo-lambda/00000000-0000-4000-8000-0000000c0004",
+   "evidence": "api",
+   "trust": "verified",
+   "source": "CloudFormation ListStackResources (DepsBucket, AWS::S3::Bucket)"
   },
   {
    "from": "arn:aws:s3:::111122223333--demo-site--eu-west-2/config/site.yaml",
@@ -1220,6 +1463,14 @@
    "evidence": "api",
    "trust": "verified",
    "source": "Cloud Control GetResource (RegionalDomainName)"
+  },
+  {
+   "from": "arn:aws:s3:::111122223333--demo-site--eu-west-2",
+   "rel": "made_by",
+   "to": "arn:aws:cloudformation:eu-west-2:111122223333:stack/demo-site/00000000-0000-4000-8000-0000000c0002",
+   "evidence": "api",
+   "trust": "verified",
+   "source": "CloudFormation ListStackResources (SiteBucket, AWS::S3::Bucket)"
   },
   {
    "from": "arn:aws:s3:::111122223333--demo-site--eu-west-2",
@@ -1302,28 +1553,20 @@
    "source": "Cloud Control GetResource (RegionalDomainName)"
   },
   {
-   "from": "urn:sws:actor-net:203.0.113.0/24",
+   "from": "urn:sws:actor-net:192.0.2.0/24",
    "rel": "acted_on",
    "to": "arn:aws:iam::111122223333:role/sovereignwebsite-factory-dns",
    "evidence": "content",
    "trust": "claimed",
-   "source": "CloudTrail sourceIPAddress (network 203.0.113.0/24)"
+   "source": "CloudTrail sourceIPAddress (network 192.0.2.0/24)"
   },
   {
-   "from": "urn:sws:actor-net:203.0.113.0/24",
+   "from": "urn:sws:actor-net:192.0.2.0/24",
    "rel": "acted_on",
    "to": "arn:aws:s3:::111122223333--demo-site--eu-west-2/data/vaults.json",
    "evidence": "content",
    "trust": "claimed",
-   "source": "CloudTrail sourceIPAddress (network 203.0.113.0/24)"
-  },
-  {
-   "from": "urn:sws:business-function:visitor-reads-vault-files",
-   "rel": "part_of",
-   "to": "urn:sws:site:demo",
-   "evidence": "curated",
-   "trust": "curated",
-   "source": "ontology rule: the demo site serves the vaults' files"
+   "source": "CloudTrail sourceIPAddress (network 192.0.2.0/24)"
   },
   {
    "from": "urn:sws:business-function:visitor-reads-vault-files",
@@ -1340,30 +1583,6 @@
    "evidence": "curated",
    "trust": "curated",
    "source": "ontology rule: the function is about each vault"
-  },
-  {
-   "from": "urn:sws:cloudfront-distribution:demo-distribution-1",
-   "rel": "logs_to",
-   "to": "arn:aws:firehose:eu-west-2:111122223333:deliverystream/demo-cloudfront-logs",
-   "evidence": "naming",
-   "trust": "claimed",
-   "source": "log files named after demo-distribution-1 sit under the stream's prefix cloudfront/"
-  },
-  {
-   "from": "urn:sws:cloudfront-distribution:demo-distribution-1",
-   "rel": "part_of",
-   "to": "urn:sws:site:demo",
-   "evidence": "curated",
-   "trust": "curated",
-   "source": "ontology rule: the demo site's serving and logging path"
-  },
-  {
-   "from": "urn:sws:cloudfront-distribution:demo-distribution-1",
-   "rel": "serves_from",
-   "to": "arn:aws:s3:::111122223333--demo-site--eu-west-2",
-   "evidence": "content",
-   "trust": "claimed",
-   "source": "index.html ('Served from S3 through CloudFront')"
   },
   {
    "from": "urn:sws:cloudtrail-event:00000000-0000-4000-8000-000000000001",
@@ -1441,9 +1660,73 @@
    "from": "urn:sws:region:us-east-1",
    "rel": "in",
    "to": "urn:sws:account:111122223333",
-   "evidence": "content",
+   "evidence": "api",
+   "trust": "verified",
+   "source": "CloudFormation DescribeStacks (endpoint region)"
+  },
+  {
+   "from": "urn:sws:route53-record:Z0DEMOTWIN0001/example.com/NS",
+   "rel": "in",
+   "to": "arn:aws:route53:::hostedzone/Z0DEMOTWIN0001",
+   "evidence": "api",
+   "trust": "verified",
+   "source": "Route 53 ListResourceRecordSets"
+  },
+  {
+   "from": "urn:sws:route53-record:Z0DEMOTWIN0001/example.com/SOA",
+   "rel": "in",
+   "to": "arn:aws:route53:::hostedzone/Z0DEMOTWIN0001",
+   "evidence": "api",
+   "trust": "verified",
+   "source": "Route 53 ListResourceRecordSets"
+  },
+  {
+   "from": "urn:sws:route53-record:Z0DEMOTWIN0001/old.example.com/CNAME",
+   "rel": "in",
+   "to": "arn:aws:route53:::hostedzone/Z0DEMOTWIN0001",
+   "evidence": "api",
+   "trust": "verified",
+   "source": "Route 53 ListResourceRecordSets"
+  },
+  {
+   "from": "urn:sws:route53-record:Z0DEMOTWIN0001/old.example.com/CNAME",
+   "rel": "refers_to",
+   "to": "arn:aws:s3:::old.example.com",
+   "evidence": "naming",
    "trust": "claimed",
-   "source": "CloudTrail key path"
+   "source": "Route 53 record value old.example.com.s3-website.eu-west-2.amazonaws.com is the S3 website endpoint of bucket old.example.com"
+  },
+  {
+   "from": "urn:sws:route53-record:Z0DEMOTWIN0001/www.example.com/A",
+   "rel": "in",
+   "to": "arn:aws:route53:::hostedzone/Z0DEMOTWIN0001",
+   "evidence": "api",
+   "trust": "verified",
+   "source": "Route 53 ListResourceRecordSets"
+  },
+  {
+   "from": "urn:sws:route53-record:Z0DEMOTWIN0001/www.example.com/A",
+   "rel": "made_by",
+   "to": "arn:aws:cloudformation:eu-west-2:111122223333:stack/demo-dns/00000000-0000-4000-8000-0000000c0003",
+   "evidence": "api",
+   "trust": "verified",
+   "source": "CloudFormation ListStackResources (WwwAlias, AWS::Route53::RecordSet) and Route 53: one record set named www.example.com"
+  },
+  {
+   "from": "urn:sws:route53-record:Z0DEMOTWIN0001/www.example.com/A",
+   "rel": "refers_to",
+   "to": "arn:aws:cloudfront::111122223333:distribution/EDEMOTWIN00001",
+   "evidence": "api",
+   "trust": "verified",
+   "source": "Route 53 alias target d111111abcdef8.cloudfront.net is the distribution's domain"
+  },
+  {
+   "from": "urn:sws:site:demo",
+   "rel": "part_of",
+   "to": "urn:sws:business-function:visitor-reads-vault-files",
+   "evidence": "curated",
+   "trust": "curated",
+   "source": "ontology rule: the demo site serves the function (higher altitudes are made of lower ones)"
   },
   {
    "from": "urn:sws:vault:vault-demo-001",

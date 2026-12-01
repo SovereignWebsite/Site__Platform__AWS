@@ -1,0 +1,17 @@
+sha dc93565b39024000a3f9105dbde07842ba31ca4b
+tree 11c5d3837a65a7022046c81da8938f2850fc717b
+parent f48b5513d4a2b04b9de8a449da23068dc2054180
+author ontology.aws.a <ontology.aws.a@SovereignWebsite.dinis> 1796087703 +0000
+committer Claude <noreply@anthropic.com> 1796087703 +0000
+gpgsig -----BEGIN SSH SIGNATURE-----
+ U1NIU0lHAAAAAQAAAGgAAAATZWNkc2Etc2hhMi1uaXN0cDI1NgAAAAhuaXN0cDI1NgAAAE
+ EEx+6bVzX2NQvzaoqfVvNWgbnk9dG+8VhbO90cpn9vVUl+Wgi/JPcsP/cZVPg667boc8Zb
+ TmnwjHqc6Nswvw10yQAAAANnaXQAAAAAAAAABnNoYTUxMgAAAGMAAAATZWNkc2Etc2hhMi
+ 1uaXN0cDI1NgAAAEgAAAAgIzed7lOvMGC/1VzmGm4L17cC2w0lYya1xuW1Uego4GsAAAAg
+ N8QgZo/L1qn/ShDsovm6dPUlX3Cp+4ljQySW5FrH9TA=
+ -----END SSH SIGNATURE-----
+
+keys: publish ontology.aws.a@SovereignWebsite.dinis as ontology-aws-a-sovereignwebsite-2 (follows the A3 retire)
+
+Agent: ontology.aws.a@SovereignWebsite.dinis
+Claude-Session: https://claude.ai/code/session_018yvwtMx6fgNgDQNxYujRLm

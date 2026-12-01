@@ -1,8 +1,8 @@
 {
   "v": 1,
-  "encrypt": "-----BEGIN PUBLIC KEY-----\nMIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEAqTU+VapbW2Xl0ZoZV7DE\n0ML0IFOWwOhHWqLIaNSy1d1yRCiZ+z7/ObhV7TEOYAXMYMCxBvsvrNUExQ2ox9+k\noVT9RGjLLYxVdJWnCXYcpBae5x85urQA/h+iY9cqYhv7AQy30BBk6SmLxbdeJO77\n0/J9M5QgGEKkp0l6NDXcA0LzLzInQw39xNwnbLs5iIABBRKxX9/TjotdpqN/wB5W\nU9gfIt3gRRJCuVkGwCHDaOv2z/kqLg9WluBmUdbokEwPdGmrk0sRS4ZgMgBg/1uk\nOzNoNEZMMTUYmu2GA1a5VY2u+QcUBevIinicyTalGcBchsRJ8cRAw/bTZOb/Q7LY\nlAbz+TGTfF1cJIxQymgMA75d0g3Vf3zjtHViZAez0Y5hIig0tZLXqs3LwiuoYEw9\nYC6H8MP1FsPIJZ26hkTTNeJx5mcxGRQDL/qu1wgCf0IwXgE6IctMspnJYeMonc3J\nXAJ/d+GVtuq09mXcxJQGiDozpt0BpqeAYQuVOILEj87NHCk7gpaFBqcpggBp2lke\nOmTJcwJctNSuYY3AGIDUll2ewZW+1OVXx0dzaBHkpky64jAdXFmAgfDZxSqf+ga+\nAZdZ9ITkkRGhywA5fjVZkX+as8iKNcBCVDC8TTOgycGn0cZtsC2PelHwReWsRSF9\nZ2EKDaOGyhvdNSgP2Rcwbj0CAwEAAQ==\n-----END PUBLIC KEY-----\n",
-  "sign": "-----BEGIN PUBLIC KEY-----\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEQOMyczbvHtUAseqwNfNO7MTt7W2p\nXlUmOe3mSxHs2NaPEf1z6TplkpFLwuQWjvfGXrll3xtziFu6u8kkK9a9DQ==\n-----END PUBLIC KEY-----\n",
+  "encrypt": "-----BEGIN PUBLIC KEY-----\nMIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEAzRSNVyRC9sNeJYIdd2NP\nIMWCfAhG0OjhjnvdQdERgDQlLQqpiA0VTBDF0ovk9clD7oAJAalTvZGauloN6k1q\nMhmwwoVEBFFYt7LleOuz/h8SpACt3zdungiwNRZ2rTnK47ZnMAjq+qTgNKsDPXss\n8Y4mHWBCFBF2M0Xk0mWjYsmJ5eS8s6crsjvd5xPczJyZIeN8YYl83a7FD7/ADQp7\n5FL5KpDKEZnAo9oDvBbIqrQftad7ueQIhSTbP+vVc4ZhfVPHwz3lDxNH1ntOqPl8\nQ+m4zHApxUy3Ae4blpqLMsxckGi8ioNp89l6kZlWwRjsXOU6ho6PHdY1jiTuJQ7Q\nmQcF1er6kAD9kXrZ5XLSIY7tDJmjYS1H1buSRGN6E4+NjFlECrzZCHXGHStjyr8e\nfRPr82ovLFP+1mxWlXg1TjhLyf7Zirq5+Z2qLYlR4Jw5Vs2iBcB0P/AV38rNM9Tv\n1DYkHs0pmJWlnKfhL3Uu0Oir19hl50J7QP6Pqra8kNlSEHBbIrOzL/FsTj99DVTq\nxll/3cDrEHdDgHRvREzbrrxVFRTetizeWNLOVP5hRDfv9/LRQ4cU3aeNQvp2nmDd\n5lslAVSKmhhXKoN75V6B4NVv0hAT5XWftGgU1a23vG4W8lAgVd6EuyyyY5QAPpfp\nBy7oxnAVZ29xpvCJXFhJ9nMCAwEAAQ==\n-----END PUBLIC KEY-----\n",
+  "sign": "-----BEGIN PUBLIC KEY-----\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEx+6bVzX2NQvzaoqfVvNWgbnk9dG+\n8VhbO90cpn9vVUl+Wgi/JPcsP/cZVPg667boc8ZbTmnwjHqc6Nswvw10yQ==\n-----END PUBLIC KEY-----\n",
   "label": "ontology.aws.a@SovereignWebsite.dinis",
-  "fingerprint": "sha256:bf28264417a75af7",
-  "signing_fingerprint": "sha256:0509fc6d09fb9b50"
+  "fingerprint": "sha256:17cefa2213d0b8f7",
+  "signing_fingerprint": "sha256:74db08a26310f543"
 }

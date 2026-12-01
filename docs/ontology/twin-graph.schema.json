@@ -99,6 +99,7 @@
     "prefix",
     "distribution",
     "stream",
+    "zone",
     "record",
     "function",
     "stack",
@@ -138,7 +139,8 @@
     "seen_in",
     "targeted",
     "runs_as",
-    "transforms_with"
+    "transforms_with",
+    "invokes"
    ]
   },
   "node": {
@@ -236,6 +238,14 @@
      "type": "string",
      "minLength": 1,
      "description": "Which call, file or rule the link comes from, so a user can check it."
+    },
+    "event": {
+     "type": "string",
+     "description": "For invokes: the CloudFront event the function runs at (viewer-request, viewer-response, origin-request, origin-response)."
+    },
+    "path": {
+     "type": "string",
+     "description": "For invokes: the cache behaviour's path pattern (* for the default behaviour)."
     }
    }
   },
