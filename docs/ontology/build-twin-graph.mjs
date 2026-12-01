@@ -615,6 +615,14 @@ function publicOnly(text) {
 }
 const problems = validate(graph);
 const leaks = publicOnly(JSON.stringify(graph));
+// The walk (walk.json) must stay a real path in the baseline graph: every node there, each step joined to the one before.
+if (PACK === "baseline") {
+  const steps = JSON.parse(readFileSync(join(HERE, "walk.json"), "utf8")).steps, have = new Set(graph.nodes.map((n) => n.id));
+  const joined = (a, b) => graph.edges.some((e) => (e.from === a && e.to === b) || (e.from === b && e.to === a));
+  const broken = steps.filter((s) => !have.has(s.id)).map((s) => "missing " + s.id)
+    .concat(steps.slice(1).filter((s, i) => { const from = s.via || steps[i].id; return have.has(s.id) && !(steps.slice(0, i + 1).some((p) => p.id === from) && joined(from, s.id)); }).map((s) => "no edge into " + s.id));
+  if (broken.length) { console.error("walk.json no longer walks the baseline graph: " + broken.join("; ")); process.exit(1); }
+}
 if (leaks.length) { console.error(OUT.slice(HERE.length + 1) + " is not public-only: " + leaks.join(", ")); process.exit(1); }
 if (problems.length) { console.error(OUT.slice(HERE.length + 1) + " fails twin-graph.schema.json:\n  " + problems.join("\n  ")); process.exit(1); }
 const out = JSON.stringify(graph, null, 1) + "\n";
@@ -635,5 +643,5 @@ else if (args.has("--check")) {
 function siteCopies() {
   const dir = join(SITE, "ontology", "data");
   return [[join(dir, OUT.slice(HERE.length + 1)), out],
-    ...["twin-graph.schema.json", "relation-readings.json", "type-labels.json"].map((f) => [join(dir, f), readFileSync(join(HERE, f), "utf8")])];
+    ...["twin-graph.schema.json", "relation-readings.json", "type-labels.json", "walk.json"].map((f) => [join(dir, f), readFileSync(join(HERE, f), "utf8")])];
 }

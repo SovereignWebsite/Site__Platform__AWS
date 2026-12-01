@@ -37,18 +37,26 @@
 <main id="main" class="wide">
 <div class="mark">Ontology</div>
 <h1>Explore the resource graph</h1>
-<p class="lead">Pick a resource to see what it is connected to and how we know. Rows are altitudes; colour is trust.</p>
+<p class="lead">Start from one thing and follow what it is connected to. Every line says how it is known.</p>
 <form class="filters" id="filters" aria-label="Filters">
-<label>Scenario <select id="pack"><option value="twin-graph.json">Baseline</option><option value="twin-graph.attack.json">Attack</option><option value="twin-graph.surge.json">Surge</option></select></label>
+<label>Demo pack <select id="pack"><option value="baseline">Baseline</option><option value="attack">Attack</option><option value="surge">Surge</option></select></label>
+<label>Altitude <select id="alt"><option value="">All</option><option value="A5">A5 business</option><option value="A4">A4 who acts</option><option value="A3">A3 systems</option><option value="A2">A2 resources</option><option value="A1">A1 cells</option></select></label>
 <fieldset><legend>Trust</legend>
-<label><input type="checkbox" name="trust" value="verified" checked> Verified</label>
-<label><input type="checkbox" name="trust" value="claimed" checked> Claimed</label>
-<label><input type="checkbox" name="trust" value="curated" checked> Curated</label></fieldset>
+<label><input type="checkbox" name="trust" value="verified" checked> &#10003; confirmed</label>
+<label><input type="checkbox" name="trust" value="claimed" checked> ? claimed</label>
+<label><input type="checkbox" name="trust" value="curated" checked> ~ curated</label></fieldset>
 <label>Find <input type="search" id="find" placeholder="bucket, role, www..." autocomplete="off"></label>
 </form>
+<p class="packstory" id="story"></p>
 <div class="explore">
-<div id="graph" class="svgbox tall" role="region" aria-label="Resource graph"></div>
-<aside id="panel" class="panel" aria-live="polite"><p>Select a resource in the graph or the list.</p></aside>
+<article id="card" class="card-panel" aria-live="polite"></article>
+<div class="picture-col">
+<details id="picture" class="picture" open><summary>Picture</summary>
+<div class="view-switch" role="group" aria-label="Picture view"><button type="button" id="v-hop" aria-pressed="true">One hop</button><button type="button" id="v-all" aria-pressed="false">Whole graph</button><button type="button" id="v-walk" aria-pressed="false">The walk</button></div>
+<div id="graph" class="svgbox" role="region" aria-label="Picture of the graph"></div>
+</details>
+<div id="legend"></div>
+</div>
 </div>
 <h2>Every resource</h2>
 <div id="list" class="nodelist"></div>

@@ -1,0 +1,37 @@
+{
+ "about": "One path through the twin's baseline graph, from a business function down to the log line that proves it, for the ontology overview and Explore (a.ux.aws's design 15). Each step names a node and the step it joins (via, or else the step before). build-twin-graph.mjs --check fails if a node or a join is missing. By ontology.aws.a@SovereignWebsite.dinis.",
+ "title": "Walk one path: a visitor reads a vault's files",
+ "steps": [
+  {
+   "id": "urn:sws:business-function:visitor-reads-vault-files",
+   "says": "The business function: what the account is for."
+  },
+  {
+   "id": "urn:sws:site:demo",
+   "says": "The demo site is part of that function."
+  },
+  {
+   "id": "arn:aws:cloudfront::111122223333:distribution/EDEMOTWIN00001",
+   "says": "Its front door is a CloudFront distribution, part of the site."
+  },
+  {
+   "id": "urn:sws:route53-record:Z0DEMOTWIN0001/www.example.com/A",
+   "says": "A visitor types www.example.com; this DNS record points it at the front door.",
+   "via": "arn:aws:cloudfront::111122223333:distribution/EDEMOTWIN00001"
+  },
+  {
+   "id": "arn:aws:s3:::111122223333--demo-site--eu-west-2",
+   "says": "The front door serves the site's files from this bucket.",
+   "via": "arn:aws:cloudfront::111122223333:distribution/EDEMOTWIN00001"
+  },
+  {
+   "id": "arn:aws:s3:::111122223333--demo-cloudfront-logs--eu-west-2/cloudfront/2026/11/20/09/demo-cloudfront-logs-1-2026-11-20-09-00-00-60d0b979-a047-e548-d287-b047f387d3e9.gz",
+   "says": "Every visit is recorded in a log file like this one.",
+   "via": "arn:aws:cloudfront::111122223333:distribution/EDEMOTWIN00001"
+  },
+  {
+   "id": "urn:sws:vault:vault-demo-001",
+   "says": "The log line names the vault: the walk turns back up to A3, which is the proof that the function happened."
+  }
+ ]
+}
