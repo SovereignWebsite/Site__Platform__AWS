@@ -100,7 +100,7 @@ th{font-size:.78rem;text-transform:uppercase;color:var(--muted)}td code{overflow
 <p class="mark">aws.platform.sovereignweb.site</p>
 <h1>Applying template v3.1</h1>
 <p class="lede">The one console visit that replaces template v2.2's two roles with v3.1's small ones. After it, everything is done from this site. Allow about 30 minutes, in one sitting. Each step says what you should see; if you see something else, stop there.</p>
-<p class="note">Templates as reviewed: iam.aws.a's commit 8303da4 on work/iam.aws.a (19 roles), agreed by security.aws.a (e5a81d4). The site already works with either template, so nothing here needs a site change on the day.</p>
+<p class="note">Templates as reviewed: iam.aws.a's commit 8303da4 on work/iam.aws.a (19 roles). security.aws.a's agreement: 7aeef66 (for iam e5a81d4), with 9ffc564 and 1020531 for the set. The site already works with either template, so nothing here needs a site change on the day.</p>
 
 <h2>Before you start</h2>
 <div class="step"><h3>1. Advanced Protection on the admin account</h3>
@@ -126,7 +126,8 @@ th{font-size:.78rem;text-transform:uppercase;color:var(--muted)}td code{overflow
 <li><a href="/apply/foundation.json" download>foundation.json</a> (98 KB), SHA-256 <code>d6f9f7f772315d870bbb0d595b7f2eeabeb589839eebf439cde7272b966ad312</code></li>
 <li><a href="/apply/platform.json" download>platform.json</a> (12 KB), SHA-256 <code>032a2503ca7f2a9ebbccea7d51ea9dbdb320c1f3d546242e4a454c494b8854a0</code></li>
 </ul>
-<p>To check a file on a Mac: <code>shasum -a 256 foundation.json</code>. The hash must match the one above exactly.</p></div>
+<p>To check a file on a Mac: <code>shasum -a 256 foundation.json</code>. The hash must match the one above exactly.</p>
+<p>Check it against a second source too, not only this page: the same files at iam.aws.a's commit, straight from GitHub, <a href="https://raw.githubusercontent.com/SovereignWebsite/Site__Platform__AWS/8303da422a697839290b3582d0ecff8a8921f86d/docs/iam/roles/foundation.json">foundation.json</a> and <a href="https://raw.githubusercontent.com/SovereignWebsite/Site__Platform__AWS/8303da422a697839290b3582d0ecff8a8921f86d/docs/iam/roles/platform.json">platform.json</a> (pinned to commit <code>8303da422a697839290b3582d0ecff8a8921f86d</code>). Download those as well and run the same command: all four hashes must agree. If they do not, stop.</p></div>
 
 <h2>The apply</h2>
 <div class="step"><h3>7. Create the foundation stack, in US East (N. Virginia)</h3>
@@ -172,7 +173,7 @@ th{font-size:.78rem;text-transform:uppercase;color:var(--muted)}td code{overflow
 <p>Signed in with the change account: Stacks and DNS, Read stacks, then "After the v3.1 apply: check that sovereignweb.site is out of reach", Run the check. It must say <b>Passed: AWS refused it</b>. Anything else means Edit DNS records' boundary does not hold: tell security.aws.a, and do not use that role until it is fixed.</p></div>
 
 <div class="step"><h3>12. Test the alarm</h3>
-<p>Once the roles-admin page is live at roles.aws.platform.sovereignweb.site, sign in there once with the admin account. The alarm email must arrive within a few minutes. That also proves the trail from step 4 reaches EventBridge. Until it does, security.aws.a keeps risk R-029 at Low rather than closed.</p></div>
+<p>Once the roles-admin page is live at roles.aws.platform.sovereignweb.site, sign in there once with the admin account, then sign out. Do nothing else there: no roles-admin plan runs from the admin page until security.aws.a says so. The alarm email must arrive within a few minutes. That also proves the trail from step 4 reaches EventBridge. Until it does, security.aws.a keeps risk R-029 at Low rather than closed.</p></div>
 
 <div class="step"><h3>13. Close-out</h3>
 <p>Tell security.aws.a the apply is done. It checks, read-only, that v2.2's roles are gone, that the live roles and boundaries match 8303da4, and that no extra policy or trusted principal is anywhere.</p></div>
