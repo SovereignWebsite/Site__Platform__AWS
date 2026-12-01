@@ -260,7 +260,7 @@ Effect on the twin: every synthetic client is in 203.0.113.0/24 (TEST-NET-3, the
 
 ## 18. CloudFormation, CloudFront and Route 53 from their own answers (fresh session, 23 Nov to 1 Dec 2026)
 
-From the fresh ontology.aws.a session (https://claude.ai/code/session_018yvwtMx6fgNgDQNxYujRLm), agreed with dev.2.aws.a, architect.aws.a (designs 03, 06 and 08), a.ux.aws (design 07) and dev.1.aws.a.
+From the fresh ontology.aws.a session (https://claude.ai/code/session_018yvwtMx6fgNgDQNxYujRLm), agreed with dev.2.aws.a, architect.aws.a (designs 03, 06 and 08, in docs/architecture/ on dev), a.ux.aws (design 07) and dev.1.aws.a.
 
 - **Stacks** are read per region (us-east-1 and every region in the graph): DescribeStacks, following NextToken, leaving out DELETE_COMPLETE. A stack's id is its StackId. `made_by` comes from ListStackResources (api); `refers_to` between stacks from ListExports and ListImports (api). GetTemplate is read for the hub stack only, for its roles' trust and managed policies (template).
 - **CloudFront**: ListDistributions and GetDistribution. A distribution is its ARN, `arn:aws:cloudfront::<account>:distribution/<id>`, with domain, aliases and origins as attributes. `serves_from` a bucket origin (api); `invokes` a CloudFront Function, with `event` and `path` on the edge (api); `logs_to` when logging is on (api). Log files `records` the distribution whose domain or alias is in their records' x-host-header (content); Firehose names carry no distribution id. A naming node from a file name folds into the ARN node when the name is the id.
@@ -271,3 +271,7 @@ From the fresh ontology.aws.a session (https://claude.ai/code/session_018yvwtMx6
 - **relation-readings.json** holds the panel's words for every relation and kind of evidence, shared by explain.mjs and the page.
 
 Graphs over the twin on dev at fb07149: baseline 63 nodes and 129 edges, attack 64 and 133, surge 63 and 129.
+
+## 19. Types for the SG/Send deployment (1 Dec 2026)
+
+With send.aws.a, who maps the SG/Send deployment (docs/send/01-data-request.md, part 4). New node types, all A2: `certificate` (its ACM ARN; a distribution `refers_to` the certificate in its ViewerCertificate, api, with DescribeCertificate's InUseBy as the reverse check), `api` (API Gateway, already named in type-labels.json), `log_group` (a function or delivery `logs_to` it), `cloudfront_policy` (cache, origin request and response headers policies; cfn_type tells which; a distribution `refers_to` each one its behaviours name) and `origin_access_control` (a distribution `refers_to` the one on its origin). A Lambda function URL stays an attribute of its function; a distribution whose origin is that URL's host `serves_from` the function (api). No new relations.

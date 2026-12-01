@@ -14,6 +14,11 @@
   "AWS::CloudFormation::Stack": { "label": "Recipe that built these resources, and can change or remove them together", "short": "Recipe", "aws": "CloudFormation stack", "node_type": "stack" },
   "AWS::KinesisFirehose::DeliveryStream": { "label": "Conveyor that carries visit logs into the log store", "short": "Log conveyor", "aws": "Firehose delivery stream", "node_type": "stream" },
   "AWS::CloudTrail::Trail": { "label": "Diary of every change made in the account", "short": "Change diary", "aws": "CloudTrail trail", "node_type": "trail" },
+  "AWS::Logs::LogGroup": { "label": "Folder where a service writes its running notes", "short": "Log folder", "aws": "CloudWatch Logs log group", "node_type": "log_group" },
+  "AWS::CloudFront::CachePolicy": { "label": "Rule for how long the front door keeps copies of pages", "short": "Cache rule", "aws": "CloudFront cache policy", "node_type": "cloudfront_policy" },
+  "AWS::CloudFront::OriginRequestPolicy": { "label": "Rule for what the front door passes on to the files or program behind it", "short": "Pass-on rule", "aws": "CloudFront origin request policy", "node_type": "cloudfront_policy" },
+  "AWS::CloudFront::ResponseHeadersPolicy": { "label": "Rule for the safety headers the front door adds to every answer", "short": "Header rule", "aws": "CloudFront response headers policy", "node_type": "cloudfront_policy" },
+  "AWS::CloudFront::OriginAccessControl": { "label": "Key that lets only the front door read the file store", "short": "Door key", "aws": "CloudFront origin access control", "node_type": "origin_access_control" },
   "AWS::CloudWatch::Alarm": { "label": "Alarm that rings when something crosses a line", "short": "Alarm", "aws": "CloudWatch alarm", "node_type": "alarm" }
  }
 }
