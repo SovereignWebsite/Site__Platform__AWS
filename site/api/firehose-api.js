@@ -5,7 +5,10 @@
 //   api.streams(region, { next, max })  -> { items: [{ name, region, arn, arnDerived }], next }   ListDeliveryStreams
 //   api.stream(region, name)            -> stream                                             DescribeDeliveryStream
 //   stream = { name, arn, region, status, type, created, destinations: [{ id, kind: "s3", bucket, bucketArn, prefix,
-//              errorPrefix, roleArn, compression, bufferSeconds, bufferMb, processors: [{ type, lambdaArn }] }] }
+//              errorPrefix, roleArn, compression, bufferSeconds, bufferMb, processors: [{ type, lambdaArn }] }
+//              | { id, kind: "splunk", endpoint, endpointType, secrets: { hecToken: "set" | "not set" } }
+//              | { id, kind: "http", name, endpoint (no query string), secrets: { urlQuery }, attributes: [{ name, value: "set" | "not set" }] }
+//              | { id, kind: "other" }] }
 //   FirehoseApi.all = ApiAll (site/api/all.js), to drain streams() with a cap.
 //
 // ListDeliveryStreams gives names only: with the account known, each item's ARN is derived and marked arnDerived
@@ -48,6 +51,19 @@
           type: d.DeliveryStreamType || null, created: typeof d.CreateTimestamp === "number" ? new Date(d.CreateTimestamp * 1000).toISOString() : d.CreateTimestamp || null,
           destinations: (d.Destinations || []).map(function (x) {
             var s = x.ExtendedS3DestinationDescription || x.S3DestinationDescription;
+            // Credentials are dropped here, as the response is parsed (security.aws.a c3b001f; boto3.aws.a note 27): a
+            // Splunk HEC token, an HTTP endpoint's attribute values and the query string of its Url become "set" or
+            // "not set", so they never reach the DOM, the console, a log or the sealed store. Same rule as Lambda's
+            // environment values.
+            var sp = x.SplunkDestinationDescription, he = x.HttpEndpointDestinationDescription;
+            if (sp) return { id: x.DestinationId, kind: "splunk", endpoint: sp.HECEndpoint || null, endpointType: sp.HECEndpointType || null,
+              secrets: { hecToken: sp.HECToken ? "set" : "not set" } };
+            if (he) {
+              var ep = he.EndpointConfiguration || {}, u = String(ep.Url || ""), q = u.indexOf("?"), attrs = ((he.RequestConfiguration || {}).CommonAttributes || []);
+              return { id: x.DestinationId, kind: "http", name: ep.Name || null, endpoint: q >= 0 ? u.slice(0, q) : u || null,
+                secrets: { urlQuery: q >= 0 && q < u.length - 1 ? "set" : "not set" },
+                attributes: attrs.map(function (a) { return { name: a.AttributeName, value: a.AttributeValue ? "set" : "not set" }; }) };
+            }
             if (!s) return { id: x.DestinationId, kind: "other" };
             var pc = s.ProcessingConfiguration;
             return { id: x.DestinationId, kind: "s3", bucketArn: s.BucketARN, bucket: String(s.BucketARN || "").replace(/^arn:aws:s3:::/, ""),

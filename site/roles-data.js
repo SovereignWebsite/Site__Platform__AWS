@@ -216,13 +216,13 @@
    "name": "See Firehose delivery streams",
    "plain": "List Firehose delivery streams and see where each one delivers",
    "area": "Firehose",
-   "risk": "look",
+   "risk": "look-sensitive",
    "status": "v3",
    "role_name": "sws-aws-platform-read-firehose",
-   "duration_seconds": 3600,
-   "stored": "sealed store, for the hour",
+   "duration_seconds": 900,
+   "stored": "never",
    "side_effects": [
-    "None beyond reading; a destination's configuration is shown as the API returns it"
+    "DescribeDeliveryStream can return a credential (boto3.aws.a note 27): a Splunk destination's HECToken when the stream holds the token itself, an HTTP endpoint's CommonAttributes values (often API keys) and its Url (which can carry a key in the query string). So the role is got on a press, 900 s, never stored, and the page drops HECToken, attribute values and the Url's query string as soon as the response is parsed, showing only \"set\" or \"not set\", so they never reach the DOM, the console or a log (security.aws.a). Not returned: HTTP endpoint AccessKey, Redshift Password, Snowflake PrivateKey and passphrase; Secrets Manager setups return only the secret's ARN"
    ],
    "tabs": [
     "Lambda (Firehose)"
@@ -239,7 +239,8 @@
    "duration_seconds": 3600,
    "stored": "sealed store, for the hour",
    "side_effects": [
-    "CloudWatch charges GetMetricData by the number of metrics requested (see CloudWatch's public pricing); the Lambda tab asks for a few per refresh"
+    "CloudWatch charges GetMetricData by the number of metrics requested (see CloudWatch's public pricing); the Lambda tab asks for a few per refresh",
+    "The page reads metrics on a press, as Costs does, because each GetMetricData call is billed (security.aws.a)"
    ],
    "tabs": [
     "Lambda"
