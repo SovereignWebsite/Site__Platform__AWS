@@ -16,6 +16,7 @@ Check:  cfn-lint docs/iam/admin-site/admin-site.json && python3 -I docs/iam/chec
 Written by iam.aws.a, 1 Dec 2026.
 """
 import json, os, sys
+sys.dont_write_bytecode = True  # importing build_v3 must not leave a __pycache__ in the repository
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "roles"))
