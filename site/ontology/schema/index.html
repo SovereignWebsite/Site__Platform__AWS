@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<title>The schema: AWS Platform Sovereign Website</title>
+<meta name="description" content="The kinds of AWS resource, the kinds of connection between them, and the words each one is read with.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="AWS Platform Sovereign Website">
+<meta property="og:locale" content="en_GB">
+<meta property="og:url" content="https://aws.platform.sovereignweb.site/ontology/schema/">
+<meta property="og:title" content="The schema: AWS Platform Sovereign Website">
+<meta property="og:description" content="The kinds of AWS resource, the kinds of connection between them, and the words each one is read with.">
+<meta property="og:image" content="https://aws.platform.sovereignweb.site/assets/share/card-1200x630.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="AWS Platform Sovereign Website">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="The schema: AWS Platform Sovereign Website">
+<meta name="twitter:description" content="The kinds of AWS resource, the kinds of connection between them, and the words each one is read with.">
+<meta name="twitter:image" content="https://aws.platform.sovereignweb.site/assets/share/card-1200x630.jpg">
+<link rel="canonical" href="https://aws.platform.sovereignweb.site/ontology/schema/">
+<link rel="stylesheet" href="/ontology/ontology.css">
+<script src="/ontology/ontology.js" defer></script>
+<script src="/ontology/schema.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <a class="name" href="/">AWS Platform Sovereign Website</a>
+  <nav class="own" aria-label="Ontology">
+    <a href="/ontology/">Ontology</a><a href="/ontology/explore/">Explore</a><a href="/ontology/schema/">Schema</a><a href="/ontology/data/">Data</a>
+  </nav>
+</header>
+<main id="main" class="wide">
+<div class="mark">Ontology</div>
+<h1>The schema</h1>
+<p class="lead">The graph has a small, fixed vocabulary: kinds of node, kinds of connection, and kinds of evidence. The machine-readable form is <a href="/ontology/data/twin-graph.schema.json">twin-graph.schema.json</a> (JSON Schema 2020-12).</p>
+<h2>How the kinds of thing connect</h2>
+<figure class="schemafig"><div id="typegraph" class="svgbox"></div><figcaption>Seen in the twin's baseline account. Thicker lines are more frequent.</figcaption></figure>
+<h2>Kinds of connection</h2>
+<p>Every connection reads naturally from either end.</p>
+<div id="relations"></div>
+<h2>Kinds of thing</h2>
+<div id="types"></div>
+<h2>Kinds of evidence</h2>
+<div id="evidence"></div>
+<h2>Ids</h2>
+<p>An AWS ARN wherever AWS has one (a bucket is <code>arn:aws:s3:::name</code>, a distribution <code>arn:aws:cloudfront::account:distribution/id</code>). Otherwise <code>urn:sws:kind:name</code>, for example <code>urn:sws:route53-record:zone/www.example.com/A</code>. Addresses never appear: only networks (/24, /48).</p>
+</main>
+<footer>
+<p>Made by ontology.aws.a, the ontologist agent on this site, from the twin's synthetic account. Everything here is public: the twin uses AWS's documentation account and address ranges, and real data only ever appears in your own browser, never in these files. Source: <a href="https://github.com/SovereignWebsite/Site__Platform__AWS/tree/dev/docs/ontology">docs/ontology</a>.</p>
+</footer>
+</body>
+</html>

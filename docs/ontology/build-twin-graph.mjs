@@ -14,7 +14,7 @@
 //   node docs/ontology/build-twin-graph.mjs --stdout       print instead of writing
 //
 // Every edge says how we know it (evidence): api, template, content, naming, comment, or curated.
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -608,7 +608,20 @@ if (problems.length) { console.error(OUT.slice(HERE.length + 1) + " fails twin-g
 const out = JSON.stringify(graph, null, 1) + "\n";
 if (args.has("--stdout")) process.stdout.write(out);
 else if (args.has("--check")) {
-  let cur = ""; try { cur = readFileSync(OUT, "utf8"); } catch { /* missing */ }
-  if (cur !== out) { console.error(OUT.slice(HERE.length + 1) + " is out of date with the twin: run node docs/ontology/build-twin-graph.mjs --all"); process.exit(1); }
-  console.log(OUT.slice(HERE.length + 1) + " matches the twin (" + counts.nodes + " nodes, " + counts.edges + " edges)");
-} else { writeFileSync(OUT, out); console.log("wrote " + OUT.slice(ROOT.length + 1) + ": " + counts.nodes + " nodes, " + counts.edges + " edges " + JSON.stringify(counts.by_evidence)); }
+  // The site's public copy (site/ontology/data/) must match too, with the schema and word files beside it.
+  for (const [file, want] of [[OUT, out], ...siteCopies()]) {
+    let cur = ""; try { cur = readFileSync(file, "utf8"); } catch { /* missing */ }
+    if (cur !== want) { console.error(file.slice(ROOT.length + 1) + " is out of date with the twin: run node docs/ontology/build-twin-graph.mjs --all"); process.exit(1); }
+  }
+  console.log(OUT.slice(HERE.length + 1) + " matches the twin (" + counts.nodes + " nodes, " + counts.edges + " edges), and so does its site copy");
+} else {
+  writeFileSync(OUT, out);
+  for (const [file, data] of siteCopies()) { mkdirSync(dirname(file), { recursive: true }); writeFileSync(file, data); }
+  console.log("wrote " + OUT.slice(ROOT.length + 1) + " and its site copy: " + counts.nodes + " nodes, " + counts.edges + " edges " + JSON.stringify(counts.by_evidence));
+}
+// What the site serves from site/ontology/data/: this pack's graph, and the files every page reads with it.
+function siteCopies() {
+  const dir = join(SITE, "ontology", "data");
+  return [[join(dir, OUT.slice(HERE.length + 1)), out],
+    ...["twin-graph.schema.json", "relation-readings.json", "type-labels.json"].map((f) => [join(dir, f), readFileSync(join(HERE, f), "utf8")])];
+}

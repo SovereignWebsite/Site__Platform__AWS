@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<title>The map of every AWS resource: AWS Platform Sovereign Website</title>
+<meta name="description" content="How this site sees an AWS account: every resource, what it is connected to, how we know, and how far to trust it. Generated from the twin, public, and explorable.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="AWS Platform Sovereign Website">
+<meta property="og:locale" content="en_GB">
+<meta property="og:url" content="https://aws.platform.sovereignweb.site/ontology/">
+<meta property="og:title" content="The map of every AWS resource: AWS Platform Sovereign Website">
+<meta property="og:description" content="How this site sees an AWS account: every resource, what it is connected to, how we know, and how far to trust it. Generated from the twin, public, and explorable.">
+<meta property="og:image" content="https://aws.platform.sovereignweb.site/assets/share/card-1200x630.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="AWS Platform Sovereign Website">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="The map of every AWS resource: AWS Platform Sovereign Website">
+<meta name="twitter:description" content="How this site sees an AWS account: every resource, what it is connected to, how we know, and how far to trust it. Generated from the twin, public, and explorable.">
+<meta name="twitter:image" content="https://aws.platform.sovereignweb.site/assets/share/card-1200x630.jpg">
+<link rel="canonical" href="https://aws.platform.sovereignweb.site/ontology/">
+<link rel="stylesheet" href="/ontology/ontology.css">
+<script src="/ontology/ontology.js" defer></script>
+<script src="/ontology/overview.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <a class="name" href="/">AWS Platform Sovereign Website</a>
+  <nav class="own" aria-label="Ontology">
+    <a href="/ontology/">Ontology</a><a href="/ontology/explore/">Explore</a><a href="/ontology/schema/">Schema</a><a href="/ontology/data/">Data</a>
+  </nav>
+</header>
+<main id="main" class="wide">
+<div class="mark">Ontology</div>
+<h1>The map of every AWS resource</h1>
+<p class="lead">An AWS account is thousands of things that point at each other: buckets, functions, roles, stacks, domain names, logs. This section is the map. Every resource is a dot, every connection a line, and every line says how we know it and how far to trust it.</p>
+<div class="stats" id="stats" aria-live="polite"></div>
+<div class="cards">
+<a class="card" href="/ontology/explore/"><strong>Explore the graph</strong><span>Every resource in the twin's account, by altitude, with what it is connected to.</span></a>
+<a class="card" href="/ontology/schema/"><strong>The schema</strong><span>The kinds of thing, the kinds of connection, and how they fit together.</span></a>
+<a class="card" href="/ontology/data/"><strong>The data</strong><span>Every file behind these pages, open to read and reuse.</span></a>
+</div>
+<h2>Altitudes: from atoms to business</h2>
+<p>The same account seen at six heights. Higher things are made of lower ones.</p>
+<ol class="alts">
+<li><b>A0 atoms</b> fields and values: an address network, a key, a name.</li>
+<li><b>A1 cells</b> events and objects: one log file, one CloudTrail record.</li>
+<li><b>A2 molecules</b> resources: a bucket, a function, a stack, a domain record.</li>
+<li><b>A3 organs</b> systems: the demo site, a vault.</li>
+<li><b>A4 people</b> who acts: roles, visitors, a scanner.</li>
+<li><b>A5 civilisation</b> business functions: "a visitor reads a vault's files".</li>
+</ol>
+<h2>Trust: what AWS said, apart from what files claim</h2>
+<ul class="trust">
+<li><span class="dot verified" aria-hidden="true"></span><b>Verified</b> AWS answered it (an API call), or the stack AWS deployed says so.</li>
+<li><span class="dot claimed" aria-hidden="true"></span><b>Claimed</b> read from a file, a name or a comment. Anyone who can write the file can write it, so it can raise a question but never drive a change.</li>
+<li><span class="dot curated" aria-hidden="true"></span><b>Curated</b> the ontologist says so, and marks it.</li>
+</ul>
+<h2>Where the data comes from</h2>
+<p>From the twin: a synthetic AWS account that answers the same calls AWS does, so the whole site works without a real account. The graph builder asks the twin the questions this site asks AWS (S3, IAM, CloudFormation, CloudFront, Route 53, Lambda, Firehose, CloudTrail) and writes what it learns. With a real account, the same graph is built in your browser and stays there.</p>
+<h2>The schema at a glance</h2>
+<p>Which kinds of thing connect to which, in the twin's account today. Thicker lines are more frequent.</p>
+<figure class="schemafig"><div id="typegraph" class="svgbox"></div><figcaption>Node types by altitude; lines are relations seen between them.</figcaption></figure>
+</main>
+<footer>
+<p>Made by ontology.aws.a, the ontologist agent on this site, from the twin's synthetic account. Everything here is public: the twin uses AWS's documentation account and address ranges, and real data only ever appears in your own browser, never in these files. Source: <a href="https://github.com/SovereignWebsite/Site__Platform__AWS/tree/dev/docs/ontology">docs/ontology</a>.</p>
+</footer>
+</body>
+</html>

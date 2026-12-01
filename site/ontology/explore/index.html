@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Explore the resource graph: AWS Platform Sovereign Website</title>
+<meta name="description" content="Every resource in the twin's AWS account and what it is connected to, by altitude and trust, with how each connection is known.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="AWS Platform Sovereign Website">
+<meta property="og:locale" content="en_GB">
+<meta property="og:url" content="https://aws.platform.sovereignweb.site/ontology/explore/">
+<meta property="og:title" content="Explore the resource graph: AWS Platform Sovereign Website">
+<meta property="og:description" content="Every resource in the twin's AWS account and what it is connected to, by altitude and trust, with how each connection is known.">
+<meta property="og:image" content="https://aws.platform.sovereignweb.site/assets/share/card-1200x630.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="AWS Platform Sovereign Website">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Explore the resource graph: AWS Platform Sovereign Website">
+<meta name="twitter:description" content="Every resource in the twin's AWS account and what it is connected to, by altitude and trust, with how each connection is known.">
+<meta name="twitter:image" content="https://aws.platform.sovereignweb.site/assets/share/card-1200x630.jpg">
+<link rel="canonical" href="https://aws.platform.sovereignweb.site/ontology/explore/">
+<link rel="stylesheet" href="/ontology/ontology.css">
+<script src="/ontology/ontology.js" defer></script>
+<script src="/ontology/explore.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <a class="name" href="/">AWS Platform Sovereign Website</a>
+  <nav class="own" aria-label="Ontology">
+    <a href="/ontology/">Ontology</a><a href="/ontology/explore/">Explore</a><a href="/ontology/schema/">Schema</a><a href="/ontology/data/">Data</a>
+  </nav>
+</header>
+<main id="main" class="wide">
+<div class="mark">Ontology</div>
+<h1>Explore the resource graph</h1>
+<p class="lead">Pick a resource to see what it is connected to and how we know. Rows are altitudes; colour is trust.</p>
+<form class="filters" id="filters" aria-label="Filters">
+<label>Scenario <select id="pack"><option value="twin-graph.json">Baseline</option><option value="twin-graph.attack.json">Attack</option><option value="twin-graph.surge.json">Surge</option></select></label>
+<fieldset><legend>Trust</legend>
+<label><input type="checkbox" name="trust" value="verified" checked> Verified</label>
+<label><input type="checkbox" name="trust" value="claimed" checked> Claimed</label>
+<label><input type="checkbox" name="trust" value="curated" checked> Curated</label></fieldset>
+<label>Find <input type="search" id="find" placeholder="bucket, role, www..." autocomplete="off"></label>
+</form>
+<div class="explore">
+<div id="graph" class="svgbox tall" role="region" aria-label="Resource graph"></div>
+<aside id="panel" class="panel" aria-live="polite"><p>Select a resource in the graph or the list.</p></aside>
+</div>
+<h2>Every resource</h2>
+<div id="list" class="nodelist"></div>
+</main>
+<footer>
+<p>Made by ontology.aws.a, the ontologist agent on this site, from the twin's synthetic account. Everything here is public: the twin uses AWS's documentation account and address ranges, and real data only ever appears in your own browser, never in these files. Source: <a href="https://github.com/SovereignWebsite/Site__Platform__AWS/tree/dev/docs/ontology">docs/ontology</a>.</p>
+</footer>
+</body>
+</html>
