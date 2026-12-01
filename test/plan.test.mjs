@@ -55,3 +55,26 @@ console.log("OK (plan same template)");
 // IAM reads a list of one back as the bare value: the same policy.
 if (!ctx.Plans.same({ a: ["x"] }, { a: "x" }) || ctx.Plans.same({ a: ["x", "y"] }, { a: "x" })) fail("same list-of-one");
 console.log("OK (plan same, IAM list of one)");
+
+// The narrower change-set refusal (security.aws.a, 2b.3).
+{
+  const R = (t, c) => ctx.Plans.refuseChangeSet(t, c);
+  const role = (logicalId, details, extra) => Object.assign({ action: "Modify", logicalId, physicalId: logicalId === "PlatformRead" ? "sws-aws-platform-read" : "sws-aws-platform-change", type: "AWS::IAM::Role", replacement: "False", details }, extra || {});
+  const prop = (name) => ({ attribute: "Properties", name });
+  if (R("Resources: {}", [role("PlatformRead", [prop("Description")]), role("PlatformChange", [{ attribute: "Tags" }])]).length) fail("refused a description or tag change");
+  if (R("Resources: {}", [{ action: "Add", logicalId: "Bucket", type: "AWS::S3::Bucket" }]).length) fail("refused a non-IAM change");
+  for (const n of ["Policies", "AssumeRolePolicyDocument", "ManagedPolicyArns", "PermissionsBoundary"]) {
+    if (R("", [role("PlatformChange", [prop(n)])]).length !== 1) fail("allowed a change to " + n);
+    if (R("", [role("x", [prop(n)], { physicalId: "sws-aws-platform-read" })]).length !== 1) fail("missed the role by physical id: " + n);
+  }
+  if (!R("", [role("PlatformRead", [])]).length) fail("allowed a modification without details");
+  if (!R("", [role("PlatformRead", [prop("Description")], { replacement: "Conditional" })]).length) fail("allowed a replacement");
+  if (!R("", [role("PlatformRead", [prop(undefined)])]).length) fail("allowed an unnamed property");
+  if (!R("", [{ action: "Remove", logicalId: "PlatformChange", physicalId: "sws-aws-platform-change", type: "AWS::IAM::Role" }]).length) fail("allowed removing a role");
+  if (!R("", [{ action: "Add", logicalId: "Extra", type: "AWS::IAM::Policy" }]).length) fail("allowed an IAM policy from outside the roles");
+  if (!R("", [{ action: "Add", logicalId: "Hook", type: "Custom::Thing" }]).length) fail("allowed a custom resource");
+  if (!R("Transform: AWS::Serverless-2016-10-31\nResources: {}", []).length) fail("allowed a YAML Transform");
+  if (!R("{\"Transform\": \"X\", \"Resources\": {}}", []).length) fail("allowed a JSON Transform");
+  if (!R("Resources:\n  X:\n    Type: AWS::CloudFormation::CustomResource\n", []).length) fail("allowed a custom resource in the template");
+  console.log("OK (narrower change-set refusal)");
+}

@@ -105,5 +105,34 @@
     return norm(a) === norm(b);
   }
 
-  root.Plans = { apply: apply, same: same, lineDiff: lineDiff, corsPlan: corsPlan, sameTemplate: sameTemplate };
+  // The narrower change-set refusal (security.aws.a, controls for option A, 2b.3): until template v3.1 is in, the
+  // page never executes a change set on sws-aws-platform that changes either v2.2 role's policies, trust, managed
+  // policies or boundary, or that carries a Transform or a custom resource. Fails closed: a change to any other IAM
+  // resource (a policy could name the roles from outside them), a role added, removed or replaced, or a role
+  // modification AWS did not detail, is refused too. changes: [{ action, logicalId, physicalId, type, replacement,
+  // details: [{ attribute, name }] }] from DescribeChangeSet. Returns the reasons; none means it may be offered.
+  var V22_ROLES = { "sws-aws-platform-read": 1, "sws-aws-platform-change": 1, PlatformRead: 1, PlatformChange: 1 };
+  var GUARDED = { Policies: 1, AssumeRolePolicyDocument: 1, ManagedPolicyArns: 1, PermissionsBoundary: 1 };
+  function refuseChangeSet(template, changes) {
+    var why = [], t = String(template || "");
+    if (/^Transform\s*:/m.test(t) || /"Transform"\s*:/.test(t)) why.push("the template has a Transform (a macro rewrites it before AWS runs it)");
+    if (/AWS::CloudFormation::(CustomResource|Macro)|Custom::|AWS::Serverless::/.test(t)) why.push("the template has a custom resource or macro");
+    (changes || []).forEach(function (c) {
+      var type = String(c.type || ""), name = c.logicalId + " (" + type + ")";
+      if (/^Custom::|^AWS::CloudFormation::(CustomResource|Macro)$/.test(type)) { why.push(name + " is a custom resource"); return; }
+      if (!/^AWS::IAM::/.test(type)) return;
+      var platform = type === "AWS::IAM::Role" && (V22_ROLES[c.logicalId] || V22_ROLES[c.physicalId]);
+      if (!platform) { why.push(name + ": " + (c.action || "a change") + " to an IAM resource"); return; }
+      if (c.action !== "Modify") { why.push(name + ": " + (c.action || "an unknown action") + " of a platform role"); return; }
+      if (c.replacement && c.replacement !== "False") { why.push(name + ": replaced (replacement " + c.replacement + ")"); return; }
+      var d = c.details || [];
+      if (!d.length) { why.push(name + ": AWS did not say what changes"); return; }
+      d.forEach(function (x) {
+        if (x.attribute === "Properties" && (!x.name || GUARDED[x.name])) why.push(name + ": changes " + (x.name || "an unnamed property"));
+      });
+    });
+    return why;
+  }
+
+  root.Plans = { apply: apply, same: same, lineDiff: lineDiff, corsPlan: corsPlan, sameTemplate: sameTemplate, refuseChangeSet: refuseChangeSet };
 })(typeof window !== "undefined" ? window : globalThis);
