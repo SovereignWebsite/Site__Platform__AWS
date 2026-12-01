@@ -1,5 +1,7 @@
 # Over-privilege rules v1.1, for Desk
 
+As data for the design 13 engine: docs/iam/rules.json (1 Dec 2026). Where the two differ, the JSON is right.
+
 iam.aws.a, 23 Nov 2026 ~20:55 UTC, for ux.aws.a's design 08 (Desk console, land/ux.aws.a 243d735, section 7). The first rules Desk may show. Each has an evidence level and the reads it needs; Desk shows nothing for a rule whose reads it does not have.
 
 ## Evidence levels
