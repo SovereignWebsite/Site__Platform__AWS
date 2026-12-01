@@ -28,7 +28,8 @@ const fail = (m) => { throw new Error(m); };
   if (await pg.isVisible("#add-account")) fail("add-account form shown in the twin");
   await pg.click("#tab-accounts");
   // the account: set up already and read on entry; no CloudFormation steps, no sign out or forget in the twin
-  await pg.waitForSelector("text=Cost this month so far (synthetic)");
+  // The twin runs template v3.1 (its default edition): the account is read with See costs, a v3.1 role.
+  await pg.waitForSelector("#accounts >> text=v3.1 (small roles)");
   if (!(await pg.textContent("#accounts .badge")).includes("set up")) fail("twin account not set up");
   if ((await pg.textContent("#accounts")).includes("Open CloudFormation")) fail("CloudFormation steps shown in the twin");
   if (!(await pg.isHidden("#sign-out")) || !(await pg.isHidden("#forget-device"))) fail("sign out or forget shown in the twin");
@@ -37,15 +38,24 @@ const fail = (m) => { throw new Error(m); };
   await pg.focus("#tab-accounts"); await pg.keyboard.press("ArrowRight");
   if ((await pg.evaluate(() => document.activeElement.id)) !== "tab-s3" || (await pg.getAttribute("#tab-s3", "aria-selected")) !== "true") fail("arrow key on tabs");
   if ((await pg.getAttribute("#tab-accounts", "tabindex")) !== "-1") fail("roving tabindex");
-  if (!(await pg.textContent("#accounts")).includes("sws-aws-platform-read")) fail("twin read role");
-  // plans: the add is done, the removal and the stack update wait
+  if (!(await pg.textContent("#accounts")).includes("sws-aws-platform-read-billing")) fail("twin read role");
+  // plans in v3.1: the three plans were written for v2.2's change role, which v3.1 removes: not possible here.
   await pg.click("#tab-plans");
   if (await pg.isHidden("#plans-twin-note")) fail("no twin note on the plans");
+  await pg.waitForFunction(() => [...document.querySelectorAll("#plans .badge, #plans-done .badge")].filter((b) => b.textContent === "Not possible yet").length === 3);
+  // plans in v2.2 (?roles=v2.2, before the apply): the add is done, the removal and the stack update wait.
+  await pg.goto(pg.url().split("?")[0] + "?twin&roles=v2.2");
+  await pg.waitForSelector("#step1-done:not([hidden])");
+  await pg.click("#tab-plans");
   await pg.waitForFunction(() => document.querySelectorAll("#plans .badge.warn").length === 2 && document.querySelectorAll("#plans-done .badge.ok").length === 1);
   await pg.click('li[data-plan="2026-11-23__iac-dns-trust-remove-factory"] button:has-text("Show the plan")');
   await pg.click('li[data-plan="2026-11-23__iac-dns-trust-remove-factory"] button.approve');
   await pg.waitForSelector("text=Applied and checked");
   await pg.waitForFunction(() => document.querySelectorAll("#plans-done .badge.ok").length === 2);
+  await pg.click("#tab-accounts");
+  await pg.waitForSelector("#accounts >> text=v2.2 (read and change)");
+  await pg.goto(pg.url().split("?")[0] + "?twin");
+  await pg.waitForSelector("#step1-done:not([hidden])");
   // S3
   await pg.click("#tab-s3");
   await pg.waitForSelector("#s3-buckets button:has-text('demo.static.example')"); // listed on entry

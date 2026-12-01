@@ -83,11 +83,20 @@
       <div class="small">Google account ID <code id="sub" data-mask></code> <span id="restored" class="badge" hidden>restored from the sealed store</span></div>
     </div>
     <div class="identity-actions">
+      <details id="wallet" class="wallet" hidden>
+        <summary id="wallet-summary">Roles 0</summary>
+        <div class="wallet-panel">
+          <div class="row wallet-head"><h3>Roles this page holds now</h3><button type="button" id="wallet-close" class="quiet">Close</button></div>
+          <div id="wallet-body"></div>
+          <p id="wallet-status" class="status" role="status"></p>
+        </div>
+      </details>
       <button type="button" id="screenshot-toggle" class="quiet" aria-pressed="false">Screenshot mode</button>
       <button type="button" id="sign-out" class="quiet">Sign out</button>
       <button type="button" id="forget-device" class="quiet">Forget this device</button>
     </div>
   </div>
+  <div id="wallet-change" class="warning wallet-change" role="status" hidden></div>
   <div id="screenshot-bar" class="warning shot-bar" hidden>
     <span>Screenshot mode: AWS account IDs, email addresses, your Google account ID and costs are hidden.</span>
     <label><input type="checkbox" id="screenshot-names"> Also blur bucket and file names</label>
@@ -116,7 +125,7 @@
     <h3>Start here: connect your first AWS account</h3>
     <ol>
       <li><strong>Add it below</strong>: a name for you, and its 12-digit account ID (top right of the AWS console).</li>
-      <li><strong>Set it up once</strong>: download its template and create one CloudFormation stack in that account. It makes two roles that trust only your Google account through this site; no AWS key is made.</li>
+      <li><strong>Set it up once</strong>: download its template and create one CloudFormation stack in that account. It makes roles that trust only your Google account through this site; no AWS key is made.</li>
       <li><strong>Read it</strong>: press the account's Read button. From then on S3, Costs, Stacks, IAM and the other tabs work on it.</li>
     </ol>
     <p class="small">No AWS account to hand, or want to look first? <button type="button" id="first-steps-twin" class="linkish">Try everything on the twin</button>: a synthetic AWS in this page, nothing real touched.</p>
@@ -131,7 +140,7 @@
       <button type="submit">Add</button>
     </div>
     <p id="add-status" class="status"></p>
-    <p class="small">A new account is set up once with CloudFormation: two roles, <strong>sws-aws-platform-read</strong> and <strong>sws-aws-platform-change</strong>, trusting only your Google account through this site (<a href="cloudformation/bootstrap.yaml">the template</a>).</p>
+    <p class="small">A new account is set up once with CloudFormation: two roles, <strong>sws-aws-platform-read</strong> and <strong>sws-aws-platform-change</strong>, trusting only your Google account through this site (<a href="cloudformation/bootstrap.yaml">template v2.2</a>). Template v3.1 replaces them with one small role per job, each with its own boundary (<a href="/iam/">how we think about IAM</a>); this page uses whichever the account has, and the Roles button shows what it holds.</p>
   </form>
   <details class="card move-card">
     <summary>Use these accounts in another browser</summary>
@@ -145,7 +154,7 @@
 </section>
 
 <section class="panel" id="step4" data-panel="s3" role="tabpanel" aria-labelledby="tab-s3" hidden>
-  <div class="panel-head"><h2>S3 browser</h2><p class="small">Buckets, folders and files with the read role; JSON shown formatted. The first time you open a bucket, the page shows a plan to let it answer this site.</p></div>
+  <div class="panel-head"><h2>S3 browser</h2><p class="small">Buckets and folders with List buckets and files; a file is opened with Open files in S3, for that bucket only. JSON shown formatted. The first time you open a bucket, the page shows a plan to let it answer this site.</p></div>
   <div class="toolbar">
     <select id="s3-account" aria-label="Account"></select>
     <button type="button" id="s3-list-buckets">List buckets</button>
@@ -167,7 +176,7 @@
 </section>
 
 <section class="panel console" id="console-costs" data-panel="costs" role="tabpanel" aria-labelledby="tab-costs" hidden>
-  <div class="panel-head"><h2>Costs</h2><p class="small">This month so far, by service and by region, the last 30 days, the forecast to the month end and your budgets. Read with the read role (Cost Explorer and Budgets). Reads only.</p></div>
+  <div class="panel-head"><h2>Costs</h2><p class="small">This month so far, by service and by region, the last 30 days, the forecast to the month end and your budgets. Read with See costs (Cost Explorer and Budgets). Reads only.</p></div>
   <div class="row console-controls"></div>
   <p class="status" role="status"></p>
   <div class="console-body"></div>
@@ -237,10 +246,13 @@ A sovereign website, made with the <a href="https://sovereignwebsite.org/">open 
 </main>
 <script src="config.js"></script>
 <script src="sealed-store.js"></script>
+<script src="twin-roles.js"></script>
 <script src="twin.js"></script>
 <script src="transport.js"></script>
 <script src="sigv4.js"></script>
 <script src="plan.js"></script>
+<script src="roles-data.js"></script>
+<script src="roles.js"></script>
 <script src="app.js"></script>
 <script src="zip.js"></script>
 <script src="highlight.js"></script>
@@ -263,5 +275,6 @@ A sovereign website, made with the <a href="https://sovereignwebsite.org/">open 
 <script src="consoles.js"></script>
 <script src="feedback.js"></script>
 <script src="mask.js"></script>
+<script src="wallet.js"></script>
 </body>
 </html>

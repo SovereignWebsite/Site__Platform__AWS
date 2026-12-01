@@ -33,9 +33,13 @@
     return "https://" + bucket + ".s3." + region + ".amazonaws.com" + path + (query || "");
   }
   function s3get(c, url, region, extra) {
-    return SigV4.sign({ method: "GET", url: url, headers: extra || {}, body: "" }, c, region, "s3").then(function (h) { return AwsTransport.fetch(url, { headers: h }); });
+    return SigV4.sign({ method: "GET", url: url, headers: extra || {}, body: "" }, c, region, "s3").then(function (h) { return AwsTransport.fetch(url, { headers: h }); })
+      .then(function (r) { return P.checkStale(c, r); });
   }
-  function read() { return P.assume(state.acct, "sws-aws-platform-read"); }
+  // Listing reads with List buckets and files (a look role, picked up without asking). Opening a file needs Open files
+  // in S3, look-sensitive: got when a file is opened, for this tab only, limited to the one bucket (design 12).
+  function read() { return P.assume(state.acct, "read-s3-list"); }
+  function readObj() { return P.assume(state.acct, "read-s3-objects", { tab: "s3", values: { bucket: state.bucket } }); }
 
   // ---- the address: #/s3/<bucket>/<folder or file> ----
   // Reload, Back and a shared link keep the place. The account is never in the address (its ID stays on the device).
@@ -171,10 +175,14 @@
     box.appendChild(P.diffView(now, after, P.jsonLine));
     box.appendChild(P.el("details", { class: "full" }, [P.el("summary", { text: "All the CORS rules, now and after" }),
       P.el("h4", { text: "Now" }), P.el("pre", { text: now || "(none)" }), P.el("h4", { text: "After you approve" }), P.el("pre", { text: after })]));
+    // Runs as Let a bucket answer this site, for this one plan (session plan-<id>-s1), limited to this bucket's CORS rule.
+    var pid = Roles.newPlanId(), role = { id: "s3-set-cors", values: { bucket: name } }, m = Roles.mark(role.id);
+    box.appendChild(P.el("p", { class: "small role-line" }, [P.el("span", { class: "role-mark role-" + m.level, text: "(" + m.mark + ") " + m.word }),
+      document.createTextNode(" Executes as " + Roles.label(role.id) + ", " + Roles.words(role.id, role.values) + ". Approve gets it for this one plan (900 s, session plan-" + pid + "-s1) and drops it when the plan ends.")]));
     var go = P.el("button", { type: "button", class: "approve", text: "Approve and add the rule to " + name });
     go.onclick = function () {
-      go.disabled = true; P.say(st, "Asking Cloud Control to add the rule...");
-      P.assume(state.acct, "sws-aws-platform-change").then(function (c) {
+      go.disabled = true; P.say(st, "Getting " + Roles.label(role.id) + " for this plan, then asking Cloud Control to add the rule...");
+      P.assume(state.acct, role.id, { plan: pid, step: 1, values: role.values }).then(function (c) {
         var r = state.bucketRegion;
         return cc(c, "UpdateResource", { TypeName: "AWS::S3::Bucket", Identifier: name, PatchDocument: JSON.stringify(plan.patch) }, r).then(function (j) {
           var token = j.ProgressEvent.RequestToken;
@@ -187,8 +195,8 @@
           }
           return poll(0);
         });
-      }).then(function () { if (state.bucket !== name) return; P.say($("s3-status"), "Applied: " + name + " now answers this site.", "ok"); return openBucket(name); })
-        .catch(function (e) { go.disabled = false; P.say(st, e.message, "bad"); });
+      }).then(function () { var gone = P.dropPlan(pid); if (state.bucket !== name) return; P.say($("s3-status"), "Applied: " + name + " now answers this site." + gone, "ok"); return openBucket(name); })
+        .catch(function (e) { P.say(st, "Failed: " + e.message + "." + P.dropPlan(pid), "bad"); go.disabled = false; });
     };
     box.appendChild(go); box.appendChild(st);
     P.say(st, "This is the plan. Nothing has changed yet.");
@@ -413,7 +421,8 @@
     // The account is taken once, at the click: every read is signed with its read role, and the summary stops if
     // another account is chosen meanwhile (security.aws.a: the other account's role against this account's bucket).
     var acct = state.acct;
-    function readAs() { return P.assume(acct, "sws-aws-platform-read"); }
+    function readAs() { return P.assume(acct, "read-s3-list"); }
+    function readObjAs() { return P.assume(acct, "read-s3-objects", { tab: "s3", values: { bucket: b } }); }
     function sameAcct() { return !!state.acct && !!acct && state.acct.id === acct.id; }
     function same() { return my === state.file && sameAcct(); }
     box.textContent = ""; state.key = ""; go(b, prefix);
@@ -453,7 +462,7 @@
         if (!(sizes[key] <= SUM_FILE)) return Promise.reject(new Error("larger than " + human(SUM_FILE) + "; not read"));
         if (fetched + sizes[key] > SUM_TOTAL) return Promise.reject(new Error("past " + human(SUM_TOTAL) + " read in all; not read"));
         fetched += sizes[key];
-        return readAs().then(function (c) { return s3get(c, bucketUrl(b, region, "", key), region); }).then(function (r) {
+        return readObjAs().then(function (c) { return s3get(c, bucketUrl(b, region, "", key), region); }).then(function (r) {
           if (!r.ok) throw new Error("S3 answered " + r.status);
           return r.arrayBuffer();
         }).then(function (ab) { return new Uint8Array(ab); });
@@ -764,7 +773,7 @@
     if (window.Zip && Zip.isZip(key) && size > 22) return openZip(key, size, name, box, st, current);
     if (size > LIMITS.show) return openPreview(key, size, name, box, st, current);
     P.say(st, "Opening " + key + (size >= 0 ? " (" + human(size) + ")" : "") + "...");
-    read().then(function (c) { return s3get(c, bucketUrl(state.bucket, state.bucketRegion, "", key), state.bucketRegion); }).then(function (r) {
+    readObj().then(function (c) { return s3get(c, bucketUrl(state.bucket, state.bucketRegion, "", key), state.bucketRegion); }).then(function (r) {
       if (!current()) return;
       if (!r.ok) return r.text().then(function (t) { throw P.awsError(new DOMParser().parseFromString(t, "text/xml"), r.status); });
       var type = (r.headers.get("content-type") || "").split(";")[0];
@@ -891,7 +900,7 @@
     var dl = P.el("button", { type: "button", text: "Download (" + human(size) + ")" });
     dl.onclick = function () {
       dl.disabled = true; P.say(st, "Downloading " + name + " (" + human(size) + ")...");
-      read().then(function (c) { return s3get(c, url, region); }).then(function (r) {
+      readObj().then(function (c) { return s3get(c, url, region); }).then(function (r) {
         if (!r.ok) return r.text().then(function (t) { throw P.awsError(new DOMParser().parseFromString(t, "text/xml"), r.status); });
         return r.blob();
       }).then(function (b) {
@@ -906,7 +915,7 @@
     box.appendChild(P.el("p", { class: "row" }, [downloadWhole(url, region, name, size, st), P.el("span", { class: "small", text: human(size) })]));
     if (IMAGE[ext]) return P.say(st, name + ": too large to show here (" + human(size) + "); use Download.", "ok");
     P.say(st, "Reading the first " + human(n) + " of " + name + " (" + human(size) + ")...");
-    read().then(function (c) { return s3get(c, url, region, { Range: "bytes=0-" + (n - 1) }); }).then(function (r) {
+    readObj().then(function (c) { return s3get(c, url, region, { Range: "bytes=0-" + (n - 1) }); }).then(function (r) {
       if (!current()) return;
       if (r.status !== 206 && r.status !== 200) return r.text().then(function (t) { throw P.awsError(new DOMParser().parseFromString(t, "text/xml"), r.status); });
       var type = (r.headers.get("content-type") || "").split(";")[0];
@@ -932,7 +941,7 @@
     var url = bucketUrl(state.bucket, state.bucketRegion, "", key), region = state.bucketRegion, got = 0;
     function fetchRange(a, b) {
       got += b - a + 1;
-      return read().then(function (c) { return s3get(c, url, region, { Range: "bytes=" + a + "-" + b }); }).then(function (r) {
+      return readObj().then(function (c) { return s3get(c, url, region, { Range: "bytes=" + a + "-" + b }); }).then(function (r) {
         if (r.status !== 206 && r.status !== 200) return r.text().then(function (t) { throw P.awsError(new DOMParser().parseFromString(t, "text/xml"), r.status); });
         return r.arrayBuffer();
       });
@@ -940,7 +949,7 @@
     var dl = P.el("button", { type: "button", text: "Download the zip (" + human(size) + ")" });
     dl.onclick = function () {
       dl.disabled = true; P.say(st, "Downloading " + name + "...");
-      read().then(function (c) { return s3get(c, url, region); }).then(function (r) { return r.blob(); }).then(function (b) {
+      readObj().then(function (c) { return s3get(c, url, region); }).then(function (r) { return r.blob(); }).then(function (b) {
         var a = downloadLink(name, b); document.body.appendChild(a); a.click(); a.remove(); dl.disabled = false; P.say(st, name + " downloaded.", "ok");
       }).catch(function (e) { dl.disabled = false; P.say(st, e.message, "bad"); });
     };

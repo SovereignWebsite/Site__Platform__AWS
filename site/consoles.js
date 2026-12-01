@@ -23,11 +23,16 @@
 
   // ---- one send for every API ----
   function account(sel) { var id = sel && sel.value; return P.accounts().filter(function (a) { return a.id === id; })[0] || P.accounts()[0]; }
-  function sender(acct, role) {
+  // Every send names its role (a catalogue id in roles.js): template v3.1's small role, or v2.2's read or change.
+  function sender(acct, role, opts) {
+    if (!role) throw new Error("A send must name its role.");
     return function (req) {
-      return P.assume(acct, role || "sws-aws-platform-read").then(function (c) {
+      var held;
+      return P.assume(acct, role, opts).then(function (c) {
+        held = c;
         return SigV4.sign({ method: req.method, url: req.url, headers: req.headers || {}, body: req.body || "" }, c, req.region, req.service);
-      }).then(function (h) { return AwsTransport.fetch(req.url, { method: req.method, headers: h, body: req.body || undefined }); });
+      }).then(function (h) { return AwsTransport.fetch(req.url, { method: req.method, headers: h, body: req.body || undefined }); })
+        .then(function (r) { return P.checkStale(held, r); });
     };
   }
   function drain(page, max) { return ApiAll(page, { maxItems: max || 500, maxPages: 20 }); }
@@ -71,7 +76,7 @@
     };
     box.appendChild(el("div", { class: "card twin-only" }, [
       el("p", { text: names + ": not read from live AWS yet. Whether " + names + " answers this site from a browser has not been checked; until it is, this view runs in the twin (synthetic data) only." }),
-      el("p", { class: "small", text: "The check makes one read call to each of Route 53, Lambda, Firehose, CloudWatch Logs, CloudFront and CloudTrail with the read role (listing at most one item each). It changes nothing in AWS." }),
+      el("p", { class: "small", text: "The check makes one read call to each of Route 53, Lambda, Firehose, CloudWatch Logs, CloudFront and CloudTrail, each with the role its tab reads with (listing at most one item each). It changes nothing in AWS." }),
       el("div", { class: "row" }, [check, go]), out]));
   }
   var PROBES = {
@@ -83,15 +88,16 @@
     cloudtrail: function (send, acct, region) { return CloudTrailApi(send).events(region, { max: 1 }); }
   };
   // Runs every probe, shows each result, and keeps what it learnt. Resolves when all have answered or failed.
+  var PROBE_ROLE = { route53: "read-dns", lambda: "read-lambda", firehose: "read-lambda", logs: "read-logs", cloudfront: "read-cloudfront", cloudtrail: "read-activity" };
   function corsCheck(acct, region, out) {
     out.textContent = ""; if (!acct) { out.appendChild(note("Add an account first (Accounts tab).")); return Promise.resolve(); }
-    var send = sender(acct), rows = [];
+    var rows = [];
     var tb = el("tbody", {});
     out.appendChild(el("div", { class: "s3-wrap" }, [el("table", { class: "s3-table" }, [el("thead", {}, [el("tr", {}, [el("th", { text: "Service" }), el("th", { text: "Answers this site?" }), el("th", { text: "What AWS said" })])]), tb])]));
     return Promise.all(Object.keys(PROBES).map(function (s) {
       var cell = el("td", { text: "checking..." }), said = el("td", { text: "" });
       tb.appendChild(el("tr", {}, [el("td", { text: NAMES[s] }), cell, said]));
-      return Promise.resolve().then(function () { return PROBES[s](send, acct, region); }).then(function () {
+      return Promise.resolve().then(function () { return PROBES[s](sender(acct, PROBE_ROLE[s]), acct, region); }).then(function () {
         return { answers: true, said: "answered (" + region + ")" };
       }, function (e) {
         var m = (e && e.message) || String(e);
@@ -118,8 +124,15 @@
     var extra = opts.controls ? opts.controls() : [];
     var load = el("button", { type: "button", text: opts.button || "Load" });
     head.textContent = ""; head.appendChild(sel); if (reg) head.appendChild(reg); extra.forEach(function (x) { head.appendChild(x); }); head.appendChild(load);
-    head.appendChild(el("span", { class: "badge " + (TWIN ? "" : "ok"), text: TWIN ? "twin: synthetic data" : "live AWS, read role" }));
-    var f = { sec: sec, sel: sel, reg: reg, load: load, st: st, body: body, loaded: false, gen: 0 };
+    head.appendChild(el("span", { class: "badge " + (TWIN ? "" : "ok"), text: TWIN ? "twin: synthetic data" : "live AWS" }));
+    // Each tab says which role it reads with (design 12 section 4). A look-sensitive role is got on a press, for
+    // this tab only, and its side effects are said first; a look role is picked up without asking.
+    var r = Roles.get(opts.role) || {}, m = Roles.mark(opts.role), sensitive = m.level === "look-sensitive";
+    var line = el("p", { class: "small role-line", "data-role": opts.role }, [el("span", { class: "role-mark role-" + m.level, text: "(" + m.mark + ") " + m.word }),
+      document.createTextNode(sensitive ? " This tab needs " + r.name + ", which " + String((r.side_effects || [""])[0]).replace(/^./, function (x) { return x.toLowerCase(); }) + ". " + load.textContent + " gets it, for this tab only (900 s, never kept after a reload)."
+        : " Reads with " + r.name + (opts.roleNote ? ". " + opts.roleNote : ".") + (opts.also ? " Also " + opts.also + "." : ""))]);
+    if (head.nextSibling) head.parentNode.insertBefore(line, head.nextSibling); else head.parentNode.appendChild(line);
+    var f = { sec: sec, sel: sel, reg: reg, load: load, st: st, body: body, loaded: false, gen: 0, role: opts.role, tab: opts.tab, sensitive: sensitive };
     f.fill = function () {
       var keep = sel.value; sel.textContent = "";
       P.accounts().forEach(function (a) { sel.appendChild(el("option", { value: a.id, text: a.label })); });
@@ -130,7 +143,7 @@
       var my = ++f.gen; body.textContent = ""; P.say(st, "Reading...");
       var acct = account(sel); if (!acct) return P.say(st, "Add an account first (Accounts tab).", "bad");
       f.loaded = true;
-      Promise.resolve(opts.show(f, acct, sender(acct), reg ? reg.value : "us-east-1", function () { return my === f.gen; }))
+      Promise.resolve(opts.show(f, acct, sender(acct, opts.role, sensitive ? { tab: opts.tab } : undefined), reg ? reg.value : "us-east-1", function () { return my === f.gen; }))
         .then(function (msg) { if (my === f.gen) P.say(st, msg || "Read.", "ok"); }, function (e) { if (my === f.gen) fail(st, e); });
     };
     load.onclick = f.run; if (reg) reg.onchange = f.run; sel.onchange = f.run; extra.forEach(function (x) { if (x.tagName === "SELECT") x.onchange = f.run; });
@@ -141,7 +154,7 @@
   function detail(f) { var d = f.body.querySelector(".console-detail"); if (!d) { d = el("div", { class: "console-detail" }); f.body.appendChild(d); } d.textContent = ""; return d; }
 
   // ---- Costs: billing.aws.a's view (site/billing.js) over CostsApi ----
-  var costs = frame("console-costs", { button: "Read costs", show: function (f, acct, send) {
+  var costs = frame("console-costs", { role: "read-billing", tab: "costs", roleNote: "Each read is one Cost Explorer call ($0.01)", button: "Read costs", show: function (f, acct, send) {
     if (!window.SwsBilling || !window.CostsApi) throw new Error("The costs view did not load.");
     var key = SwsBilling.cacheKey(acct.id, new Date());
     return SwsBilling.load(key, function () { return SwsBilling.fetchAll(CostsApi(send, { account: acct.id }), new Date(), acct.id); }).then(function (r) {
@@ -152,7 +165,7 @@
   } });
 
   // ---- Stacks (CloudFormation) and DNS (Route 53) ----
-  var stacks = frame("console-stacks", { regional: true, button: "Read stacks", show: function (f, acct, send, region, live) {
+  var stacks = frame("console-stacks", { role: "read-stacks", tab: "stacks", also: "See DNS zones and records for the zones; each change names its own role", regional: true, button: "Read stacks", show: function (f, acct, send, region, live) {
     var cfn = CfnApi(send, { account: acct.id });
     return drain(function (n) { return cfn.stacks(region, { next: n }); }).then(function (r) {
       if (!live()) return;
@@ -187,19 +200,37 @@
   // and what it costs); nothing is sent until Approve. Template v2.2's change role allows exactly these changes.
   var TYPES = ["A", "CNAME", "TXT", "NS"];
   function dnsManager(f, acct, send, dns, live) {
-    var r53 = Route53Api(send, { account: acct.id });
-    function changer() { return Route53Changes(sender(acct, "sws-aws-platform-change")); }
-    function hint(e) { return /AccessDenied|not authorized/i.test(e.message) ? " (The change role needs template v2.2: approve it on the Plans tab.)" : ""; }
-    // A plan card: lines before, lines after, a note, and Approve, which runs go() and shows its result.
-    function planCard(box, title, before, after, notes, go) {
+    var r53 = Route53Api(sender(acct, "read-dns"), { account: acct.id });
+    function hint(e) { return /AccessDenied|not authorized/i.test(e.message) ? (P.edition(acct) === "v3.1" ? " (Is this the Google account you approve changes with? Template v3.1 lets only that one hold change roles.)" : " (The change role needs template v2.2: approve it on the Plans tab.)") : ""; }
+    function zoneId(z) { return String(z.id || "").replace(/^\/?hostedzone\//, ""); }
+    function bare(n) { return String(n || "").toLowerCase().replace(/\.$/, ""); }
+    // The page rule (iam.aws.a 8327ca5): sovereignweb.site and every name under it are never changed from here.
+    function guarded(box, n) {
+      if (!Roles.protectedName(n)) return false;
+      planCard(box, "Not allowed from this page", "", "", [bare(n) + " is sovereignweb.site or a name under it. This site never creates a zone for, or changes a record of, those names; they are managed in SovereignWebsite__IaC."], null, function () { throw new Error("Refused by the page rule for sovereignweb.site."); });
+      return true;
+    }
+    // A plan card: lines before, lines after, a note, the role it runs as (design 12 section 4), and Approve, which
+    // gets that role for this one plan (session plan-<id>-s1, its session policy), runs go(api) and drops the role.
+    function planCard(box, title, before, after, notes, role, go) {
       box.textContent = "";
       var st = el("p", { class: "status" }), approve = el("button", { type: "button", class: "approve", text: "Approve: make this change" });
-      var cancel = el("button", { type: "button", class: "quiet", text: "Cancel" });
+      var cancel = el("button", { type: "button", class: "quiet", text: "Cancel" }), pid = Roles.newPlanId(), extra = [];
       cancel.onclick = function () { box.textContent = ""; };
-      box.appendChild(el("div", { class: "card plan-card" }, [el("h4", { text: title }), P.diffView(before, after), el("div", {}, notes.map(note)), el("div", { class: "row" }, [approve, cancel]), st]));
+      if (role) {
+        var r = Roles.get(role.id) || {}, m = Roles.mark(role.id), pol = null;
+        try { pol = Roles.policy(role.id, role.values); } catch (e) { pol = null; notes = notes.concat([e.message]); go = function () { throw e; }; }
+        extra.push(el("p", { class: "small role-line" }, [el("span", { class: "role-mark role-" + m.level, text: "(" + m.mark + ") " + m.word }),
+          document.createTextNode(" Executes as " + r.name + ", " + Roles.words(role.id, role.values) + ". Approve gets it for this one plan (900 s, session plan-" + pid + "-s1) and drops it when the plan ends.")]));
+        var fx = el("ul", {}, (r.side_effects || []).map(function (x) { return el("li", { text: x }); }));
+        extra.push(m.level === "change-wide" ? el("div", {}, [el("p", { class: "small", text: "What can go wrong:" }), fx]) : el("details", {}, [el("summary", { text: "What can go wrong" }), fx]));
+        if (pol) extra.push(el("details", {}, [el("summary", { text: "What exactly (the session policy sent to STS)" }), el("pre", { text: JSON.stringify(JSON.parse(pol), null, 2) })]));
+      }
+      box.appendChild(el("div", { class: "card plan-card" }, [el("h4", { text: title }), P.diffView(before, after), el("div", {}, notes.map(note))].concat(extra).concat([el("div", { class: "row" }, [approve, cancel]), st])));
       approve.onclick = function () {
-        approve.disabled = true; P.say(st, "Asking AWS with the change role...");
-        Promise.resolve().then(go).then(function (msg) { P.say(st, msg, "ok"); cancel.textContent = "Close"; }, function (e) { approve.disabled = false; P.say(st, e.message + hint(e), "bad"); });
+        approve.disabled = true; P.say(st, role ? "Getting " + Roles.label(role.id) + " for this plan, then asking AWS..." : "...");
+        Promise.resolve().then(function () { return go(role ? Route53Changes(sender(acct, role.id, { plan: pid, step: 1, values: role.values })) : null); })
+          .then(function (msg) { msg += P.dropPlan(pid); P.say(st, msg, "ok"); P.say(f.st, msg, "ok"); cancel.textContent = "Close"; }, function (e) { approve.disabled = false; P.say(st, "Failed: " + e.message + hint(e) + P.dropPlan(pid), "bad"); });
       };
     }
     function waitInSync(api, id) {
@@ -225,9 +256,11 @@
             var ch = el("button", { type: "button", class: "linkish", text: "Change" }); ch.onclick = function () { fill(rec); };
             var del = el("button", { type: "button", class: "linkish", text: "Delete" });
             del.onclick = function () {
+              if (guarded(plan, rec.name)) return;
               planCard(plan, "Delete " + rec.type + " " + rec.name, records.map(recLine).join("\n"), records.filter(function (o) { return o !== rec; }).map(recLine).join("\n"),
                 ["Route 53 deletes only an exact match (name, type, TTL and values), as shown. Takes effect within about a minute; resolvers may keep the old answer for up to its TTL (" + rec.ttl + " s)."],
-                function () { var api = changer(); return api.changeRecords(zone.id, [{ action: "DELETE", record: { name: rec.name, type: rec.type, ttl: rec.ttl, values: rec.values } }], "deleted from aws.platform.sovereignweb.site")
+                { id: "dns-edit-records", values: { zone: zoneId(zone), name: bare(rec.name), type: rec.type, action: "DELETE" } },
+                function (api) { return api.changeRecords(zone.id, [{ action: "DELETE", record: { name: rec.name, type: rec.type, ttl: rec.ttl, values: rec.values } }], "deleted from aws.platform.sovereignweb.site")
                   .then(function (c) { return waitInSync(api, c.id); }).then(function (c) { openZone(zone); return "Deleted (" + c.status + ")."; }); });
             };
             acts.appendChild(ch); acts.appendChild(document.createTextNode(" ")); acts.appendChild(del);
@@ -249,12 +282,14 @@
           var values = vals.value.split("\n").map(function (v) { return v.trim(); }).filter(Boolean).map(function (v) { return tp === "TXT" ? quoteTxt(v) : tp === "A" ? v : v.replace(/\.$/, ""); });
           var existing = records.filter(function (o) { return o.name === nm && o.type === tp; })[0];
           var change = { action: existing ? "UPSERT" : "CREATE", record: { name: nm, type: tp, ttl: t, values: values } };
-          if (!Route53Changes.checkChange(change)) return planCard(plan, "Not a valid " + tp + " record", "", "", ["Check the name, the TTL and the values: A needs IPv4 addresses, CNAME exactly one host name, NS host names, TXT up to 255 characters per line."], function () { throw new Error("Fix the record first."); });
-          if (tp === "CNAME" && records.some(function (o) { return o.name === nm && o.type !== "CNAME"; })) return planCard(plan, "A CNAME cannot share its name", "", "", ["DNS does not allow a CNAME on a name that has other records (" + nm + ")."], function () { throw new Error("Choose another name."); });
+          if (guarded(plan, nm)) return;
+          if (!Route53Changes.checkChange(change)) return planCard(plan, "Not a valid " + tp + " record", "", "", ["Check the name, the TTL and the values: A needs IPv4 addresses, CNAME exactly one host name, NS host names, TXT up to 255 characters per line."], null, function () { throw new Error("Fix the record first."); });
+          if (tp === "CNAME" && records.some(function (o) { return o.name === nm && o.type !== "CNAME"; })) return planCard(plan, "A CNAME cannot share its name", "", "", ["DNS does not allow a CNAME on a name that has other records (" + nm + ")."], null, function () { throw new Error("Choose another name."); });
           var after = records.filter(function (o) { return o !== existing; }).concat([{ name: nm, type: tp, ttl: t, values: values }]);
           planCard(plan, (existing ? "Change " : "Add ") + tp + " " + nm, records.map(recLine).join("\n"), after.map(recLine).join("\n"),
             [(existing ? "Replaces the record now there (UPSERT)." : "Adds a new record (CREATE).") + " Takes effect within about a minute; resolvers may keep an old answer for up to its TTL."],
-            function () { var api = changer(); return api.changeRecords(zone.id, [change], "from aws.platform.sovereignweb.site").then(function (c) { return waitInSync(api, c.id); }).then(function (c) { openZone(zone); return (existing ? "Changed" : "Added") + " (" + c.status + ")."; }); });
+            { id: "dns-edit-records", values: { zone: zoneId(zone), name: bare(nm), type: tp, action: change.action } },
+            function (api) { return api.changeRecords(zone.id, [change], "from aws.platform.sovereignweb.site").then(function (c) { return waitInSync(api, c.id); }).then(function (c) { openZone(zone); return (existing ? "Changed" : "Added") + " (" + c.status + ")."; }); });
         };
         d.appendChild(el("h4", { text: "Add or change a record" }));
         d.appendChild(el("div", { class: "dns-form" }, [el("div", { class: "row" }, [name, type, ttl]), vals, el("div", { class: "row" }, [show])]));
@@ -272,13 +307,14 @@
       var show = el("button", { type: "button", text: "Show the plan" }), plan = el("div", {});
       show.onclick = function () {
         var n = dom.value.trim().toLowerCase().replace(/\.$/, "");
-        if (!/^([a-z0-9_-]+\.)+[a-z]{2,63}$/.test(n)) return planCard(plan, "Not a domain name", "", "", ["Type a domain such as example.org or shop.example.org."], function () { throw new Error("Fix the domain first."); });
+        if (!/^([a-z0-9_-]+\.)+[a-z]{2,63}$/.test(n)) return planCard(plan, "Not a domain name", "", "", ["Type a domain such as example.org or shop.example.org."], null, function () { throw new Error("Fix the domain first."); });
+        if (guarded(plan, n)) return;
         var same = z.items.filter(function (x) { return x.name === n + "."; });
         planCard(plan, "Create the public hosted zone " + n, z.items.map(function (x) { return x.name; }).join("\n"), z.items.map(function (x) { return x.name; }).concat([n + ".  (new)"]).join("\n"),
           [(same.length ? "There is already a zone for " + n + ": a second one is allowed, but only one can be the one your registrar points at. " : "") +
             "Cost: $0.50 a month for the zone, charged in full for any part of a month (and per million queries). AWS gives it four name servers; to make it live, set those at the registrar of " + n + ". It starts with its NS and SOA records only."],
-          function () {
-            var api = changer();
+          { id: "dns-create-zone", values: { domain: n } },
+          function (api) {
             return api.createZone(n, { comment: com.value.trim() }).then(function (r) {
               return waitInSync(api, r.change.id).then(function () {
                 dns.textContent = ""; dns.appendChild(h3("DNS (Route 53)"));
@@ -312,7 +348,12 @@
     "s3-cors": "add this site's CORS rule to a bucket so it can be browsed here",
     "self-update": "update this platform's own stack, through a CloudFormation change set"
   };
-  var PLATFORM = [["sws-aws-platform-read", "Read"], ["sws-aws-platform-change", "Change (each change shown as a plan; nothing happens until Approve)"]];
+  // Template v2.2: two roles. Template v3.1: one small role per job (iam.aws.a's catalogue), labelled by its plain name.
+  var PLATFORM_V22 = [["sws-aws-platform-read", "Read"], ["sws-aws-platform-change", "Change (each change shown as a plan; nothing happens until Approve)"]];
+  function platformRoles(acct) {
+    if (P.edition(acct) !== "v3.1") return PLATFORM_V22;
+    return Roles.ids().filter(Roles.usable).map(function (id) { return [Roles.roleName(id, "v3.1"), Roles.get(id).name + " (" + Roles.mark(id).word + ")", id]; });
+  }
   function googleSubjects(role) {
     var out = { subs: [], aud: [] };
     ((role.trust && role.trust.statements) || []).forEach(function (st) {
@@ -324,13 +365,13 @@
     });
     return out;
   }
-  function whoHasAccess(api, box, live) {
+  function whoHasAccess(api, box, live, acct) {
     var me = P.me() || {};
-    return Promise.all(PLATFORM.map(function (pr) {
+    return P.assume(acct, "read-iam").then(function () { return Promise.all(platformRoles(acct).map(function (pr) {
       return Promise.all([api.role(pr[0]), drain(function (n) { return api.attached(pr[0], { next: n }); }), drain(function (n) { return api.inline(pr[0], { next: n }); })])
         .then(function (x) { return { name: pr[0], label: pr[1], role: x[0], policies: x[1].items.map(function (p) { return p.name; }).concat(x[2].items) }; },
           function (e) { return { name: pr[0], label: pr[1], error: e.message }; });
-    })).then(function (roles) {
+    })); }).then(function (roles) {
       if (!live()) return;
       box.appendChild(h3("Who has access to this account through this site"));
       var people = {};
@@ -340,7 +381,7 @@
       else box.appendChild(table([
         { h: "Person (Google account)", get: function (s) { return s === me.sub ? "you" + (me.email ? " (" + me.email + ")" : "") : "another Google account, ID ending " + s.slice(-6); } },
         { h: "Can use", get: function (s) { return people[s].map(function (r) { return r.label.split(" (")[0]; }).join(" and "); } },
-        { h: "So they can", get: function (s) { return people[s].map(function (r) { return r.policies.map(function (p) { return DOES[p] || p; }).join("; "); }).join("; "); } }
+        { h: "So they can", get: function (s) { return people[s].map(function (r) { return P.edition(acct) === "v3.1" ? (Roles.get(Roles.ids().filter(function (id) { return Roles.roleName(id, "v3.1") === r.name; })[0]) || {}).plain || r.name : r.policies.map(function (p) { return DOES[p] || p; }).join("; "); }).join("; "); } }
       ], subs));
       roles.forEach(function (r) {
         if (!r.role) return;
@@ -350,10 +391,10 @@
       box.appendChild(note("Read live from IAM: these roles trust only Google sign-ins to this site's app (audience) for the Google account IDs above, for one hour at a time. A Google account ID cannot be turned back into a name, so others show by the end of their ID. Who may assume the roles changes only by changing the account's stack."));
     });
   }
-  var iam = frame("console-iam", { button: "Read roles", show: function (f, acct, send, region, live) {
+  var iam = frame("console-iam", { role: "read-iam", tab: "iam", roleNote: "Changing what a role can do is on the roles-admin page, its own site", button: "Read roles", show: function (f, acct, send, region, live) {
     var api = IamApi(send), access = el("div", { class: "console-access" });
     f.body.appendChild(access);
-    var who = whoHasAccess(api, access, live).catch(function (e) { access.appendChild(note("Who has access could not be read: " + e.message)); });
+    var who = whoHasAccess(api, access, live, acct).catch(function (e) { access.appendChild(note("Who has access could not be read: " + e.message)); });
     return who.then(function () { return drain(function (n) { return api.roles({ next: n }); }); }).then(function (r) {
       if (!live()) return;
       f.body.appendChild(h3("Roles (" + r.items.length + ")"));
@@ -378,10 +419,13 @@
   } });
 
   // ---- Lambda functions, their recent runs (CloudWatch Logs), and Firehose streams ----
-  var lambda = frame("console-lambda", { regional: true, button: "Read functions", show: function (f, acct, send, region, live) {
+  var lambda = frame("console-lambda", { role: "read-lambda", tab: "lambda", regional: true, button: "Read functions", show: function (f, acct, send, region, live) {
     if (needsTwin(["lambda", "firehose", "logs"])) { twinOnly(f.body, ["lambda", "firehose", "logs"], f); return "Twin only for now."; }
-    var lam = LambdaApi(send), logs = LogsApi(send), fh = FirehoseApi(send, { account: acct.id });
-    return Promise.all([drain(function (n) { return lam.functions(region, { next: n }); }), drain(function (n) { return fh.streams(region, { next: n }); })]).then(function (x) {
+    // A function's runs: Read CloudWatch logs, limited to that function's log group. Firehose: no v3.1 role reads it
+    // yet (asked of iam.aws.a), so in v3.1 the streams say so instead of failing the whole tab.
+    var lam = LambdaApi(send), fh = FirehoseApi(send, { account: acct.id }), fhErr = null;
+    function logsFor(group) { return LogsApi(sender(acct, "read-logs", { tab: "lambda", values: { region: region, account: acct.id, group: group } })); }
+    return Promise.all([drain(function (n) { return lam.functions(region, { next: n }); }), drain(function (n) { return fh.streams(region, { next: n }); }).catch(function (e) { fhErr = e; return { items: [] }; })]).then(function (x) {
       if (!live()) return;
       f.body.appendChild(h3("Functions in " + region + " (" + x[0].items.length + ")"));
       f.body.appendChild(x[0].items.length ? table([{ h: "Function", get: function (fn) { return fn.name; } }, { h: "Runtime", get: function (fn) { return fn.runtime; } }, { h: "Memory MB", n: true, get: function (fn) { return fn.memory; } },
@@ -390,13 +434,14 @@
           var d = detail(f); d.appendChild(h3(fn.name));
           d.appendChild(kv([["Handler", fn.handler], ["Role", fn.role], ["Code size", fn.codeSize + " B"], ["Architecture", (fn.architectures || []).join(", ")], ["Package", fn.packageType]]));
           d.appendChild(el("h4", { text: "Recent runs, last 14 days (from its log group)" }));
-          logs.events(region, "/aws/lambda/" + fn.name, { newest: true, start: Date.now() - 14 * 86400000, max: 300 }).then(function (ev) {
+          logsFor("/aws/lambda/" + fn.name).events(region, "/aws/lambda/" + fn.name, { newest: true, start: Date.now() - 14 * 86400000, max: 300 }).then(function (ev) {
             var runs = LogsApi.invocations(ev.items).slice(-20).reverse();
             d.appendChild(runs.length ? table([{ h: "Started (UTC)", get: function (r) { return when(r.start); } }, { h: "Duration ms", n: true, get: function (r) { return r.durationMs; } },
               { h: "Memory used MB", n: true, get: function (r) { return r.maxMemoryMb; } }, { h: "Errors", n: true, get: function (r) { return r.errors; } }, { h: "Request id", get: function (r) { return r.requestId; } }], runs) : note("No runs in its log group."));
           }).catch(function (e) { d.appendChild(note("Log group not read: " + e.message)); });
         }) : note("No functions in this region."));
       f.body.appendChild(h3("Firehose streams in " + region + " (" + x[1].items.length + ")"));
+      if (fhErr) { f.body.appendChild(note("Firehose streams not read: " + fhErr.message + (P.edition(acct) === "v3.1" ? " No template v3.1 role reads Firehose yet." : ""))); return "Read " + x[0].items.length + " functions."; }
       if (!x[1].items.length) { f.body.appendChild(note("No delivery streams in this region.")); return "Read " + x[0].items.length + " functions."; }
       f.body.appendChild(table([{ h: "Stream", get: function (s) { return s.name; } }], x[1].items, function (s) {
         var d = detail(f); d.appendChild(h3(s.name));
@@ -416,7 +461,7 @@
   } });
 
   // ---- CloudFront ----
-  var cloudfront = frame("console-cloudfront", { button: "Read distributions", show: function (f, acct, send, region, live) {
+  var cloudfront = frame("console-cloudfront", { role: "read-cloudfront", tab: "cloudfront", button: "Read distributions", show: function (f, acct, send, region, live) {
     if (needsTwin(["cloudfront"])) { twinOnly(f.body, ["cloudfront"], f); return "Twin only for now."; }
     var api = CloudFrontApi(send, { account: acct.id });
     return drain(function (n) { return api.distributions({ next: n }); }).then(function (r) {
@@ -440,11 +485,12 @@
   } });
 
   // ---- Activity: CloudTrail's event history, what this site's browser sessions (and everyone else) did ----
-  // The page assumes its roles with session name sws-aws-platform, so CloudTrail's Username for those calls is that name:
+  // The page assumes its read roles with session name sws-aws-platform, so CloudTrail's Username for those calls is that
+  // name (a plan's steps are plan-<id>-s<step>, and show under "Changes only"):
   // "This site's sessions" is exactly what was done through this site. Sign-ins themselves (AssumeRoleWithWebIdentity)
   // carry the Google account as Username and show under Everything. LookupEvents is regional: global services such as
   // IAM, STS and Cost Explorer are recorded in us-east-1. Each read is one LookupEvents call per 50 events, up to 200.
-  var activity = frame("console-activity", { regional: true, region: "us-east-1", button: "Read activity",
+  var activity = frame("console-activity", { role: "read-activity", tab: "activity", regional: true, region: "us-east-1", button: "Read activity",
     controls: function () { return [el("select", { "aria-label": "Show" }, [el("option", { value: "site", text: "This site's sessions" }), el("option", { value: "changes", text: "Changes only (no reads)" }), el("option", { value: "all", text: "Everything" })])]; },
     show: function (f, acct, send, region, live) {
       if (needsTwin(["cloudtrail"])) { twinOnly(f.body, ["cloudtrail"], f); return "Twin only for now."; }
@@ -475,7 +521,8 @@
   }
   function opened(name) {
     var f = { costs: costs, stacks: stacks, iam: iam, lambda: lambda, cloudfront: cloudfront, activity: activity }[name];
-    if (f && TWIN && P.signedIn() && !f.loaded && P.accounts().length) f.run();
+    // Look-sensitive tabs never read on arrival: their Load button is the press that gets the role (design 12).
+    if (f && TWIN && P.signedIn() && !f.loaded && !f.sensitive && P.accounts().length) f.run();
   }
   window.Consoles = { render: render, opened: opened, LIVE: LIVE, corsCheck: corsCheck, checked: function () { return checked; }, liveOk: function (svc) { return TWIN || !!liveOk(svc); }, sender: sender };
   render();

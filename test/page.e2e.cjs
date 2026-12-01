@@ -18,7 +18,7 @@ const jwt = b64({ alg: "none" }) + "." + b64({ sub: "111222333444555", email: "o
 const K = "token.actions.githubusercontent.com:sub";
 let policy = { Version: "2012-10-17", Statement: [{ Effect: "Allow", Principal: { Federated: "arn:aws:iam::000000000000:oidc-provider/token.actions.githubusercontent.com" }, Action: "sts:AssumeRoleWithWebIdentity",
   Condition: { StringEquals: { "token.actions.githubusercontent.com:aud": "sts.amazonaws.com" }, "ForAnyValue:StringEquals": { [K]: ["repo:SovereignWebsite@358722364/SovereignWebsite__Factory@1464324035:environment:apply"] } } }] };
-const calls = []; let flips = 0; let zipServed = 0;
+const calls = [], sessions = []; let stsDenied = 0; let flips = 0, csDetails = "<Details><member><Target><Attribute>Properties</Attribute><Name>Policies</Name></Target></member></Details>"; let zipServed = 0;
 const gz = fs.readFileSync(path.join(__dirname, "fixtures/trail.json.gz")), zipf = fs.readFileSync(path.join(__dirname, "fixtures/plain.zip"));
 const flip = (p) => { const q = JSON.parse(JSON.stringify(p)); if (flips++ % 2) { const c = q.Statement[0].Condition; q.Statement[0].Condition = Object.fromEntries(Object.entries(c).reverse()); q.Statement[0] = Object.fromEntries(Object.entries(q.Statement[0]).reverse()); } return q; };
 (async () => {
@@ -28,6 +28,12 @@ const flip = (p) => { const q = JSON.parse(JSON.stringify(p)); if (flips++ % 2) 
     `window.google={accounts:{id:{initialize:function(o){window.__cb=o.callback},renderButton:function(e){var b=document.createElement('button');b.id='g';b.textContent='Google';b.onclick=function(){__cb({credential:${JSON.stringify(jwt)}})};e.appendChild(b)},disableAutoSelect:function(){},prompt:function(){window.__prompts=(window.__prompts||0)+1}}}};` }));
   await pg.route("https://sts.amazonaws.com/", async (r) => {
     const body = new URLSearchParams(r.request().postData()); calls.push("sts:" + body.get("Action") + ":" + (body.get("RoleArn") || ""));
+    // An account still on template v2.2 (before Dinis applies v3.1): v3.1's roles do not exist, so STS refuses them
+    // and the page falls back to v2.2's read and change roles. Sessions as the page names them.
+    if (body.get("Action") === "AssumeRoleWithWebIdentity") {
+      sessions.push(body.get("RoleSessionName") + " " + body.get("DurationSeconds") + " " + (body.get("RoleArn") || "").split("/").pop());
+      if (!/:role\/sws-aws-platform-(read|change)$/.test(body.get("RoleArn") || "")) return stsDenied++, r.fulfill({ status: 403, contentType: "text/xml", headers: { "access-control-allow-origin": "*" }, body: "<ErrorResponse><Error><Code>AccessDenied</Code><Message>Not authorized to perform sts:AssumeRoleWithWebIdentity</Message></Error></ErrorResponse>" });
+    }
     const xml = body.get("Action") === "AssumeRoleWithWebIdentity"
       ? `<R><Credentials><AccessKeyId>ASIATEST</AccessKeyId><SecretAccessKey>s</SecretAccessKey><SessionToken>t</SessionToken><Expiration>${new Date(Date.now() + 3600e3).toISOString()}</Expiration></Credentials></R>`
       : `<R><Arn>arn:aws:sts::000000000000:assumed-role/sws-aws-platform-read/sws-aws-platform</Arn></R>`;
@@ -78,8 +84,8 @@ const flip = (p) => { const q = JSON.parse(JSON.stringify(p)); if (flips++ % 2) 
     const x = (body) => ok(r, body, "text/xml");
     if (A === "GetTemplate") return x("<R><TemplateBody>AWSTemplateFormatVersion: &quot;2010-09-09&quot;\nold: v1</TemplateBody></R>");
     if (A === "CreateChangeSet") { seen.cs = Object.fromEntries(b); return x("<R><Id>cs</Id></R>"); }
-    if (A === "DescribeChangeSet") return x("<R><Status>CREATE_COMPLETE</Status><Changes><member><ResourceChange><Action>Modify</Action><LogicalResourceId>PlatformRead</LogicalResourceId><ResourceType>AWS::IAM::Role</ResourceType><Replacement>False</Replacement></ResourceChange></member></Changes></R>");
-    if (A === "ExecuteChangeSet") return x("<R/>");
+    if (A === "DescribeChangeSet") return x("<R><Status>CREATE_COMPLETE</Status><Changes><member><ResourceChange><Action>Modify</Action><LogicalResourceId>PlatformRead</LogicalResourceId><ResourceType>AWS::IAM::Role</ResourceType><Replacement>False</Replacement>" + csDetails + "</ResourceChange></member></Changes></R>");
+    if (A === "ExecuteChangeSet" || A === "DeleteChangeSet") return x("<R/>");
     if (A === "DescribeStacks") return x("<R><StackStatus>UPDATE_COMPLETE</StackStatus></R>");
   });
   await pg.goto(`http://localhost:${port}/`);
@@ -136,7 +142,11 @@ const flip = (p) => { const q = JSON.parse(JSON.stringify(p)); if (flips++ % 2) 
   // R-003: change-role credentials are used but never sealed
   await pg.waitForTimeout(300);
   const sealed = await pg.evaluate(() => SealedStore.open("session").then((x) => Object.keys((x && x.creds) || {})));
-  if (sealed.some((k) => /change$/.test(k)) || !sealed.some((k) => /read$/.test(k))) throw new Error("sealed creds " + JSON.stringify(sealed));
+  // Only look roles are sealed: never a plan's session, a change role or a look-sensitive one.
+  if (sealed.some((k) => /plan-|change|dns-|s3-set-cors|read-(s3-objects|lambda|cloudfront|activity|logs)/.test(k)) || !sealed.some((k) => /\/read-(billing|stacks|dns|iam|s3-list)$/.test(k))) throw new Error("sealed creds " + JSON.stringify(sealed));
+  // The plan ran as v2.2's change role (the fallback), in a session named for the plan, for 900 s.
+  if (!sessions.some((x) => /^plan-[0-9a-f]{6}-s1 900 sws-aws-platform-change$/.test(x))) throw new Error("plan session " + sessions.join(" | "));
+  if (!sessions.some((x) => /^sws-aws-platform 3600 sws-aws-platform-read$/.test(x)) || sessions.some((x) => / (?!900|3600)\d+ /.test(x))) throw new Error("read sessions " + sessions.join(" | "));
   const left = policy.Statement[0].Condition["ForAnyValue:StringEquals"][K];
   if (typeof left !== "string" || !left.includes("SovereignWebsite__IaC")) throw new Error("after removal " + JSON.stringify(left));
   // The stack plan: diff, change set, execute.
@@ -144,8 +154,19 @@ const flip = (p) => { const q = JSON.parse(JSON.stringify(p)); if (flips++ % 2) 
   await pg.click("text=1. Approve: ask AWS what this will change");
   await pg.waitForSelector("text=Modify PlatformRead (AWS::IAM::Role)");
   if (seen.cs["Capabilities.member.1"] !== "CAPABILITY_NAMED_IAM" || seen.cs["Parameters.member.2.UsePreviousValue"] !== "true" || !seen.cs.TemplateBody.includes("s3-browse")) throw new Error("change set request " + JSON.stringify(seen.cs).slice(0, 300));
+  // The narrower refusal (security.aws.a, 2b.3): a change set that changes a v2.2 role's policies is never offered.
+  await pg.waitForSelector("text=PlatformRead (AWS::IAM::Role): changes Policies");
+  await pg.waitForSelector("text=Refused: this page does not execute a change set");
+  if (await pg.$("text=2. Approve: execute the change set")) throw new Error("a refused change set was offered");
+  if (calls.includes("cfn:ExecuteChangeSet") || !calls.includes("cfn:DeleteChangeSet")) throw new Error("refused change set: " + calls.join(" "));
+  // One that only changes a role's description is offered and runs, step 2 in its own session.
+  csDetails = "<Details><member><Target><Attribute>Properties</Attribute><Name>Description</Name></Target></member></Details>";
+  await pg.click('li[data-plan="2026-11-23__platform-template-v2"] button:has-text("Show the plan")');
+  await pg.click("text=1. Approve: ask AWS what this will change");
   await pg.click("text=2. Approve: execute the change set");
   await pg.waitForSelector("text=Applied and checked: sws-aws-platform is UPDATE_COMPLETE.");
+  if (!sessions.some((x) => /^plan-[0-9a-f]{6}-s2 900 sws-aws-platform-change$/.test(x))) throw new Error("step 2 session " + sessions.join(" | "));
+  await pg.waitForSelector("text=dropped from this page (valid at AWS until");
   // Live AWS: the consoles for services not yet checked from a browser say so and offer the twin; nothing is asked.
   for (const t of ["lambda", "cloudfront"]) {
     await pg.click("#tab-" + t); await pg.click("#console-" + t + " .console-controls button");
@@ -202,7 +223,8 @@ const flip = (p) => { const q = JSON.parse(JSON.stringify(p)); if (flips++ % 2) 
   await pg.click("#tab-accounts");
   await pg.click("#screenshot-toggle");
   await pg.click("text=Read this account");
-  await pg.waitForSelector("text=Cost this month so far");
+  // On the 1st of a month there is no cost yet to read, so wait for the read itself (its template line).
+  await pg.waitForSelector("text=v2.2 (read and change)");
   const visible = await pg.textContent("main");
   if (/owner@example\.com|111222333444555|000000000000|12\.35/.test(visible)) throw new Error("screenshot mode left: " + (visible.match(/owner@example\.com|111222333444555|000000000000|12\.35/) || [])[0]);
   if (process.argv[4]) await pg.screenshot({ path: process.argv[4] });
@@ -211,7 +233,8 @@ const flip = (p) => { const q = JSON.parse(JSON.stringify(p)); if (flips++ % 2) 
   // Signed in with another Google account than the one that set the account up: the page says so.
   await pg.click("#tab-accounts");
   await pg.click("text=Read this account");
-  await pg.waitForSelector("text=Cost this month so far");
+  // On the 1st of a month there is no cost yet to read, so wait for the read itself (its template line).
+  await pg.waitForSelector("text=v2.2 (read and change)");
   const jwt2 = b64({ alg: "none" }) + "." + b64({ sub: "999888777666555", email: "other@example.com", exp: Math.floor(Date.now() / 1000) + 3600 }) + ".x";
   await pg.evaluate((t) => window.__cb({ credential: t }), jwt2);
   await pg.waitForSelector("#identity-warning:not([hidden])");
@@ -220,7 +243,9 @@ const flip = (p) => { const q = JSON.parse(JSON.stringify(p)); if (flips++ % 2) 
   await pg.waitForSelector("text=This device's key and everything sealed with it are deleted.");
   await pg.reload(); await pg.waitForTimeout(500);
   if (!(await pg.$eval("#step1-done", (e) => e.hidden))) throw new Error("still signed in after Forget this device");
-  if (errors.length) throw new Error("page errors: " + errors.join(" | "));
+  // The browser logs each STS refusal of a v3.1 role (the fallback to v2.2) as a failed load: exactly those are expected.
+  let allowed = stsDenied; const rest = errors.filter((m) => !(/^Failed to load resource: the server responded with a status of 403/.test(m) && allowed-- > 0));
+  if (rest.length) throw new Error("page errors: " + rest.join(" | "));
   await pg.setViewportSize({ width: 375, height: 800 });
   const sw = await pg.evaluate(() => document.documentElement.scrollWidth);
   if (sw > 375) { const wide = await pg.evaluate(() => [...document.querySelectorAll("body *")].filter(e => e.getBoundingClientRect().right > 380).slice(0, 6).map(e => e.tagName + "." + e.className).join(", ")); throw new Error("horizontal scroll at phone width: " + sw + " " + wide); }

@@ -14,6 +14,10 @@ Run from the repository root (Node 22; the end-to-end test needs Playwright and 
     node test/twin/lambda-firehose.test.mjs
     node test/twin/cloudwatch.test.mjs
     node test/twin/logs.test.mjs
+    node test/roles/roles.test.mjs && node test/roles/build-roles-data.mjs --check
+    node test/twin/v3-roles.test.mjs
+    node test/no-cookies.test.mjs
+    node test/wallet.e2e.cjs
 
 - `plan`, `sigv4`, `zip`, `highlight`, `mask`: the pure modules (sigv4 against AWS's published vectors; zip against Python-made zips read only by byte ranges).
 - `page.e2e.cjs`: the whole page in Chromium with Google, STS, IAM, CloudFormation, Cloud Control and S3 stubbed. The stubs copy what real AWS did (a list of one read back as the bare value; condition keys reordered; a bucket change refused outside its region).
@@ -23,3 +27,7 @@ Run from the repository root (Node 22; the end-to-end test needs Playwright and 
 - `twin/lambda-firehose.test.mjs`: the twin's Lambda (ListFunctions, GetFunctionConfiguration) and Firehose (ListDeliveryStreams, DescribeDeliveryStream) read calls in the shapes AWS documents; demo-handler's CodeSize and CodeSha256 are its zip's; the stream writes to the logs bucket; unsigned calls refused. Node only.
 - `twin/cloudwatch.test.mjs`: the twin's CloudWatch GetMetricData (Query protocol): Firehose records equal the lines in each delivered log file, demo-handler invocations equal the vault API requests in them, errors appear only in the attack pack on 22 Nov, order and time window as asked, unsigned and write calls refused. Node only.
 - `twin/logs.test.mjs`: the twin's CloudWatch Logs (DescribeLogGroups, FilterLogEvents, JSON 1.1): START, END and REPORT per Lambda invocation, agreeing with GetMetricData and the delivered CloudFront logs (demo-handler REPORT Duration is each request's time_taken; [ERROR] lines equal the metric's Errors in the attack pack); time window, stream prefix, filter patterns (terms, ?terms, -terms, phrases), paging, the ARN form, AWS's error names, unsigned and write calls refused. Node only.
+- `roles/roles.test.mjs`: site/roles.js, template v3.1's roles on the page: each catalogue id's role name in v3.1 and v2.2 (admin, later and v3.2 roles never held here), durations (3600 s for look, 900 s for every other level, whatever the catalogue says), only look roles sealed, session names `plan-<id>-s<step>`, session policies filled only with plain values, and the page rule that refuses sovereignweb.site and every name under it. `roles/build-roles-data.mjs --check`: site/roles-data.js is site/iam/catalogue.json as bundled (rebuild it with the same script without `--check`).
+- `twin/v3-roles.test.mjs`: the twin answers template v3.1's roles (site/twin-roles.js): each role makes only the calls in its policy, a session policy narrows it (one bucket, one record, never sovereignweb.site), STS's session rules, plan sessions in CloudTrail, and the editions `?roles=v3.1` (the default), `v2.2` and `both`. Node only.
+- `no-cookies.test.mjs`: no published file reads or writes a cookie (security.aws.a, 2f).
+- `wallet.e2e.cjs`: the page against the twin in v3.1: the wallet, each tab's role, look-sensitive roles on a press for one tab, a DNS plan as Edit DNS records for one plan (900 s, its session policy) and dropped when it ends, sovereignweb.site refused, only look roles sealed, phone width.

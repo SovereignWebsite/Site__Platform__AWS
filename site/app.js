@@ -6,7 +6,7 @@
   "use strict";
   var cfg = window.SITE_CONFIG || {};
   var $ = function (id) { return document.getElementById(id); };
-  var mem = { idToken: null, claims: null, creds: {} }; // creds[accountId + role] = { ... expiration }
+  var mem = { idToken: null, claims: null, creds: {}, editions: {} }; // creds[account/id(/plan)] = { ..., expiration }; editions[account] = "v3.1" | "v2.2"
   var STORE = "sws-aws-accounts";
 
   function say(el, text, cls) { el.textContent = text; el.className = "status " + (cls || ""); }
@@ -25,6 +25,8 @@
     try { localStorage.setItem("sws-aws-tab", name); } catch (e) { /* none */ }
     Array.prototype.forEach.call(document.querySelectorAll("[data-tab]"), function (b) { var on = b.getAttribute("data-tab") === name; b.setAttribute("aria-selected", on ? "true" : "false"); b.tabIndex = on ? 0 : -1; });
     Array.prototype.forEach.call(document.querySelectorAll("[data-panel]"), function (p) { p.classList.toggle("off", !!mem.idToken && p.getAttribute("data-panel") !== name); });
+    // Look-sensitive roles are "for this tab" (design 12, security.aws.a): leaving the tab that asked drops them.
+    dropWhere(function (c) { return c.tab && c.tab !== name; });
     if (window.Consoles) Consoles.opened(name);
   }
   Array.prototype.forEach.call(document.querySelectorAll("[data-tab]"), function (b) { b.onclick = function () { setTab(b.getAttribute("data-tab")); }; });
@@ -54,10 +56,10 @@
   // Keep the session across a refresh, sealed with this device's key (sealed-store.js). Expired parts are dropped.
   function persist() {
     if (!window.SealedStore || !SealedStore.available() || !mem.idToken) return Promise.resolve();
-    // Change-role credentials are never sealed (security.aws.c, R-003): after a reload, changing AWS needs a
-    // fresh assume. Only the ID token and read-role credentials are kept.
+    // Only look roles are sealed (security.aws.c R-003, security.aws.a, design 12): change and look-sensitive
+    // credentials never survive a reload. Roles.storable keeps that floor whatever the catalogue says.
     var keep = {}, exp = mem.claims.exp * 1000;
-    Object.keys(mem.creds).forEach(function (k) { if (!/\/sws-aws-platform-change$/.test(k)) { keep[k] = mem.creds[k]; exp = Math.max(exp, mem.creds[k].expiration); } });
+    Object.keys(mem.creds).forEach(function (k) { var c = mem.creds[k]; if (c.id && !c.plan && !c.tab && Roles.storable(c.id)) { keep[k] = c; exp = Math.max(exp, c.expiration); } });
     return SealedStore.seal(rec("session"), { idToken: mem.idToken, creds: keep }, exp).catch(function () { /* memory only */ });
   }
   function restore() {
@@ -65,8 +67,10 @@
     return SealedStore.open(rec("session")).then(function (s) {
       if (!s) return;
       var now = Date.now();
-      // Change-role credentials are never restored, even from a record an older build sealed (security R-013 a).
-      Object.keys(s.creds || {}).forEach(function (k) { if (!/\/sws-aws-platform-change$/.test(k) && s.creds[k].expiration - now > 60 * 1000) mem.creds[k] = s.creds[k]; });
+      // Only look roles are restored, even from a record an older build sealed (security R-013 a): an older record
+      // without a role id is dropped, and the role is simply asked for again.
+      Object.keys(s.creds || {}).forEach(function (k) { var c = s.creds[k]; if (c && c.id && !c.plan && !c.tab && Roles.storable(c.id) && c.expiration - now > 60 * 1000) mem.creds[k] = c; });
+      changed();
       if (s.idToken && decodeJwt(s.idToken).exp * 1000 - now > 60 * 1000) showSignedIn(s.idToken, true);
       else if (Object.keys(mem.creds).length) { $("who").textContent = "Your Google sign-in has expired; AWS credentials still valid are kept until they end. Sign in again for new ones."; $("step1-done").hidden = false; renderAccounts(); }
     }).catch(function () {});
@@ -142,36 +146,99 @@
   function awsError(doc, status) {
     return new Error((xmlText(doc, "Code") || ("HTTP " + status)) + ": " + (xmlText(doc, "Message") || "no message"));
   }
+  // ---- Roles held: one record per account, role and (for a plan) plan step ----
+  // assume(acct, id, opts): id is a catalogue id (roles.js), or a v2.2 name in an older plan file.
+  //   opts.plan, opts.step: a plan's step; the session is named plan-<id>-s<step>, and it is dropped when the plan ends.
+  //   opts.values: fills the role's session policy (one bucket, one record, one log group), sent to STS as Policy.
+  //   opts.tab: a look-sensitive role got for one tab, dropped on leaving it.
+  // Which template an account runs is learnt from STS itself: v3.1's roles first, then v2.2's two; once a v3.1 role
+  // has answered for an account, v2.2 is never tried there again in this visit (template v3.1 removes it).
   var pending = {};
-  function assume(acct, role) {
-    var key = acct.id + "/" + role, c = mem.creds[key];
-    if (c && c.expiration - Date.now() > 5 * 60 * 1000) return Promise.resolve(c);
+  function changed() { try { window.dispatchEvent(new CustomEvent("sws-roles")); } catch (e) { /* none */ } }
+  function credKey(acct, id, opts) {
+    return acct.id + "/" + id + (opts.plan ? "/" + Roles.sessionName(opts.plan, opts.step) : "") + (opts.values ? "/" + JSON.stringify(opts.values) : "");
+  }
+  function assume(acct, id, opts) {
+    opts = opts || {};
+    var key = credKey(acct, id, opts), c = mem.creds[key];
+    if (c && c.expiration - Date.now() > 5 * 60 * 1000) { if (opts.tab) c.tab = opts.tab; return Promise.resolve(c); }
     if (!mem.idToken) return Promise.reject(new Error("Sign in with Google first."));
     if (pending[key]) return pending[key]; // one STS call for callers asking at the same time
-    var p = assumeNow(acct, role, key);
+    var p = assumeNow(acct, id, key, opts);
     pending[key] = p;
     p.then(function () { delete pending[key]; }, function () { delete pending[key]; });
     return p;
   }
-  function assumeNow(acct, role, key) {
-    var c;
-    var body = new URLSearchParams({
-      Action: "AssumeRoleWithWebIdentity", Version: "2011-06-15", RoleArn: roleArn(acct, role),
-      RoleSessionName: "sws-aws-platform", WebIdentityToken: mem.idToken, DurationSeconds: "3600"
-    }).toString();
-    var asked = mem.idToken;
-    return AwsTransport.fetch("https://sts.amazonaws.com/", { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: body })
-      .then(function (r) { return r.text().then(function (t) { return { ok: r.ok, status: r.status, doc: new DOMParser().parseFromString(t, "text/xml") }; }); })
-      .then(function (x) {
-        if (!x.ok) throw awsError(x.doc, x.status);
-        c = { accessKeyId: xmlText(x.doc, "AccessKeyId"), secretAccessKey: xmlText(x.doc, "SecretAccessKey"),
-              sessionToken: xmlText(x.doc, "SessionToken"), expiration: Date.parse(xmlText(x.doc, "Expiration")) };
-        // Signed out (or signed in as someone else) while STS answered: drop them (security R-013 b).
-        if (mem.idToken !== asked) throw new Error("Signed out while AWS was answering; nothing kept.");
-        mem.creds[key] = c;
-        persist();
-        return c;
-      });
+  function editionsToTry(acct, id) {
+    if (Roles.legacy(id)) return mem.editions[acct.id] === "v3.1" ? [] : ["v2.2"];
+    var e = mem.editions[acct.id];
+    return e === "v3.1" ? ["v3.1"] : e === "v2.2" ? ["v2.2", "v3.1"] : ["v3.1", "v2.2"];
+  }
+  function denied(e) { return /AccessDenied|not authorized/i.test(e.message); }
+  function assumeNow(acct, id, key, opts) {
+    var tries = editionsToTry(acct, id).filter(function (ed) { return Roles.roleName(id, ed); }), first = null;
+    if (!tries.length) return Promise.reject(new Error(Roles.legacy(id)
+      ? "refused: this plan was written for template v2.2's change role, which this account no longer has (it runs v3.1). It is made in the AWS console now."
+      : "refused: " + Roles.label(id) + " is not a role this page may hold."));
+    var session = Roles.sessionName(opts.plan, opts.step), policy = opts.values ? Roles.policy(id, opts.values) : null, asked = mem.idToken;
+    function attempt(i) {
+      var ed = tries[i], name = Roles.roleName(id, ed);
+      var params = { Action: "AssumeRoleWithWebIdentity", Version: "2011-06-15", RoleArn: roleArn(acct, name),
+        RoleSessionName: session, WebIdentityToken: mem.idToken, DurationSeconds: String(Roles.duration(id)) };
+      if (policy) params.Policy = policy;
+      return AwsTransport.fetch("https://sts.amazonaws.com/", { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(params).toString() })
+        .then(function (r) { return r.text().then(function (t) { return { ok: r.ok, status: r.status, doc: new DOMParser().parseFromString(t, "text/xml") }; }); })
+        .then(function (x) {
+          if (!x.ok) throw awsError(x.doc, x.status);
+          var c = { accessKeyId: xmlText(x.doc, "AccessKeyId"), secretAccessKey: xmlText(x.doc, "SecretAccessKey"),
+            sessionToken: xmlText(x.doc, "SessionToken"), expiration: Date.parse(xmlText(x.doc, "Expiration")),
+            key: key, account: acct.id, id: id, role: name, edition: ed, session: session, plan: opts.plan || null, tab: opts.tab || null,
+            policy: policy, words: opts.values ? Roles.words(id, opts.values) : "" };
+          // Signed out (or signed in as someone else) while STS answered: drop them (security R-013 b).
+          if (mem.idToken !== asked) throw new Error("Signed out while AWS was answering; nothing kept.");
+          if (!Roles.legacy(id)) mem.editions[acct.id] = ed;
+          mem.creds[key] = c;
+          persist(); changed();
+          return c;
+        }).catch(function (e) {
+          if (!first) first = e;
+          if (denied(e) && i + 1 < tries.length) return attempt(i + 1);
+          // A plan written for v2.2's change role, on an account whose template no longer has it: not possible here.
+          if (Roles.legacy(id) && denied(first)) throw new Error("refused: this plan needs template v2.2's " + id + ", which this account does not have. Template v3.1 has no role for it from this page; it is made in the AWS console.");
+          throw first;
+        });
+    }
+    return attempt(0);
+  }
+  // Drop: forget credentials in this page (memory and the sealed store). It is not revocation: STS credentials stay
+  // valid at AWS until they expire, which is why change roles are got for 900 s (design 12, security.aws.a).
+  function dropWhere(test) {
+    var gone = [];
+    Object.keys(mem.creds).forEach(function (k) { if (test(mem.creds[k], k)) { gone.push(mem.creds[k]); delete mem.creds[k]; } });
+    if (gone.length) { persist(); changed(); }
+    return gone;
+  }
+  function dropNote(gone) {
+    if (!gone.length) return "";
+    var until = Math.max.apply(null, gone.map(function (c) { return c.expiration; }));
+    return " " + gone.map(function (c) { return Roles.label(c.id); }).filter(function (v, i, a) { return a.indexOf(v) === i; }).join(", ") +
+      " dropped from this page (valid at AWS until " + new Date(until).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "UTC" }) + " UTC).";
+  }
+  // AWS no longer accepts these credentials (the role was removed by a stack update, or they expired early): drop
+  // every role held for that account from that template, and learn the template again on the next ask.
+  var STALE = /InvalidClientTokenId|UnrecognizedClient|InvalidAccessKeyId|ExpiredToken|security token included in the request is (invalid|expired)/;
+  function checkStale(c, r) {
+    if (!c || !c.account || !r || (r.status !== 403 && r.status !== 400)) return Promise.resolve(r);
+    return r.clone().text().then(function (t) {
+      if (STALE.test(t)) { dropWhere(function (x) { return x.account === c.account && x.edition === c.edition; }); delete mem.editions[c.account]; }
+      return r;
+    }, function () { return r; });
+  }
+  function dropPlan(plan) { return dropNote(dropWhere(function (c) { return c.plan === plan; })); }
+  function held() {
+    var now = Date.now();
+    dropWhere(function (c) { return c.expiration <= now; });
+    return Object.keys(mem.creds).map(function (k) { return mem.creds[k]; });
   }
 
   // ---- Signed calls (query API for STS and IAM, JSON for Cost Explorer) ----
@@ -179,14 +246,14 @@
     var url = "https://" + host + "/", body = new URLSearchParams(params).toString();
     var headers = { "content-type": "application/x-www-form-urlencoded; charset=utf-8" };
     return SigV4.sign({ method: "POST", url: url, headers: headers, body: body }, creds, "us-east-1", service)
-      .then(function (h) { return AwsTransport.fetch(url, { method: "POST", headers: h, body: body }); })
+      .then(function (h) { return AwsTransport.fetch(url, { method: "POST", headers: h, body: body }); }).then(function (r) { return checkStale(creds, r); })
       .then(function (r) { return r.text().then(function (t) { var d = new DOMParser().parseFromString(t, "text/xml"); if (!r.ok) throw awsError(d, r.status); return d; }); });
   }
   function jsonCall(creds, host, service, target, payload, region, jsonVersion) {
     var url = "https://" + host + "/", body = JSON.stringify(payload);
     var headers = { "content-type": "application/x-amz-json-" + (jsonVersion || "1.1"), "x-amz-target": target };
     return SigV4.sign({ method: "POST", url: url, headers: headers, body: body }, creds, region || "us-east-1", service)
-      .then(function (h) { return AwsTransport.fetch(url, { method: "POST", headers: h, body: body }); })
+      .then(function (h) { return AwsTransport.fetch(url, { method: "POST", headers: h, body: body }); }).then(function (r) { return checkStale(creds, r); })
       .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error((j.__type || r.status) + ": " + (j.message || j.Message || "")); return j; }); });
   }
   function getRole(creds, name) {
@@ -228,12 +295,12 @@
 
   function stat(k, v) { return el("div", { class: "stat" }, [el("span", { class: "k", text: k }), el("span", { class: "v", text: v })]); }
   function wrongGoogle(acct) { return acct.sub && mem.claims && acct.sub !== mem.claims.sub; }
-  function readAccount(acct, out, onReady) {
-    out.textContent = ""; var st = el("p", { class: "status", text: "Asking STS for one-hour read-only credentials..." }); out.appendChild(st);
-    assume(acct, "sws-aws-platform-read").then(function (c) {
+  function readAccount(acct, out, onReady, again) {
+    out.textContent = ""; var st = el("p", { class: "status", text: "Asking STS for one-hour credentials for See costs..." }); out.appendChild(st);
+    assume(acct, "read-billing").then(function (c) {
       return queryCall(c, "sts.amazonaws.com", "sts", { Action: "GetCallerIdentity", Version: "2011-06-15" }).then(function (d) {
         if (!acct.ready || acct.sub !== mem.claims.sub) { acct.ready = true; acct.sub = mem.claims.sub; saveAccounts(accounts); if (onReady) onReady(); }
-        var arn = xmlText(d, "Arn"), stats = el("div", { class: "stats" }, [stat("Role", (arn.split(":assumed-role/")[1] || arn).split("/")[0]), stat("Until", new Date(c.expiration).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false, timeZoneName: "short" }))]);
+        var arn = xmlText(d, "Arn"), stats = el("div", { class: "stats" }, [stat("Role", (arn.split(":assumed-role/")[1] || arn).split("/")[0]), stat("Template", c.edition === "v3.1" ? "v3.1 (small roles)" : "v2.2 (read and change)"), stat("Until", new Date(c.expiration).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false, timeZoneName: "short" }))]);
         out.textContent = ""; out.appendChild(stats);
         var line = el("p", { class: "small", text: "Signed in to AWS as " + arn + "." }); out.appendChild(line);
         var now = new Date(), start = now.toISOString().slice(0, 8) + "01", end = now.toISOString().slice(0, 10);
@@ -246,6 +313,8 @@
           }, function (e) { stats.appendChild(stat("Cost this month", "not read (" + e.message + ")")); });
       });
     }).catch(function (e) {
+      // Credentials AWS no longer takes were dropped (checkStale): ask once more, learning the template afresh.
+      if (!again && STALE.test(e.message)) return readAccount(acct, out, onReady, true);
       var hint = "";
       if (/AccessDenied|InvalidIdentityToken|not authorized/.test(e.message))
         hint = wrongGoogle(acct) ? " This account trusts the Google account ID ending " + acct.sub.slice(-6) + "; you are signed in as the one ending " + mem.claims.sub.slice(-6) + ". Sign out and sign in with that account."
@@ -404,10 +473,13 @@
   function showPlan(plan, acct, out, st, onApplied) {
     if (plan.action === "cloudformation.update_stack") return showStackPlan(plan, acct, out, st, onApplied);
     out.textContent = ""; say(st, "Reading the role as it is now, with the change role...");
-    assume(acct, plan.role).then(function (c) {
+    // One plan, one session: plan-<id>-s1, dropped from the page when the plan ends (design 12 section 4).
+    var pid = Roles.newPlanId();
+    function end(msg, cls) { say(st, msg + dropPlan(pid), cls); }
+    assume(acct, plan.role, { plan: pid, step: 1 }).then(function (c) {
       return getRole(c, plan.target_role).then(function (before) {
         var r = Plans.apply(before, plan);
-        if (r.unchanged) return say(st, "Nothing to do: " + plan.target_role + " already " + (plan.add ? "trusts " + plan.add.join(", ") : "no longer trusts " + plan.remove.join(", ")) + ".", "ok");
+        if (r.unchanged) return end("Nothing to do: " + plan.target_role + " already " + (plan.add ? "trusts " + plan.add.join(", ") : "no longer trusts " + plan.remove.join(", ")) + ".", "ok");
         out.appendChild(el("h4", { text: "What changes (- removed, + added)" }));
         out.appendChild(diffView(JSON.stringify(before, null, 2), JSON.stringify(r.after, null, 2), jsonLine));
         out.appendChild(el("details", { class: "full" }, [el("summary", { text: "The whole policy, now and after" }),
@@ -434,13 +506,13 @@
           }).then(function (now) {
             var ok = Plans.same(now, r.after);
             if (ok && onApplied) setTimeout(onApplied, 1500);
-            say(st, ok ? (TWIN ? "Applied and checked in the twin (synthetic, not your AWS): " : "Applied and checked: ") + plan.target_role + (r.added ? " now trusts " + r.added.join(", ") : " no longer trusts " + r.removed.join(", ")) + "." : "Applied, but the role read back differs from the plan. Read it again.", ok ? "ok" : "bad");
-          }).catch(function (e) { go.disabled = false; say(st, e.message, "bad"); });
+            end(ok ? (TWIN ? "Applied and checked in the twin (synthetic, not your AWS): " : "Applied and checked: ") + plan.target_role + (r.added ? " now trusts " + r.added.join(", ") : " no longer trusts " + r.removed.join(", ")) + "." : "Applied, but the role read back differs from the plan. Read it again.", ok ? "ok" : "bad");
+          }).catch(function (e) { end("Failed: " + e.message + ".", "bad"); });
         };
         out.appendChild(go);
-        say(st, "This is the plan. Nothing has changed yet.", "");
+        say(st, "This is the plan. Nothing has changed yet. It runs as " + Roles.label(plan.role) + ", session plan-" + pid + "-s1.", "");
       });
-    }).catch(function (e) { say(st, e.message, "bad"); });
+    }).catch(function (e) { end(e.message, "bad"); });
   }
   // A plan that updates this platform's own CloudFormation stack: the template AWS holds now beside the site's,
   // then AWS's own change set (what it will add, modify or replace), then Execute. Two approvals.
@@ -464,13 +536,15 @@
   }
   function showStackPlan(plan, acct, out, st, onApplied) {
     out.textContent = ""; say(st, "Reading the stack's template as it is now, with the change role...");
-    assume(acct, plan.role).then(function (c) {
+    var pid = Roles.newPlanId();
+    function end(msg, cls) { say(st, msg + dropPlan(pid), cls); }
+    assume(acct, plan.role, { plan: pid, step: 1 }).then(function (c) {
       return Promise.all([
         cfn(c, { Action: "GetTemplate", StackName: plan.stack, TemplateStage: "Original" }).then(function (d) { return xmlText(d, "TemplateBody"); }),
         fetch(plan.template).then(function (r) { return r.text(); })
       ]).then(function (t) {
         var before = t[0], after = t[1];
-        if (Plans.sameTemplate(before, after)) return say(st, "Nothing to do: " + plan.stack + " already runs this site's template.", "ok");
+        if (Plans.sameTemplate(before, after)) return end("Nothing to do: " + plan.stack + " already runs this site's template.", "ok");
         out.appendChild(el("h4", { text: "The template: what changes (- removed, + added)" })); out.appendChild(diffView(before, after));
         var go = el("button", { type: "button", class: "approve", text: "1. Approve: ask AWS what this will change" });
         go.onclick = function () {
@@ -481,28 +555,38 @@
           (plan.parameters || []).forEach(function (k, i) { params["Parameters.member." + (i + 1) + ".ParameterKey"] = k; params["Parameters.member." + (i + 1) + ".UsePreviousValue"] = "true"; });
           cfn(c, params).then(function () { return pollChangeSet(c, plan, name, 0); }).then(function (d) {
             if (xmlText(d, "Status") !== "CREATE_COMPLETE") throw new Error("Change set " + xmlText(d, "Status") + ": " + xmlText(d, "StatusReason"));
-            var list = el("ul", {});
+            var list = el("ul", {}), changes = [];
             Array.prototype.forEach.call(d.getElementsByTagName("ResourceChange"), function (rc) {
               var t = function (tag) { var n = rc.getElementsByTagName(tag)[0]; return n ? n.textContent : ""; };
+              changes.push({ action: t("Action"), logicalId: t("LogicalResourceId"), physicalId: t("PhysicalResourceId"), type: t("ResourceType"), replacement: t("Replacement"),
+                details: Array.prototype.map.call(rc.getElementsByTagName("Target"), function (g) { var q = function (tag) { var n = g.getElementsByTagName(tag)[0]; return n ? n.textContent : ""; }; return { attribute: q("Attribute"), name: q("Name") }; }) });
               list.appendChild(el("li", { text: t("Action") + " " + t("LogicalResourceId") + " (" + t("ResourceType") + ")" + (t("Replacement") ? ", replacement: " + t("Replacement") : "") }));
             });
             out.appendChild(el("h4", { text: "AWS says this will change" })); out.appendChild(list);
+            // The narrower refusal (security.aws.a, 2b.3): never offered while it touches either role's rights.
+            var refused = Plans.refuseChangeSet(after, changes);
+            if (refused.length) {
+              cfn(c, { Action: "DeleteChangeSet", StackName: plan.stack, ChangeSetName: name }).catch(function () { /* it expires on its own */ });
+              out.appendChild(el("ul", {}, refused.map(function (w) { return el("li", { text: w }); })));
+              return end("Refused: this page does not execute a change set that changes what the platform's roles may do, or that carries a Transform or a custom resource. Such a change is made in the AWS console.", "bad");
+            }
             var run = el("button", { type: "button", class: "approve", text: "2. Approve: execute the change set" });
             run.onclick = function () {
               run.disabled = true; say(st, "Executing...");
-              cfn(c, { Action: "ExecuteChangeSet", StackName: plan.stack, ChangeSetName: name })
-                .then(function () { return pollStack(c, plan, st, 0); })
-                .then(function (status) { if (/_COMPLETE$/.test(status) && !/ROLLBACK/.test(status) && onApplied) setTimeout(onApplied, 1500); say(st, /_COMPLETE$/.test(status) && !/ROLLBACK/.test(status) ? (TWIN ? "Applied and checked in the twin (synthetic, not your AWS): " : "Applied and checked: ") + plan.stack + " is " + status + "." : "Stack ended " + status + ": see its events in CloudFormation.", /ROLLBACK|FAILED/.test(status) ? "bad" : "ok"); })
-                .catch(function (e) { run.disabled = false; say(st, e.message, "bad"); });
+              // Step 2 of the plan: its own session, plan-<id>-s2.
+              assume(acct, plan.role, { plan: pid, step: 2 }).then(function (c2) {
+                return cfn(c2, { Action: "ExecuteChangeSet", StackName: plan.stack, ChangeSetName: name }).then(function () { return pollStack(c2, plan, st, 0); });
+              }).then(function (status) { if (/_COMPLETE$/.test(status) && !/ROLLBACK/.test(status) && onApplied) setTimeout(onApplied, 1500); end(/_COMPLETE$/.test(status) && !/ROLLBACK/.test(status) ? (TWIN ? "Applied and checked in the twin (synthetic, not your AWS): " : "Applied and checked: ") + plan.stack + " is " + status + "." : "Stack ended " + status + ": see its events in CloudFormation.", /ROLLBACK|FAILED/.test(status) ? "bad" : "ok"); })
+                .catch(function (e) { end("Failed: " + e.message + ".", "bad"); });
             };
             out.appendChild(run);
             say(st, "AWS's change set is ready. Nothing has changed yet.", "");
-          }).catch(function (e) { go.disabled = false; say(st, e.message, "bad"); });
+          }).catch(function (e) { end("Failed: " + e.message + ".", "bad"); });
         };
         out.appendChild(go);
         say(st, "This is the plan. Nothing has changed yet.", "");
       });
-    }).catch(function (e) { say(st, e.message + (/AccessDenied|not authorized/.test(e.message) ? " (The stack must run template v2 or later before it can update itself; the first update to v2 is made in the console.)" : ""), "bad"); });
+    }).catch(function (e) { end(e.message + (/AccessDenied|not authorized/.test(e.message) ? " (The stack must run template v2 or later before it can update itself; the first update to v2 is made in the console.)" : ""), "bad"); });
   }
 
   fetch("plans/index.json").then(function (r) { return r.json(); }).then(function (ix) {
@@ -510,7 +594,7 @@
   }).then(function (p) { plans = p; renderPlans(); });
 
   $("sign-out").onclick = function () {
-    mem.idToken = null; mem.claims = null; mem.creds = {};
+    mem.idToken = null; mem.claims = null; mem.creds = {}; mem.editions = {}; changed();
     if (window.google && google.accounts) google.accounts.id.disableAutoSelect();
     $("step1-done").hidden = true; $("signed-out-hero").hidden = false; $("tabs").hidden = true; renderAccounts();
     if (renewTimer) clearTimeout(renewTimer);
@@ -542,7 +626,9 @@
     ps.onchange = function () { AwsTwin.usePack(ps.value); location.href = location.pathname + "?twin&pack=" + ps.value; };
   }
   window.Platform = { me: function () { return mem.claims ? { sub: mem.claims.sub, email: mem.claims.email, name: mem.claims.name } : null; }, enterTwin: enterTwin, diffView: diffView, jsonLine: jsonLine, assume: assume, jsonCall: jsonCall, xmlText: xmlText, awsError: awsError, el: el, say: say,
-    accounts: function () { return accounts; }, signedIn: function () { return !!mem.idToken; } };
+    accounts: function () { return accounts; }, signedIn: function () { return !!mem.idToken; },
+    held: held, checkStale: checkStale, drop: function (key) { return dropNote(dropWhere(function (c, k) { return k === key; })); }, dropAll: function () { return dropNote(dropWhere(function () { return true; })); },
+    dropPlan: dropPlan, edition: function (acct) { return acct ? mem.editions[acct.id] || null : null; }, setTab: function (n) { setTab(n); } };
   initGoogle();
   loadAccounts().then(restore).then(renderAccounts).then(function () { return gisReady; }).then(autoSignIn);
 })();

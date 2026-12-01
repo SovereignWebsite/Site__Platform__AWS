@@ -158,3 +158,25 @@ body.no-accounts #step4 > .toolbar, body.no-accounts .console-controls, body.no-
 .dns-form input[type=text], .dns-form textarea, .dns-form input.ttl { font: inherit; padding: .45rem .6rem; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--fg); }
 .dns-form textarea { width: 100%; margin: .4rem 0; } .dns-form input.ttl { width: 7rem; } .dns-form input[type=text] { min-width: 14rem; }
 .plan-card { margin: .8rem 0; } .plan-card h4 { margin-top: 0; }
+
+/* The role wallet (design 12): what the page holds, by account; amber while a change role is held. Never colour alone. */
+.wallet { position: relative; }
+.wallet > summary { list-style: none; cursor: pointer; font-size: .9rem; font-weight: 500; padding: .5rem .9rem; border-radius: 8px; border: 1px solid var(--line); color: var(--accent); }
+.wallet > summary::-webkit-details-marker { display: none; }
+.wallet.holding-change > summary { background: var(--warn-soft); color: var(--warn); border-color: var(--warn); font-weight: 700; }
+.wallet-panel { position: absolute; right: 0; z-index: 5; width: min(34rem, calc(100vw - 2rem)); background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: .8rem 1rem; box-shadow: 0 6px 24px rgba(0,0,0,.15); }
+.wallet-panel h3 { margin-top: 0; font-size: 1rem; } .wallet-panel h4 { margin: .8rem 0 .3rem; font-size: .9rem; }
+.wallet-list { list-style: none; padding: 0; margin: 0; } .wallet-list li { border-top: 1px solid var(--line); padding: .5rem 0; }
+.wallet-role { display: flex; flex-wrap: wrap; gap: .3rem .5rem; align-items: baseline; } .wallet-role button { margin-left: auto; padding: .2rem .6rem; }
+.wallet-panel pre { font-size: .75rem; max-height: 14rem; overflow: auto; }
+.wallet-change { display: flex; gap: .8rem; align-items: center; justify-content: space-between; margin-top: .6rem; font-weight: 600; }
+.wallet-change button { padding: .2rem .6rem; }
+.role-mark { font-size: .72rem; font-weight: 700; padding: .05rem .45rem; border-radius: 999px; white-space: nowrap; }
+.role-look { background: var(--ok-soft); color: var(--ok); }
+.role-look-sensitive { background: var(--ok-soft); color: var(--ok); outline: 1px dashed var(--ok); }
+.role-change { background: var(--warn-soft); color: var(--warn); }
+.role-change-wide { background: var(--warn-soft); color: var(--warn); outline: 2px solid var(--warn); }
+.role-admin { background: var(--bad-soft); color: var(--bad); }
+.role-line { margin: .3rem 0 .6rem; }
+@media (max-width: 640px) { .wallet-panel { position: fixed; inset: 0; width: auto; border-radius: 0; overflow: auto; } }
+.wallet-head { justify-content: space-between; align-items: center; } .wallet-head h3 { margin: 0; }

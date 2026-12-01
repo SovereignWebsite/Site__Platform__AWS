@@ -21,12 +21,24 @@ const fail = (m) => { throw new Error(m); };
   const steps = [
     ["costs", null, /This month so far/, null],
     ["stacks", "demo-site", /Stacks in eu-west-2 \(3\)/, /What it made \(3\)/],
-    ["iam", "demo-handler-role", /Who has access to this account through this site[\s\S]*you \(visitor@twin\.example\)[\s\S]*Read and Change[\s\S]*open any file in S3[\s\S]*Roles \(\d+\)/, /Who may assume it/],
+    // The twin runs template v3.1: who has access lists its small roles by their plain names (iam.aws.a's catalogue).
+    ["iam", "demo-handler-role", /Who has access to this account through this site[\s\S]*you \(visitor@twin\.example\)[\s\S]*See costs[\s\S]*Edit DNS records[\s\S]*Open the files of one bucket[\s\S]*Roles \(\d+\)/, /Who may assume it/],
     ["lambda", "demo-handler", /Functions in eu-west-2 \(3\)/, /Recent runs[\s\S]*Duration ms/],
     ["cloudfront", "EDEMOTWIN00001", /Distributions \(1\)/, /Origins/],
   ];
+  // Look-sensitive tabs (Lambda, CloudFront, Activity) never read on arrival: each says which role it needs, and its
+  // button is the press that gets it, for that tab only (design 12).
+  const press = async (tab) => {
+    const line = await pg.textContent("#console-" + tab + " .role-line");
+    if (!/Look, sensitive/.test(line) || !/for this tab only/.test(line)) fail(tab + ": role line " + line);
+    if (await pg.evaluate((t) => /\bok\b/.test(document.querySelector("#console-" + t + " .status").className), tab)) fail(tab + " read on arrival");
+    await pg.click("#console-" + tab + " .console-controls button");
+  };
   for (const [tab, pick, list, det] of steps) {
-    await pg.click("#tab-" + tab); await done(tab);
+    await pg.click("#tab-" + tab);
+    if (tab === "lambda" || tab === "cloudfront") await press(tab);
+    else if (!/Reads with /.test(await pg.textContent("#console-" + tab + " .role-line"))) fail(tab + ": no role line");
+    await done(tab);
     const body = await pg.textContent("#console-" + tab + " .console-body");
     if (!list.test(body)) fail(tab + ": list not shown: " + body.slice(0, 200));
     if (pick) {
@@ -35,7 +47,7 @@ const fail = (m) => { throw new Error(m); };
     }
   }
   // Activity: CloudTrail's history, with the calls this page just made as this site's sessions, newest first
-  await pg.click("#tab-activity"); await done("activity");
+  await pg.click("#tab-activity"); await press("activity"); await done("activity");
   const act = await pg.textContent("#console-activity .console-body");
   if (!/Done through this site in us-east-1/.test(act) || !/ListRoles/.test(act) || !/role sws-aws-platform-read/.test(act)) fail("activity: " + act.slice(0, 200));
   await pg.click("#console-activity .console-body tbody button >> nth=0");
@@ -71,10 +83,9 @@ const fail = (m) => { throw new Error(m); };
   // a region with no stacks says so
   await pg.selectOption("#console-stacks .console-controls select[aria-label=Region]", "us-east-1"); await done("stacks");
   if (!/sws-aws-platform/.test(await pg.textContent("#console-stacks .console-body"))) fail("the platform stack in us-east-1");
-  // the Firehose stream opens its files in the S3 browser
-  await pg.click("#tab-lambda"); await pg.click("#console-lambda button:has-text('demo-cloudfront-logs')");
-  await pg.click("#console-lambda button:has-text('Open its files in the S3 browser')");
-  await pg.waitForSelector("#s3-list >> text=2026/");
+  // Firehose: no template v3.1 role reads it yet (asked of iam.aws.a), so in v3.1 the Lambda tab says so.
+  await pg.click("#tab-lambda");
+  if (!/Firehose streams not read: .*No template v3\.1 role reads Firehose yet/.test(await pg.textContent("#console-lambda .console-body"))) fail("firehose note in v3.1");
   // Feedback: the message and chosen parts, read here and shown before anything is sent; the account ID masked
   await pg.click("#tab-feedback"); await pg.fill("#fb-msg", "Please chart the costs.");
   for (const p of ["lambda", "cloudfront", "stacks"]) await pg.check("#fb-part-" + p);
@@ -83,6 +94,13 @@ const fail = (m) => { throw new Error(m); };
   const pv = await pg.textContent("#feedback .fb-preview");
   if (!/Please chart the costs/.test(pv) || !/demo-handler/.test(pv) || !/EDEMOTWIN00001/.test(pv) || !/demo-site/.test(pv)) fail("feedback preview: " + pv.slice(0, 300));
   if (/111122223333/.test(pv) || !/\*{8}3333/.test(pv)) fail("feedback did not mask the account ID");
+  // Before the apply (template v2.2): the Firehose stream opens its files in the S3 browser.
+  await pg.goto(`http://localhost:${srv.address().port}/?twin&roles=v2.2`);
+  await pg.waitForSelector("#step1-done:not([hidden])");
+  await pg.click("#tab-lambda"); await pg.click("#console-lambda .console-controls button");
+  await pg.click("#console-lambda button:has-text('demo-cloudfront-logs')");
+  await pg.click("#console-lambda button:has-text('Open its files in the S3 browser')");
+  await pg.waitForSelector("#s3-list >> text=2026/");
   if (errors.length) fail("page errors: " + errors.join(" | "));
   if (outside.length) fail("the twin reached outside the page: " + [...new Set(outside)].join(", "));
   console.log("OK (consoles: costs, stacks and DNS, IAM roles, Lambda with runs and Firehose, CloudFront; details open; nothing left the page)");

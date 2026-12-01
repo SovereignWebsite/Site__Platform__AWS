@@ -14,28 +14,28 @@
     ["iam", "IAM and access"], ["s3", "the S3 browser"], ["ux", "design and usability"], ["security", "security"], ["vaults", "vaults and SG/Send"]];
   // What can be attached: each reads a little through the API layer, with the read role, and returns lines of text.
   var PARTS = [
-    { id: "lambda", label: "Lambda functions (names, runtime, memory, last change)", svc: ["lambda"], read: function (send, acct, region) {
+    { id: "lambda", role: "read-lambda", label: "Lambda functions (names, runtime, memory, last change)", svc: ["lambda"], read: function (send, acct, region) {
       return ApiAll(function (n) { return LambdaApi(send).functions(region, { next: n }); }, { maxItems: 200 }).then(function (r) {
         return ["Lambda functions in " + region + " (" + r.items.length + "):"].concat(r.items.map(function (f) { return "- " + f.name + " | " + f.runtime + " | " + f.memory + " MB | timeout " + f.timeout + " s | changed " + f.modified + " | " + (f.codeSha256 || ""); }));
       });
     } },
-    { id: "cloudfront", label: "CloudFront distributions (ids, domains, aliases, origins)", svc: ["cloudfront"], read: function (send, acct) {
+    { id: "cloudfront", role: "read-cloudfront", label: "CloudFront distributions (ids, domains, aliases, origins)", svc: ["cloudfront"], read: function (send, acct) {
       return ApiAll(function (n) { return CloudFrontApi(send, { account: acct.id }).distributions({ next: n }); }, { maxItems: 200 }).then(function (r) {
         return ["CloudFront distributions (" + r.items.length + "):"].concat(r.items.map(function (d) { return "- " + d.id + " | " + d.domain + " | aliases " + ((d.aliases || []).join(", ") || "none") + " | " + (d.enabled ? d.status : "disabled") + " | origins " + (d.origins || []).map(function (o) { return o.domain; }).join(", "); }));
       });
     } },
-    { id: "stacks", label: "CloudFormation stacks (names, status, last change)", svc: ["cloudformation"], read: function (send, acct, region) {
+    { id: "stacks", role: "read-stacks", label: "CloudFormation stacks (names, status, last change)", svc: ["cloudformation"], read: function (send, acct, region) {
       var api = CfnApi(send, { account: acct.id }), regions = region === "us-east-1" ? ["us-east-1"] : [region, "us-east-1"];
       return Promise.all(regions.map(function (rg) { return ApiAll(function (n) { return api.stacks(rg, { next: n }); }, { maxItems: 200 }).then(function (r) { return [rg, r.items]; }); })).then(function (all) {
         return [].concat.apply([], all.map(function (x) { return ["Stacks in " + x[0] + " (" + x[1].length + "):"].concat(x[1].map(function (st) { return "- " + st.name + " | " + st.status + " | " + (st.updated || st.created); })); }));
       });
     } },
-    { id: "route53", label: "Route 53 zones (names, record counts)", svc: ["route53"], read: function (send, acct) {
+    { id: "route53", role: "read-dns", label: "Route 53 zones (names, record counts)", svc: ["route53"], read: function (send, acct) {
       return ApiAll(function (n) { return Route53Api(send, { account: acct.id }).zones({ next: n }); }, { maxItems: 200 }).then(function (r) {
         return ["Route 53 hosted zones (" + r.items.length + "):"].concat(r.items.map(function (z) { return "- " + z.name + " | " + z.recordCount + " records | " + (z.private ? "private" : "public"); }));
       });
     } },
-    { id: "costs", label: "This month's costs by service (one Cost Explorer read: $0.01)", svc: ["ce"], read: function (send, acct) {
+    { id: "costs", role: "read-billing", label: "This month's costs by service (one Cost Explorer read: $0.01)", svc: ["ce"], read: function (send, acct) {
       var now = new Date(), start = now.toISOString().slice(0, 8) + "01", end = now.toISOString().slice(0, 10);
       if (start === end) return Promise.resolve(["Costs: the month has just started; nothing to show yet."]);
       return CostsApi(send, { account: acct.id }).usage({ start: start, end: end, granularity: "MONTHLY", groupBy: "SERVICE", maxPages: 2 }).then(function (r) {
@@ -72,9 +72,10 @@
       var chosen = PARTS.filter(function (p) { return $("fb-part-" + p.id).checked; });
       if (!msg.value.trim() && !chosen.length) return P.say(st, "Write something, or choose a part of the account to share.", "bad");
       if (chosen.length && !a) return P.say(st, "Add an account first (Accounts tab) to share parts of it.", "bad");
-      P.say(st, chosen.length ? "Reading " + chosen.length + " part" + (chosen.length === 1 ? "" : "s") + " with the read role..." : "");
-      var sender = a && window.Consoles ? window.Consoles.sender(a) : null;
-      Promise.all(chosen.map(function (p) { return p.read(sender, a, region.value).catch(function (e) { return [p.label + ": not read (" + e.message + ")"]; }); })).then(function (parts) {
+      // Each part reads with its own role (template v3.1's small roles); a look-sensitive one only for this tab.
+      P.say(st, chosen.length ? "Reading " + chosen.length + " part" + (chosen.length === 1 ? "" : "s") + ", each with its own role: " + chosen.map(function (p) { return Roles.label(p.role); }).join(", ") + "..." : "");
+      function sender(p) { return a && window.Consoles ? window.Consoles.sender(a, p.role, Roles.risk(p.role) === "look-sensitive" ? { tab: "feedback" } : undefined) : null; }
+      Promise.all(chosen.map(function (p) { return p.read(sender(p), a, region.value).catch(function (e) { return [p.label + ": not read (" + e.message + ")"]; }); })).then(function (parts) {
         var lines = ["For: " + to.value, "From: the site's owner, on " + location.host + (TWIN ? " (twin: synthetic data)" : ""), "When: " + new Date().toISOString().slice(0, 16).replace("T", " ") + " UTC", "", msg.value.trim()];
         if (a) lines.push("", "Account: " + a.label + " (" + a.id + ")");
         parts.forEach(function (p) { lines.push(""); lines = lines.concat(p); });
