@@ -2,7 +2,7 @@
 // a site went live from commits signed by a key not yet published; nothing refused it).
 // Dinis Cruz, 22 Nov 2026, in factory.d's session: "Yes to the sign check. Yes to the org apply to the sites already there."
 //
-// Usage: node .github/ci/signers.mjs <before> <after>     (a push's range; before all zeros: just <after>)
+// Usage: node .github/ci/signers.mjs <before> <after>     (in CI the range is set by the last deploy, R-031; <before> is unused there)
 // For each new commit (merges skipped):
 //   - with an Agent: trailer: it must carry a git SSH signature by that agent's live key, and its Claude-Session:
 //     must be the session published with that key. A key counts if it is live in the Factory's team/keys.json
@@ -23,6 +23,17 @@
 //     commit), never the shared "claude" login, a [bot] or any account GitHub does not call a User. It is listed as
 //     that person's commit, never as the agent's;
 //   - "Owner override: <quote>, <where>" in the message lets a commit through that would otherwise fail; it is listed.
+// A pinned repository (.github/ci/signers-pin.json, {"agents": [...]}, as at the commit's parent, so a commit cannot
+// pin or unpin itself) accepts only commits signed by the keys of the agents it names. A person's verified commit and
+// an owner override no longer pass; without an Agent: trailer only the Factory's App passes. On GitHub several agents
+// share one owner's login, so a signature is the only thing that tells them apart (security.aws.a, 30 Nov 2026, for
+// roles.aws.platform; Dinis, 30 Nov 2026 23:26 UTC in a.conductor.aws's session: "yes on 1", to isolate the admin repository).
+// Range (R-031, security.aws.a, 1 Dec 2026): every commit reachable from the new head and not from the last deployed
+// commit: the head of the newest successful pages.yml run on dev started by a push (so its signer check ran), read
+// from the Actions API, which agents cannot write, and only if it is an ancestor of the new head. Tags are not used:
+// anyone who can push can make one. With no such run, the whole history from the head. Never only the push's range.
+// Keys are read fresh from the GitHub API at the Factory's dev head (raw.githubusercontent.com is cached for minutes),
+// and that commit is named in the summary; without a token (a local run), from the raw address.
 // Exit 1 on any refusal, so the deploy that follows does not run. Prints no secret. Needs git and ssh-keygen.
 import { execFileSync, spawnSync } from 'node:child_process';
 import { writeFileSync, appendFileSync, mkdtempSync, rmSync, readFileSync } from 'node:fs';
@@ -32,12 +43,47 @@ import { fileURLToPath } from 'node:url';
 import { createHash, createPublicKey } from 'node:crypto';
 
 export const KEYS_URL = 'https://raw.githubusercontent.com/SovereignWebsite/SovereignWebsite__IaC/dev/team/keys.json';
+export const KEYS_API = 'https://api.github.com/repos/SovereignWebsite/SovereignWebsite__IaC/contents/team/keys.json?ref=dev';
+export const KEYS_HEAD = 'https://api.github.com/repos/SovereignWebsite/SovereignWebsite__IaC/commits/dev';
+// The last deployed commit: the head of the newest successful push-started run of the workflow on dev that is an
+// ancestor of head and present here. runs(): the Actions API's list (with the token, else unauthenticated: the
+// repositories are public). null when there is none: then the whole history is checked.
+export async function lastDeployed({ cwd = process.cwd(), head = 'HEAD', runs }) {
+  const ok = (sha) => spawnSync('git', ['merge-base', '--is-ancestor', sha, head], { cwd }).status === 0;
+  for (const r of (await runs().catch(() => [])) || []) if (r?.head_sha && /^[0-9a-f]{40}$/.test(r.head_sha) && r.event === 'push' && r.conclusion === 'success' && ok(r.head_sha)) return r.head_sha;
+  return null;
+}
+export const actionsRuns = (repo, token, workflow = 'pages.yml') => async () => {
+  const url = `https://api.github.com/repos/${repo}/actions/workflows/${workflow}/runs?branch=dev&event=push&status=success&per_page=30`;
+  for (const auth of token ? [true, false] : [false]) {
+    const r = await fetch(url, { headers: { ...(auth ? { authorization: `Bearer ${token}` } : {}), accept: 'application/vnd.github+json', 'user-agent': 'sws-signers' } }).catch(() => null);
+    if (r?.ok) return (await r.json()).workflow_runs || [];
+  }
+  return [];
+};
+// The Factory's team/keys.json, fresh: the GitHub API with the workflow's token (tried twice), else the raw address.
+export async function readKeys() {
+  if (process.env.SIGNERS_KEYS_FILE) return { text: readFileSync(process.env.SIGNERS_KEYS_FILE, 'utf8'), at: 'a local file' };
+  if (process.env.GH_TOKEN) {
+    const h = { authorization: `Bearer ${process.env.GH_TOKEN}`, 'user-agent': 'sws-signers', 'cache-control': 'no-cache' };
+    for (let i = 0; i < 2; i++) {
+      const c = await fetch(KEYS_HEAD, { headers: { ...h, accept: 'application/vnd.github+json' } }).catch(() => null);
+      const sha = c?.ok ? (await c.json()).sha : null;
+      if (!sha) continue;
+      const r = await fetch(`${KEYS_API.split('?')[0]}?ref=${sha}`, { headers: { ...h, accept: 'application/vnd.github.raw+json' } }).catch(() => null);
+      if (r?.ok) return { text: await r.text(), at: `SovereignWebsite__IaC ${sha.slice(0, 12)}` };
+    }
+    throw new Error("the Factory's team/keys.json: the GitHub API did not answer");
+  }
+  const r = await fetch(KEYS_URL); if (!r.ok) throw new Error(`the Factory's team/keys.json: HTTP ${r.status}`); return { text: await r.text(), at: 'raw.githubusercontent.com (cached)' };
+}
 export const SITE_KEYS = 'site/keys';
 // The people whose own GitHub-verified commits may carry an assistant's Agent: trailer: {"people": ["<github login>"]}.
 export const PEOPLE = '.github/ci/people.json';
 // A named person: GitHub calls the account a User, and it is not Claude's shared signer or a bot.
 // The Factory's own App, which seeds and refreshes files in every site (Org apply); its commits carry no Agent: trailer.
 export const FACTORY_BOT = 'agenticcells-site-factory[bot]';
+export const PIN = '.github/ci/signers-pin.json';
 export const isPerson = (p) => !!p?.login && p.type === 'User' && p.login.toLowerCase() !== 'claude' && !/\[bot\]$/i.test(p.login);
 const keyFile = (agent) => `${SITE_KEYS}/${agent.split('@')[0]}.json`;
 const AGENT = /^[a-z0-9]+(?:[.-][a-z0-9]+)*@[a-z0-9.-]+$/i;
@@ -47,12 +93,13 @@ const fp = (k) => { try { return `sha256:${createHash('sha256').update(createPub
 const lines = (s) => (s ? s.split('\n').map((x) => x.trim()).filter(Boolean) : []);
 
 // keys: the Factory's team/keys.json entries. personVerified(sha): { verified, login } from GitHub, for commits with no Agent:.
-export async function checkSigners({ cwd = process.cwd(), before, after, keys, personVerified }) {
+export async function checkSigners({ cwd = process.cwd(), before, after, keys, personVerified, since = null }) {
   const git = (...a) => execFileSync('git', a, { cwd, encoding: 'utf8' }).trim();
   // A push that creates the branch (before all zeros) checks its whole history; a force push whose old head is gone checks only the new head.
   const known = (r) => { try { git('rev-parse', '--verify', '--quiet', `${r}^{commit}`); return true; } catch { return false; } };
   const range = before && !/^0+$/.test(before) ? (known(before) ? `${before}..${after}` : `${after}^!`) : after;
-  const commits = lines(git('rev-list', '--no-merges', range));
+  // Since the last deploy: every commit reachable from the head and not from that tag (a force push included).
+  const commits = since && known(since) ? lines(git('rev-list', '--no-merges', after, '--not', since)) : lines(git('rev-list', '--no-merges', range));
   const dir = mkdtempSync(join(tmpdir(), 'signers-'));
   const tryGit = (...a) => { try { return execFileSync('git', a, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { return null; } };
   // The keys this repository publishes at a revision: every site/keys/<name>.json whose agent matches its file name.
@@ -66,6 +113,8 @@ export async function checkSigners({ cwd = process.cwd(), before, after, keys, p
   for (const k of keys.filter(live)) { if (!factoryFps.has(k.agent)) factoryFps.set(k.agent, new Set()); factoryFps.get(k.agent).add(fp(k)); }
   // The people this repository names, as at a revision (lower case).
   const peopleAt = (rev) => { try { const d = JSON.parse(tryGit('show', `${rev}:${PEOPLE}`)); return new Set((d.people || []).filter((x) => typeof x === 'string').map((x) => x.toLowerCase())); } catch { return new Set(); } };
+  // The agents a pinned repository accepts, as at a revision; null when it is not pinned.
+  const pinAt = (rev) => { const t = tryGit('show', `${rev}:${PIN}`); if (t === null) return null; try { const d = JSON.parse(t); return new Set((Array.isArray(d.agents) ? d.agents : []).filter((a) => typeof a === 'string' && AGENT.test(a))); } catch { return new Set(); } };
   const notClaimed = (list) => list.filter((k) => !factoryFps.has(k.agent) || factoryFps.get(k.agent).has(fp(k)));
   let n = 0;
   // An allowed-signers file and the sessions published with each key, for one list of keys.
@@ -99,9 +148,11 @@ export async function checkSigners({ cwd = process.cwd(), before, after, keys, p
       const sessions = lines(git('log', '-1', '--format=%(trailers:key=Claude-Session,valueonly)', c));
       const override = (body.match(/^Owner override:\s*(.+)$/m) || [])[1];
       let why = null;
+      const pin = pinAt(`${c}^`);
+      const pinned = (list) => (pin ? list.filter((k) => pin.has(k.agent)) : list);
       if (agents.length) {
         const own = agents.length === 1 ? selfPublished(c, agents[0]) : null;
-        const { file: allowed, sessionOf } = signersFor(own ? notClaimed([own]) : [...keys, ...notClaimed(keysAt(`${c}^`))]);
+        const { file: allowed, sessionOf } = signersFor(pinned(own ? notClaimed([own]) : [...keys, ...notClaimed(keysAt(`${c}^`))]));
         const v = spawnSync('git', ['-c', 'gpg.format=ssh', '-c', 'gpg.ssh.program=ssh-keygen', '-c', `gpg.ssh.allowedSignersFile=${allowed}`, 'verify-commit', c], { cwd, encoding: 'utf8' });
         const principal = (`${v.stdout}\n${v.stderr}`.match(/Good "git" signature for (\S+)/) || [])[1];
         if (v.status !== 0) {
@@ -109,9 +160,9 @@ export async function checkSigners({ cwd = process.cwd(), before, after, keys, p
           // working under the owner's account, e.g. "Agent: Claude Code"), it is that person's commit: listed, not refused.
           // Only for names with no published key: a name with a live key still needs that key (emily.b, 24 Nov 2026).
           const published = new Set([...keys, ...keysAt(`${c}^`)].filter(live).map((k) => k.agent));
-          const p = agents.some((a) => published.has(a)) ? null : await personVerified(c);
+          const p = pin || agents.some((a) => published.has(a)) ? null : await personVerified(c);
           if (p?.verified && isPerson(p) && peopleAt(`${c}^`).has(p.login.toLowerCase())) { people.push(`${short} by ${p.login}, a person's commit GitHub verified (its Agent: ${agents.join(', ')} has no published key): ${subject}`); continue; }
-          why = `Agent: ${agents.join(', ')}, but not signed by a key published in the Factory's team/keys.json or this repository's ${SITE_KEYS}/, nor (for a name with no published key) a commit GitHub verified for a person named in ${PEOPLE}`;
+          why = pin ? `Agent: ${agents.join(', ')}, but this repository is pinned (${PIN}) to ${[...pin].join(', ') || 'no agent'}, and no key of theirs signed it` : `Agent: ${agents.join(', ')}, but not signed by a key published in the Factory's team/keys.json or this repository's ${SITE_KEYS}/, nor (for a name with no published key) a commit GitHub verified for a person named in ${PEOPLE}`;
         }
         else if (agents.length !== 1 || agents[0] !== principal) why = `signed by ${principal}, Agent: ${agents.join(', ')}`;
         else if (sessions.length !== 1 || !(sessionOf.get(principal) || new Set()).has(sessions[0])) why = `Claude-Session: missing or not the session published with ${principal}'s key`;
@@ -120,10 +171,11 @@ export async function checkSigners({ cwd = process.cwd(), before, after, keys, p
         const p = await personVerified(c);
         // GitHub verifies Claude's built-in signer as the shared login "claude": leaving out the Agent: trailer must not
         // make such a commit a person's (kate-curtis-evans.b, 24 Nov 2026). Only a GitHub User or the Factory's App counts.
-        if (p?.verified && (isPerson(p) || (p.login === FACTORY_BOT && p.type === 'Bot'))) { people.push(`${short} by ${p.login}: ${subject}`); continue; }
+        if (p?.verified && ((isPerson(p) && !pin) || (p.login === FACTORY_BOT && p.type === 'Bot'))) { people.push(`${short} by ${p.login}: ${subject}`); continue; }
+        if (pin && p?.verified) { refused.push(`${short} ${subject}: no Agent: trailer, and this repository is pinned (${PIN}): only its agents' keys or the Factory's App`); continue; }
         why = p?.verified ? `no Agent: trailer, and GitHub verifies it as ${p.login || 'an unknown account'}, which is not a person or the Factory's App` : 'no Agent: trailer and not a commit GitHub verified';
       }
-      if (override) overrides.push(`${short} (${why}); Owner override: ${override}`);
+      if (override && !pin) overrides.push(`${short} (${why}); Owner override: ${override}`);
       else refused.push(`${short} ${subject}: ${why}`);
     }
     return { checked: commits.length, ok, people, overrides, refused };
@@ -144,7 +196,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const [before, after = 'HEAD'] = process.argv.slice(2);
   const out = (s) => { console.log(s); if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, s + '\n'); };
   try {
-    const text = process.env.SIGNERS_KEYS_FILE ? readFileSync(process.env.SIGNERS_KEYS_FILE, 'utf8') : await (async () => { const r = await fetch(KEYS_URL); if (!r.ok) throw new Error(`the Factory's team/keys.json: HTTP ${r.status}`); return r.text(); })();
+    const { text, at } = await readKeys();
     const doc = JSON.parse(text), keys = Array.isArray(doc) ? doc : doc.keys || [];
     const personVerified = async (sha) => {
       if (!process.env.GH_TOKEN || !process.env.REPO) return null;
@@ -153,7 +205,10 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
       const j = await r.json();
       return { verified: j.commit?.verification?.verified === true, login: j.author?.login || j.commit?.author?.name, type: j.author?.type };
     };
-    const r = await checkSigners({ before, after, keys, personVerified });
+    const since = process.env.REPO ? await lastDeployed({ head: after, runs: actionsRuns(process.env.REPO, process.env.GH_TOKEN) }) : null;
+    // No deployed ancestor: the whole history from the head, never only this push's range (R-031).
+    const r = await checkSigners({ before: since ? null : undefined, after, keys, personVerified, since });
+    out(`Keys: the Factory's team/keys.json at ${at}. Range: ${since ? `every commit since the last deployed commit ${since.slice(0, 12)}` : 'the whole history (no earlier deploy found)'}.`);
     out(summary(r));
     process.exit(r.refused.length ? 1 : 0);
   } catch (err) {
