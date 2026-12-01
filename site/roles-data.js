@@ -212,6 +212,40 @@
    ]
   },
   {
+   "id": "read-firehose",
+   "name": "See Firehose delivery streams",
+   "plain": "List Firehose delivery streams and see where each one delivers",
+   "area": "Firehose",
+   "risk": "look",
+   "status": "v3",
+   "role_name": "sws-aws-platform-read-firehose",
+   "duration_seconds": 3600,
+   "stored": "sealed store, for the hour",
+   "side_effects": [
+    "None beyond reading; a destination's configuration is shown as the API returns it"
+   ],
+   "tabs": [
+    "Lambda (Firehose)"
+   ]
+  },
+  {
+   "id": "read-metrics",
+   "name": "See CloudWatch metrics",
+   "plain": "Read CloudWatch metric numbers, such as a function's invocations, errors and duration",
+   "area": "CloudWatch",
+   "risk": "look",
+   "status": "v3",
+   "role_name": "sws-aws-platform-read-metrics",
+   "duration_seconds": 3600,
+   "stored": "sealed store, for the hour",
+   "side_effects": [
+    "CloudWatch charges GetMetricData by the number of metrics requested (see CloudWatch's public pricing); the Lambda tab asks for a few per refresh"
+   ],
+   "tabs": [
+    "Lambda"
+   ]
+  },
+  {
    "id": "dns-edit-records",
    "name": "Edit DNS records",
    "plain": "Create, change or delete one DNS record",

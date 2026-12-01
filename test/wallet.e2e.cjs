@@ -109,7 +109,7 @@ const fail = (m) => { throw new Error(m); };
   await pg.click("#tab-s3"); await pg.click("#s3-buckets button:has-text('demo-lambda-deps')");
   await pg.waitForTimeout(400);
   const sealed = await pg.evaluate(() => SealedStore.open("twin-session").then((x) => Object.values((x && x.creds) || {}).map((c) => c.id)));
-  if (!sealed.length || sealed.some((id) => !/^read-(billing|s3-list|stacks|dns|iam)$/.test(id))) fail("sealed " + JSON.stringify(sealed));
+  if (!sealed.length || sealed.some((id) => !/^read-(billing|s3-list|stacks|dns|iam|firehose|metrics)$/.test(id))) fail("sealed " + JSON.stringify(sealed));
 
   // Phone width: the wallet is a full-screen sheet, closed by its button; no sideways scroll.
   await pg.setViewportSize({ width: 375, height: 800 });

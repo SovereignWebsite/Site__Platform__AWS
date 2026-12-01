@@ -83,9 +83,11 @@ const fail = (m) => { throw new Error(m); };
   // a region with no stacks says so
   await pg.selectOption("#console-stacks .console-controls select[aria-label=Region]", "us-east-1"); await done("stacks");
   if (!/sws-aws-platform/.test(await pg.textContent("#console-stacks .console-body"))) fail("the platform stack in us-east-1");
-  // Firehose: no template v3.1 role reads it yet (asked of iam.aws.a), so in v3.1 the Lambda tab says so.
-  await pg.click("#tab-lambda");
-  if (!/Firehose streams not read: .*No template v3\.1 role reads Firehose yet/.test(await pg.textContent("#console-lambda .console-body"))) fail("firehose note in v3.1");
+  // Firehose in v3.1: See Firehose delivery streams; the stream opens its files in the S3 browser.
+  await pg.click("#tab-lambda"); await pg.click("#console-lambda .console-controls button");
+  await pg.click("#console-lambda button:has-text('demo-cloudfront-logs')");
+  await pg.click("#console-lambda button:has-text('Open its files in the S3 browser')");
+  await pg.waitForSelector("#s3-list >> text=2026/");
   // Feedback: the message and chosen parts, read here and shown before anything is sent; the account ID masked
   await pg.click("#tab-feedback"); await pg.fill("#fb-msg", "Please chart the costs.");
   for (const p of ["lambda", "cloudfront", "stacks"]) await pg.check("#fb-part-" + p);

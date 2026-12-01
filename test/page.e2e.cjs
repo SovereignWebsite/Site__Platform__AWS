@@ -143,7 +143,7 @@ const flip = (p) => { const q = JSON.parse(JSON.stringify(p)); if (flips++ % 2) 
   await pg.waitForTimeout(300);
   const sealed = await pg.evaluate(() => SealedStore.open("session").then((x) => Object.keys((x && x.creds) || {})));
   // Only look roles are sealed: never a plan's session, a change role or a look-sensitive one.
-  if (sealed.some((k) => /plan-|change|dns-|s3-set-cors|read-(s3-objects|lambda|cloudfront|activity|logs)/.test(k)) || !sealed.some((k) => /\/read-(billing|stacks|dns|iam|s3-list)$/.test(k))) throw new Error("sealed creds " + JSON.stringify(sealed));
+  if (sealed.some((k) => /plan-|change|dns-|s3-set-cors|read-(s3-objects|lambda|cloudfront|activity|logs)/.test(k)) || !sealed.some((k) => /\/read-(billing|stacks|dns|iam|s3-list|firehose|metrics)$/.test(k))) throw new Error("sealed creds " + JSON.stringify(sealed));
   // The plan ran as v2.2's change role (the fallback), in a session named for the plan, for 900 s.
   if (!sessions.some((x) => /^plan-[0-9a-f]{6}-s1 900 sws-aws-platform-change$/.test(x))) throw new Error("plan session " + sessions.join(" | "));
   if (!sessions.some((x) => /^sws-aws-platform 3600 sws-aws-platform-read$/.test(x)) || sessions.some((x) => / (?!900|3600)\d+ /.test(x))) throw new Error("read sessions " + sessions.join(" | "));
