@@ -248,7 +248,10 @@
   // Append an entry to the journal and apply it to the live world; anything the clock owes is emitted first.
   function record(e) { settle(); return append(e); }
   // Who made a call: the twin's credentials name the role (ASIATWINREAD, ASIATWINCHANGE).
-  function actorOf(init) { var m = /Credential=ASIATWIN(\w+)/.exec(hdr(init, "authorization") || ""); return m ? "role:sws-aws-platform-" + m[1].toLowerCase() : "anonymous"; }
+  // Template v3.1's roles (site/twin-roles.js) have keys ASIATWINV3<n>, looked up for their role and session.
+  var V3 = root.AwsTwinRoles || null;
+  function v3Of(init) { return V3 && V3.who(init); }
+  function actorOf(init) { var v = v3Of(init); if (v && v.role) return "role:" + v.role; var m = /Credential=ASIATWIN(\w+)/.exec(hdr(init, "authorization") || ""); return m ? "role:sws-aws-platform-" + m[1].toLowerCase() : "anonymous"; }
 
   // ---- the synthetic account ----
   var B = {
@@ -470,6 +473,17 @@
     roles["demo-nightly-report-role"] = serviceTrust("lambda.amazonaws.com");
     roles["demo-cloudfront-logs-firehose"] = serviceTrust("firehose.amazonaws.com");
     var details = iamSeed();
+    // Template v3.1 (site/twin-roles.js): its small roles, each trusting the owner's Google sign-in, with its policy;
+    // in the v3.1 edition v2.2's two roles are gone, as the platform stack update removes them.
+    if (V3 && V3.edition() !== "v2.2") {
+      V3.ids().forEach(function (id, i) {
+        var n = "sws-aws-platform-" + id, R = root.Roles && root.Roles.get(id);
+        roles[n] = platformTrust();
+        details[n] = { path: "/", maxSession: 3600, id: 20 + i, created: "2026-12-01T09:00:00Z", description: R ? R.plain : "Template v3.1 role " + id, lastUsed: null, attached: [],
+          inline: { "permissions": { Version: "2012-10-17", Statement: [{ Sid: "TwinModelOfPlatformJson", Effect: "Allow", Action: V3.actions(id), Resource: "*" }] } } };
+      });
+      if (V3.edition() === "v3.1") { delete roles["sws-aws-platform-read"]; delete roles["sws-aws-platform-change"]; }
+    }
     Object.keys(roles).forEach(function (name) {
       record({ t: "2026-11-18T09:00:00.000Z", actor: source, source: source, why: "pack.seed", op: "iam.createRole", target: "arn:aws:iam::" + ACCOUNT + ":role/" + name, data: { name: name, trust: roles[name], details: details[name] } });
     });
@@ -501,11 +515,24 @@
     var A = form.get("Action");
     if (A === "AssumeRoleWithWebIdentity") {
       var role = (form.get("RoleArn") || "").split(":role/")[1] || "", exp = new Date(Date.now() + 3600e3).toISOString();
-      if (!/^sws-aws-platform-(read|change)$/.test(role)) return xmlErr("AccessDenied", "Not authorized to perform sts:AssumeRoleWithWebIdentity", 403);
+      var kind = V3 ? V3.kind(role) : (/^sws-aws-platform-(read|change)$/.test(role) ? "legacy" : null);
+      if (!kind) return xmlErr("AccessDenied", "Not authorized to perform sts:AssumeRoleWithWebIdentity", 403);
+      if (kind === "v3") {
+        // As STS checks them, for v3.1 roles: a session name of 2 to 64 of [A-Za-z0-9_+=,.@-], and 900 to 3600 s.
+        var session = form.get("RoleSessionName") || "", secs = form.has("DurationSeconds") ? +form.get("DurationSeconds") : 3600;
+        if (!/^[A-Za-z0-9_+=,.@-]{2,64}$/.test(session)) return xmlErr("ValidationError", "1 validation error detected: Value at 'roleSessionName' failed to satisfy constraint", 400);
+        if (!(secs >= 900 && secs <= 3600)) return xmlErr("ValidationError", "The requested DurationSeconds exceeds the MaxSessionDuration set for this role.", 400);
+        var policy = form.get("Policy"); if (policy) { try { JSON.parse(policy); } catch (e) { return xmlErr("MalformedPolicyDocument", "The session policy is not valid JSON.", 400); } }
+        exp = new Date(Date.now() + secs * 1000).toISOString();
+        var key = V3.issue(role, session, policy, secs);
+        return xml("<AssumeRoleWithWebIdentityResponse><AssumeRoleWithWebIdentityResult><Credentials><AccessKeyId>" + key + "</AccessKeyId><SecretAccessKey>twin-secret</SecretAccessKey><SessionToken>twin-session-token</SessionToken><Expiration>" + exp + "</Expiration></Credentials><AssumedRoleUser><Arn>arn:aws:sts::" + ACCOUNT + ":assumed-role/" + role + "/" + esc(session) + "</Arn></AssumedRoleUser></AssumeRoleWithWebIdentityResult></AssumeRoleWithWebIdentityResponse>");
+      }
       return xml("<AssumeRoleWithWebIdentityResponse><AssumeRoleWithWebIdentityResult><Credentials><AccessKeyId>ASIATWIN" + (role === "sws-aws-platform-change" ? "CHANGE" : "READ") + "</AccessKeyId><SecretAccessKey>twin-secret</SecretAccessKey><SessionToken>twin-session-token</SessionToken><Expiration>" + exp + "</Expiration></Credentials><AssumedRoleUser><Arn>arn:aws:sts::" + ACCOUNT + ":assumed-role/" + role + "/sws-aws-platform</Arn></AssumedRoleUser></AssumeRoleWithWebIdentityResult></AssumeRoleWithWebIdentityResponse>");
     }
     if (!signed(init)) return xmlErr("MissingAuthenticationToken", "Request is missing Authentication Token", 403);
     if (A === "GetCallerIdentity") {
+      var v3 = v3Of(init);
+      if (v3 && v3.role) return xml("<GetCallerIdentityResponse><GetCallerIdentityResult><Arn>arn:aws:sts::" + ACCOUNT + ":assumed-role/" + v3.role + "/" + esc(v3.session) + "</Arn><Account>" + ACCOUNT + "</Account></GetCallerIdentityResult></GetCallerIdentityResponse>");
       var who = /Credential=ASIATWIN(\w+)/.exec(hdr(init, "authorization"))[1] === "CHANGE" ? "sws-aws-platform-change" : "sws-aws-platform-read";
       return xml("<GetCallerIdentityResponse><GetCallerIdentityResult><Arn>arn:aws:sts::" + ACCOUNT + ":assumed-role/" + who + "/sws-aws-platform</Arn><Account>" + ACCOUNT + "</Account></GetCallerIdentityResult></GetCallerIdentityResponse>");
     }
@@ -1663,7 +1690,7 @@
   function tagsText(x, t) { var out = [], re = new RegExp("<" + t + ">([\\s\\S]*?)</" + t + ">", "g"), mm; while ((mm = re.exec(x))) out.push(mm[1]); return out; }
   function r53Write(m, body, init) {
     var auth = hdr(init, "authorization") || "";
-    if (!/Credential=ASIATWINCHANGE/.test(auth)) return r53Err("AccessDenied", "User: the read role is not authorized to perform this Route 53 change (the twin, as IAM would answer).", 403);
+    if (!/Credential=ASIATWINCHANGE/.test(auth) && !(v3Of(init) && v3Of(init).id)) return r53Err("AccessDenied", "User: the read role is not authorized to perform this Route 53 change (the twin, as IAM would answer).", 403);
     if (m[1] === undefined) {
       var name = String(tagText(body, "Name") || "").toLowerCase(), ref = tagText(body, "CallerReference");
       if (!/^([a-z0-9_-]+\.)+[a-z]{2,63}\.?$/.test(name) || !ref) return r53Err("InvalidInput", "A name and a caller reference are required.");
@@ -1751,20 +1778,21 @@
   // event ids, the token (an offset), and that the AssumeRoleWithWebIdentity user name is the Google subject.
   var TRAIL = [], TRAIL_N = 0;
   var READ_ACTION = /^(Get|List|Describe|Lookup|Head|Filter|Search|Select|Check|Query|Scan|View)/;
-  function trailNote(t, source, name, region, role, sub, params) {
+  function trailNote(t, source, name, region, role, sub, params, session) {
+    session = session || "sws-aws-platform";
     TRAIL_N++;
     var assumed = role && role !== "web-identity", ev = {
       eventVersion: "1.09", eventTime: new Date(t).toISOString().replace(/\.\d+Z$/, "Z"), eventSource: source, eventName: name, awsRegion: region,
       sourceIPAddress: OPERATOR_IP, userAgent: "Mozilla/5.0 (the AWS platform site)", requestParameters: params || null, responseElements: null,
       eventID: "00000000-0000-4000-9000-" + pad(TRAIL_N, 12), readOnly: READ_ACTION.test(name), eventType: "AwsApiCall", managementEvent: true,
       recipientAccountId: ACCOUNT, eventCategory: "Management",
-      userIdentity: assumed ? { type: "AssumedRole", principalId: "AROATWIN" + (role === "sws-aws-platform-change" ? "CHANGE" : "READ") + ":sws-aws-platform",
-        arn: "arn:aws:sts::" + ACCOUNT + ":assumed-role/" + role + "/sws-aws-platform", accountId: ACCOUNT,
+      userIdentity: assumed ? { type: "AssumedRole", principalId: "AROATWIN" + (role === "sws-aws-platform-change" ? "CHANGE" : role === "sws-aws-platform-read" ? "READ" : role.replace(/^sws-aws-platform-/, "").replace(/-/g, "").toUpperCase()) + ":" + session,
+        arn: "arn:aws:sts::" + ACCOUNT + ":assumed-role/" + role + "/" + session, accountId: ACCOUNT,
         sessionContext: { sessionIssuer: { type: "Role", arn: "arn:aws:iam::" + ACCOUNT + ":role/" + role, accountId: ACCOUNT, userName: role },
           webIdFederationData: { federatedProvider: "accounts.google.com" } } }
         : { type: "WebIdentityUser", principalId: "accounts.google.com:twin-client-id.apps.googleusercontent.com:" + sub, userName: sub, identityProvider: "accounts.google.com" }
     };
-    TRAIL.push({ id: ev.eventID, name: name, source: source, time: t, readOnly: ev.readOnly, user: assumed ? "sws-aws-platform" : sub, region: region, record: ev });
+    TRAIL.push({ id: ev.eventID, name: name, source: source, time: t, readOnly: ev.readOnly, user: assumed ? session : sub, region: region, record: ev });
   }
   (function seedTrail() {
     var day = Date.UTC(2026, 10, 22, 10, 0, 0);
@@ -1780,8 +1808,8 @@
   })();
   // Notes a call the page makes (from answer, before it is answered). Unsigned STS is the web identity sign-in itself.
   function noteCall(url, init, host, body) {
-    var auth = hdr(init, "authorization") || "", m = /Credential=ASIATWIN(\w+)/.exec(auth);
-    var role = m ? (m[1] === "CHANGE" ? "sws-aws-platform-change" : "sws-aws-platform-read") : null;
+    var auth = hdr(init, "authorization") || "", m = /Credential=ASIATWIN(\w+)/.exec(auth), v3 = v3Of(init);
+    var role = v3 && v3.role ? v3.role : m ? (m[1] === "CHANGE" ? "sws-aws-platform-change" : "sws-aws-platform-read") : null, session = v3 && v3.session;
     var svc = host.split(".")[0], region = (host.split(".")[1] && /-\d$/.test(host.split(".")[1])) ? host.split(".")[1] : "us-east-1", name = null, params = null;
     var target = hdr(init, "x-amz-target");
     if (svc === "s3" || /\.s3\./.test("." + host)) return; // data events: not returned by LookupEvents
@@ -1791,7 +1819,7 @@
     else { var path = new URL(url).pathname; name = ((init.method || "GET").toUpperCase() === "GET" ? "Get" : "Change") + " " + path.split("/").filter(Boolean).slice(-1)[0]; }
     if (!name) return;
     if (!role && name !== "AssumeRoleWithWebIdentity") return; // unsigned and refused: AWS records nothing either
-    trailNote(Date.now(), (svc === "monitoring" ? "monitoring" : svc) + ".amazonaws.com", name, region, role || "web-identity", "000000000000000000001", params);
+    trailNote(Date.now(), (svc === "monitoring" ? "monitoring" : svc) + ".amazonaws.com", name, region, role || "web-identity", "000000000000000000001", params, session);
   }
   function cloudtrail(target, body, init) {
     if (!signed(init)) return json({ __type: "AccessDeniedException", message: "Missing Authentication Token" }, 403);
@@ -1828,6 +1856,15 @@
       return Promise.resolve(xmlErr("AccessDenied", "Not in the twin's customer account yet: only CloudFormation and CloudFront answer it. Twin mode never calls real AWS.", 403));
     var p;
     try { noteCall(url, init, host, body); } catch (e) { /* noting never stops an answer */ }
+    // A template v3.1 role may make only the calls its policy (and its session policy) allows, as IAM would answer.
+    var refused = V3 ? V3.check(url, init, host, body) : null;
+    if (refused) {
+      var jsonish = !!hdr(init, "x-amz-target") || /^lambda\./.test(host), bad = /^INVALID:/.test(refused);
+      refused = refused.replace(/^INVALID:/, "");
+      return Promise.resolve(jsonish ? json({ __type: bad ? "UnrecognizedClientException" : "AccessDeniedException", message: refused }, 403)
+        : /Action=/.test(body) ? xmlErr(bad ? "InvalidClientTokenId" : "AccessDenied", refused, 403)
+        : xml("<Error><Code>" + (bad ? "InvalidAccessKeyId" : "AccessDenied") + "</Code><Message>" + esc(refused) + "</Message></Error>", 403));
+    }
     try {
       if (host === "sts.amazonaws.com" || /^sts\.[a-z0-9-]+\.amazonaws\.com$/.test(host)) p = sts(new URLSearchParams(body), init);
       else if (host === "iam.amazonaws.com") p = iam(new URLSearchParams(body), init);
