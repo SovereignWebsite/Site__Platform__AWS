@@ -84,7 +84,7 @@
    "duration_seconds": 900,
    "stored": "never",
    "side_effects": [
-    "A function's configuration includes its environment variables, which sometimes hold secrets. ListFunctions returns them too (Lambda API Reference, via boto3.aws.a note 22), and no IAM action or condition removes the field. So the page drops the values before showing anything: a tested code rule, not an IAM control. The real fix is no secrets in environment variables (Secrets Manager)."
+    "A function's configuration includes its environment variables, which sometimes hold secrets. ListFunctions returns them too (Lambda API Reference, via boto3.aws.a note 22), and no IAM action or condition removes the field. So the page drops the values before showing anything: a tested code rule, not an IAM control. The real fix is no secrets in environment variables (Secrets Manager). ListVersionsByFunction returns each version's configuration too, environment variables included: the same drop-at-parse rule applies."
    ],
    "tabs": [
     "Lambda"
@@ -209,6 +209,40 @@
    "tabs": [
     "Lambda (logs)",
     "Activity"
+   ]
+  },
+  {
+   "id": "read-acm",
+   "name": "See TLS certificates",
+   "plain": "List certificates and see each one's domains, status, expiry and validation",
+   "area": "ACM",
+   "risk": "look",
+   "status": "v3",
+   "role_name": "sws-aws-platform-read-acm",
+   "duration_seconds": 3600,
+   "stored": "sealed store, for the hour",
+   "side_effects": [
+    "None beyond reading"
+   ],
+   "tabs": [
+    "Map (SG/Send deployment)"
+   ]
+  },
+  {
+   "id": "read-tags",
+   "name": "See resource tags across services",
+   "plain": "Find resources by their tags, across services",
+   "area": "Tags",
+   "risk": "look",
+   "status": "v3",
+   "role_name": "sws-aws-platform-read-tags",
+   "duration_seconds": 3600,
+   "stored": "sealed store, for the hour",
+   "side_effects": [
+    "Tag values sometimes hold secrets. The page applies send.aws.a's secret-key rule and value backstop to tag values at parse, before storing or showing them (security.aws.a, e5a81d4 review)"
+   ],
+   "tabs": [
+    "Map (SG/Send deployment)"
    ]
   },
   {
@@ -646,6 +680,54 @@
     "Whatever a roles-admin change set does, CloudFormation does it with this role's rights, so this is the bound on every role change"
    ],
    "tabs": []
+  },
+  {
+   "id": "read-lambda-code",
+   "name": "See a function's code",
+   "plain": "See a function's code",
+   "area": "Lambda",
+   "risk": "look-sensitive",
+   "status": "later",
+   "side_effects": [],
+   "tabs": [
+    "Map (SG/Send deployment)"
+   ]
+  },
+  {
+   "id": "read-cloudfront-code",
+   "name": "See a CloudFront Function's code",
+   "plain": "See a CloudFront Function's code",
+   "area": "CloudFront",
+   "risk": "look-sensitive",
+   "status": "later",
+   "side_effects": [],
+   "tabs": [
+    "Map (SG/Send deployment)"
+   ]
+  },
+  {
+   "id": "read-stack-template",
+   "name": "See a stack's template",
+   "plain": "See a stack's template",
+   "area": "CloudFormation",
+   "risk": "look-sensitive",
+   "status": "later",
+   "side_effects": [],
+   "tabs": [
+    "Map (SG/Send deployment)"
+   ]
+  },
+  {
+   "id": "read-conditional",
+   "name": "Reads for services an edge leads to",
+   "plain": "Reads for services an edge leads to",
+   "area": "Several",
+   "risk": "look",
+   "status": "later",
+   "side_effects": [],
+   "tabs": [
+    "Map (SG/Send deployment)"
+   ]
   }
  ]
 }; })(typeof window !== "undefined" ? window : globalThis);

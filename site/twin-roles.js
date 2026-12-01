@@ -1,6 +1,6 @@
 // The twin's template v3.1 roles (design 12 section 5: "the twin answers every role"). twin.js asks this file whether
 // a role may be assumed and whether a signed call is allowed, so the page's roles are tested before Dinis applies v3.1.
-// Each role's actions are its policy in iam.aws.a's platform.json (work/iam.aws.a f382c9a); a session policy sent with
+// Each role's actions are its policy in iam.aws.a's platform.json (work/iam.aws.a e5a81d4); a session policy sent with
 // AssumeRoleWithWebIdentity narrows it further, as STS would. The real bound is the role and its boundary in AWS;
 // this is a model of them, for the twin only. Synthetic: no request leaves the page.
 // Editions: ?roles=v3.1 (the default: v3.1 applied, v2.2's two roles gone), ?roles=v2.2 (before the apply), or
@@ -9,20 +9,22 @@
   "use strict";
   var ACTIONS = {
     "read-billing": ["budgets:ViewBudget", "ce:GetCostAndUsage", "ce:GetCostForecast", "ce:GetDimensionValues"],
-    "read-s3-list": ["cloudformation:GetResource", "cloudformation:ListResources", "s3:GetBucket*", "s3:ListAllMyBuckets", "s3:ListBucket", "s3:GetAccelerateConfiguration", "s3:GetEncryptionConfiguration", "s3:GetLifecycleConfiguration", "s3:ListTagsForResource"],
+    "read-s3-list": ["cloudformation:GetResource", "cloudformation:ListResources", "s3:GetAccelerateConfiguration", "s3:GetAccountPublicAccessBlock", "s3:GetAnalyticsConfiguration", "s3:GetBucket*", "s3:GetEncryptionConfiguration", "s3:GetIntelligentTieringConfiguration", "s3:GetInventoryConfiguration", "s3:GetLifecycleConfiguration", "s3:GetMetricsConfiguration", "s3:GetReplicationConfiguration", "s3:ListAllMyBuckets", "s3:ListBucket", "s3:ListTagsForResource"],
     "read-s3-objects": ["s3:GetObject"],
-    "read-lambda": ["lambda:GetFunctionConfiguration", "lambda:ListFunctions"],
-    "read-cloudfront": ["cloudfront:GetDistribution", "cloudfront:ListDistributions", "cloudfront:ListFunctions"],
-    "read-dns": ["route53:GetHostedZone", "route53:ListHostedZones", "route53:ListResourceRecordSets"],
+    "read-lambda": ["lambda:GetAccountSettings", "lambda:GetFunctionCodeSigningConfig", "lambda:GetFunctionConcurrency", "lambda:GetFunctionConfiguration", "lambda:GetFunctionEventInvokeConfig", "lambda:GetFunctionRecursionConfig", "lambda:GetFunctionUrlConfig", "lambda:GetPolicy", "lambda:GetProvisionedConcurrencyConfig", "lambda:GetRuntimeManagementConfig", "lambda:ListAliases", "lambda:ListEventSourceMappings", "lambda:ListFunctionUrlConfigs", "lambda:ListFunctions", "lambda:ListTags", "lambda:ListVersionsByFunction"],
+    "read-cloudfront": ["cloudfront:DescribeFunction", "cloudfront:GetCachePolicy", "cloudfront:GetCloudFrontOriginAccessIdentity", "cloudfront:GetDistribution", "cloudfront:GetMonitoringSubscription", "cloudfront:GetOriginAccessControl", "cloudfront:GetOriginRequestPolicy", "cloudfront:GetResponseHeadersPolicy", "cloudfront:ListCachePolicies", "cloudfront:ListDistributions", "cloudfront:ListFunctions", "cloudfront:ListOriginAccessControls", "cloudfront:ListOriginRequestPolicies", "cloudfront:ListRealtimeLogConfigs", "cloudfront:ListResponseHeadersPolicies", "cloudfront:ListTagsForResource"],
+    "read-dns": ["route53:GetDNSSEC", "route53:GetHostedZone", "route53:ListHostedZones", "route53:ListQueryLoggingConfigs", "route53:ListResourceRecordSets", "route53:ListTagsForResource"],
     "read-stacks": ["cloudformation:DescribeStackEvents", "cloudformation:DescribeStacks", "cloudformation:ListExports", "cloudformation:ListImports", "cloudformation:ListStackResources", "cloudformation:ListStacks"],
     "read-iam": ["iam:GetOpenIDConnectProvider", "iam:GetPolicy", "iam:GetPolicyVersion", "iam:GetRole", "iam:GetRolePolicy", "iam:ListAttachedRolePolicies", "iam:ListOpenIDConnectProviders", "iam:ListRolePolicies", "iam:ListRoles"],
     "read-activity": ["cloudtrail:LookupEvents"],
-    "read-logs": ["logs:DescribeLogGroups", "logs:FilterLogEvents"],
-    "read-firehose": ["firehose:ListDeliveryStreams", "firehose:DescribeDeliveryStream"],
-    "read-metrics": ["cloudwatch:GetMetricData"],
+    "read-logs": ["logs:DescribeLogGroups", "logs:DescribeMetricFilters", "logs:DescribeSubscriptionFilters", "logs:FilterLogEvents", "logs:ListTagsForResource"],
+    "read-acm": ["acm:DescribeCertificate", "acm:ListCertificates", "acm:ListTagsForCertificate"],
+    "read-tags": ["tag:GetResources", "tag:GetTagKeys", "tag:GetTagValues"],
+    "read-firehose": ["firehose:DescribeDeliveryStream", "firehose:ListDeliveryStreams"],
+    "read-metrics": ["cloudwatch:DescribeAlarms", "cloudwatch:GetMetricData"],
     "dns-edit-records": ["route53:ChangeResourceRecordSets", "route53:GetChange", "route53:ListResourceRecordSets"],
     "dns-create-zone": ["route53:CreateHostedZone", "route53:GetChange"],
-    "s3-set-cors": ["cloudformation:GetResource", "cloudformation:GetResourceRequestStatus", "cloudformation:UpdateResource", "s3:GetBucket*", "s3:ListBucket", "s3:PutBucketCORS"]
+    "s3-set-cors": ["cloudformation:GetResource", "cloudformation:GetResourceRequestStatus", "cloudformation:UpdateResource", "s3:GetAccelerateConfiguration", "s3:GetAnalyticsConfiguration", "s3:GetBucket*", "s3:GetEncryptionConfiguration", "s3:GetIntelligentTieringConfiguration", "s3:GetInventoryConfiguration", "s3:GetLifecycleConfiguration", "s3:GetMetricsConfiguration", "s3:GetReplicationConfiguration", "s3:ListBucket", "s3:ListTagsForResource", "s3:PutBucketCORS"]
   };
   var PREFIX = "sws-aws-platform-", EDITION = "v3.1";
   try { var q = new URLSearchParams(root.location.search).get("roles"); if (q === "v2.2" || q === "both" || q === "v3.1") EDITION = q; } catch (e) { /* none */ }
@@ -50,7 +52,7 @@
   }
 
   // What a call is, in IAM's words: { action: "service:Action", resource: ARN or "*", context: { condition keys } }.
-  var SVC = { cloudcontrolapi: "cloudformation", monitoring: "cloudwatch" };
+  var SVC = { cloudcontrolapi: "cloudformation", monitoring: "cloudwatch", tagging: "tag" };
   function describe(url, init, host, body) {
     var u = new URL(url), method = (init.method || "GET").toUpperCase(), svc = host.split(".")[0], target = hdr(init, "x-amz-target");
     if (/\.?s3\.[a-z0-9-]+\.amazonaws\.com$/.test(host)) {
