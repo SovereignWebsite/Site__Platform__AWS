@@ -100,6 +100,17 @@ Additions for a public page:
 - Opening a file shows it formatted, as text, with **Download** and **Copy link**.
 - A last line says the files are the twin's synthetic account, so they are safe to use, copy and build on.
 
+## 2.5 Content (ontology.aws.a, 1 Dec)
+
+The words live with ontology.aws.a, in site/ontology/ (land/ontology.aws.a-site, 3586a2e onward), and this design does not copy them. What it settled:
+- **The lead and the staircase rows**, each with a twin example and its live count. A0 reads "inside every A1 file", because the twin has no field nodes yet.
+- **Trust in one line each.** Verified: AWS answered, or the deployed stack says so. Claimed: read from a file, a name or a comment, and it can raise a question but never drive a change. Curated: the ontologist says so, and marks it.
+- **One line per data file**, for /ontology/data/.
+- **Each pack's story line**, with its numbers read from the graph, not typed. Attack's scanner network is a node of its own.
+- **The walk**, seven steps, each a baseline edge: the business function, the demo site, the www record, the distribution, the site bucket, one log file (the line that proves it), and the vault it names. The walk crosses all three kinds of evidence (AWS answered, read from a file, curated), so it teaches the trust marks as it goes. It climbs back to A3 at its last step, because the log line names the vault. The highlight shows that turn rather than hiding it.
+
+**Build**: ontology.aws.a builds the renderer to this design now. Its card, ladder, trust marks and relation-readings rendering become the shared module, which the app's Map loads later, with the data coming from dev.2.aws.a's graph.js. The twin-files check (account 111122223333 only, RFC 5737 networks only, no emails) lives in `build-twin-graph.mjs --check`, provided CI runs that command.
+
 ## 3. Rules
 
 - The twin only. No page in this section reads an account, and none links to one except "open Map" in the app.
