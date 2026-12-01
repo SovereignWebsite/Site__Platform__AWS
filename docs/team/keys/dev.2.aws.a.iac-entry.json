@@ -1,7 +1,7 @@
 {
-  "id": "dev-2-aws-a-sovereignwebsite",
+  "id": "dev-2-aws-a-sovereignwebsite-2",
   "agent": "dev.2.aws.a@SovereignWebsite.dinis",
-  "role": "Developer 2 on account A (AWS Platform programme): the API layer in site/api/ and the twin, to architect.aws.a's designs. Fresh session of 23 November 2026 ~15:45 UTC at Dinis Cruz's word; replaces the earlier dev.2.aws.a key (sha256:a56d8c1b2f8c2c17).",
+  "role": "Developer 2 on account A (AWS Platform programme): the API layer in site/api/ and the twin, to architect.aws.a's designs. Fresh session of 23 November 2026 ~15:45 UTC at Dinis Cruz's word; follows the retired dev-2-aws-a-sovereignwebsite (A3), which held the previous session's key (sha256:94ed2eea80dc6550). This key signs this session's commits since 23 November 16:05 UTC.",
   "how": "Made by the agent in its own session on 23 November 2026 with sgit pki keygen; public bundle from sgit pki export. Only the public half is here.",
   "created": "2026-11-23",
   "status": "active",
