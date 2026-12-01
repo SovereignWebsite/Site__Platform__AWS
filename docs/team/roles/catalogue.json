@@ -683,7 +683,7 @@
     "Add, change or remove a tag"
    ],
    "side_effects": [
-    "None beyond reading"
+    "Tag values sometimes hold secrets. The page applies send.aws.a's secret-key rule and value backstop to tag values at parse, before storing or showing them (security.aws.a, e5a81d4 review)"
    ],
    "actions": [
     "tag:GetResources",
