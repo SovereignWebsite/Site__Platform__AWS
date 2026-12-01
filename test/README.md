@@ -32,3 +32,4 @@ Run from the repository root (Node 22; the end-to-end test needs Playwright and 
 - `no-cookies.test.mjs`: no published file reads or writes a cookie (security.aws.a, 2f).
 - `wallet.e2e.cjs`: the page against the twin in v3.1: the wallet, each tab's role, look-sensitive roles on a press for one tab, a DNS plan as Edit DNS records for one plan (900 s, its session policy) and dropped when it ends, sovereignweb.site refused, only look roles sealed, phone width.
 - `api/firehose-secrets.test.mjs`: FirehoseApi drops a destination's credentials at parse (Splunk HEC token, HTTP endpoint attribute values, a Url's query string), keeping only "set" or "not set" (security.aws.a c3b001f).
+- `api/redact.test.mjs`: site/api/redact.js, send.aws.a's redaction rules (secret-like keys and values dropped at parse, URL query strings removed), required by security.aws.a for tag values (e5a81d4) before any tag read is shown or stored.
