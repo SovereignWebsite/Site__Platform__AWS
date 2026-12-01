@@ -172,6 +172,8 @@
       if (!opts.quiet && !TWIN && window.google && google.accounts) { google.accounts.id.disableAutoSelect(); google.accounts.id.prompt(); }
       return Promise.reject(new Error("refused: " + Roles.label(id) + " needs a fresh Google sign-in, not one restored from this device. Choose your Google account in the sign-in Google shows; then press again."));
     }
+    // A change role is only ever held for a plan step (design 12): never for a tab or a visit.
+    if (Roles.isChange(id) && !opts.plan) return Promise.reject(new Error("refused: " + Roles.label(id) + " is held only for a plan step."));
     if (pending[key]) return pending[key]; // one STS call for callers asking at the same time
     var p = assumeNow(acct, id, key, opts);
     pending[key] = p;
@@ -413,7 +415,12 @@
   // Each plan checks AWS when shown: Waiting for you (it would change something) or Done (AWS already holds
   // what it asks for). Done plans move to the history below.
   function checkPlan(plan, acct) {
-    return assume(acct, plan.role, { quiet: true }).then(function (c) {
+    // The check reads with the plan's change role (v2.2 has no narrower one), so it is held for one check session
+    // only and dropped as soon as the check ends: never for the visit (Dinis's test drive, 1 Dec).
+    var pid = Roles.newPlanId();
+    function done(v) { dropPlan(pid); return v; }
+    function fail(e) { dropPlan(pid); throw e; }
+    return assume(acct, plan.role, { quiet: true, plan: pid, step: 1 }).then(function (c) {
       if (plan.action === "cloudformation.update_stack") {
         return Promise.all([
           cfn(c, { Action: "GetTemplate", StackName: plan.stack, TemplateStage: "Original" }).then(function (d) { return xmlText(d, "TemplateBody"); }),
@@ -421,7 +428,7 @@
         ]).then(function (t) { return Plans.sameTemplate(t[0], t[1]) ? "done" : "waiting"; });
       }
       return getRole(c, plan.target_role).then(function (now) { return Plans.apply(now, plan).unchanged ? "done" : "waiting"; });
-    });
+    }).then(done, fail);
   }
   var BADGE = { checking: ["badge", "checking..."], waiting: ["badge warn", "Waiting for you"], done: ["badge ok", "Done"],
     blocked: ["badge", "Not possible yet"], error: ["badge bad", "Could not check"] };
