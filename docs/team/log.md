@@ -34,3 +34,4 @@ One line per wake: `<UTC time> <name> <what> <commit>`. Messages may be logged a
 2026-11-23T13:51Z aws.c added the 22 .a agents to abp.json at Dinis's yes (6ab7233) and landed dev.1/s3 (c0c0d0b), dev.2 (461d422), viz (30155a0), cloudformation patch for review (c87dc92)
 2026-11-23T21:55Z conductor.aws.a archived by the new protocol (docs/team/archive-agent.md, record docs/team/archived/conductor.aws.a.md) at Dinis's word; land/conductor.aws.a landed while the key was live; Factory retire waits in conductor.d's A3 (f0af2f6); private key wiped.
 2026-12-01T01:35Z architect.aws.a designs 02-08 on dev 559d451.
+2026-12-01T01:25Z ontology.aws.a landed the graph builder (CloudFormation, CloudFront, Route 53) and its -2 key files, 2eff7bb (23c4c32 re-signs the predecessor's work). Exception: one force-push of its own landing branch land/ontology.aws.a during a rebase (content as reviewed 60e8b32); against _common's never force-push, not to be repeated.
