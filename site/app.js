@@ -167,9 +167,10 @@
     if (c && c.expiration - Date.now() > 5 * 60 * 1000) { if (opts.tab) c.tab = opts.tab; return Promise.resolve(c); }
     if (!mem.idToken) return Promise.reject(new Error("Sign in with Google first."));
     if (mem.restored && (opts.plan || !Roles.storable(id))) {
-      // Ask Google once for a fresh token (with auto-select it may need no click); the role is got on the next press.
-      if (!opts.quiet && !TWIN && window.google && google.accounts) google.accounts.id.prompt();
-      return Promise.reject(new Error("refused: " + Roles.label(id) + " needs a fresh Google sign-in, not one restored from this device. Google has been asked; once you are signed in again, press again."));
+      // Ask Google for a deliberate sign-in (security.aws.a): auto-select off first, so the account is chosen with a
+      // click, never signed in silently; it comes back after that sign-in. The role is got on the next press.
+      if (!opts.quiet && !TWIN && window.google && google.accounts) { google.accounts.id.disableAutoSelect(); google.accounts.id.prompt(); }
+      return Promise.reject(new Error("refused: " + Roles.label(id) + " needs a fresh Google sign-in, not one restored from this device. Choose your Google account in the sign-in Google shows; then press again."));
     }
     if (pending[key]) return pending[key]; // one STS call for callers asking at the same time
     var p = assumeNow(acct, id, key, opts);
