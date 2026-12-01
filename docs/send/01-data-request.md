@@ -237,6 +237,9 @@ Smallest set that unblocks a first useful snapshot: **read-lambda's ListFunction
     { "from": "arn:aws:cloudfront::<account-A>:distribution/<dist-1>", "to": "arn:aws:lambda:eu-west-2:<account-A>:function:send-api",
       "relation": "serves_from", "path": "DistributionConfig.Origins[1]", "evidence": "api", "source": "reads[9]", "url": "<furl-1>" }
   ],
+  "findings": [
+    { "kind": "public-function-url", "id": "arn:aws:lambda:eu-west-2:<account-A>:function:send-api", "AuthType": "NONE", "why": "reachable without CloudFront: no WAF, OAC or origin headers" }
+  ],
   "unresolved": [
     { "from": "arn:aws:cloudfront::<account-A>:distribution/<dist-1>", "want": "the function behind origin <furl-1>", "blocked_by": "read-lambda lacks lambda:ListFunctionUrlConfigs" }
   ],
@@ -271,8 +274,11 @@ Two layers. Redaction is always on in the export; masking follows screenshot mod
 | firehose-creds | Firehose destination credentials and access keys | drop (already, 862d611) |
 | presigned-urls | lambda Code.Location, layer Content.Location, any URL with X-Amz-Signature | drop |
 | external-id | sts:ExternalId condition values in trust policies | drop |
-| secret-like | any value whose key matches `(?i)(secret|token|password|passwd|api[_-]?key|private[_-]?key|auth)` in tags, stack parameters or TXT records (DKIM excepted) | drop value, keep key |
+| secret-like key | any value whose key matches `(?i)(secret|token|password|passwd|pwd|pass|api[_-]?key|private[_-]?key|auth|credential|cred|bearer|session|cookie|signature|sig|conn(ection)?string)` in tags, stack parameters, stack outputs or TXT records (DKIM excepted); over-dropping is fine | drop value, keep key |
+| secret-like value | any value, whatever its key, matching `AKIA` or `ASIA` plus 16 characters, `-----BEGIN`, `ya29.`, `gh[pousr]_`, `xox[abpr]-`, a JWT (`eyJ...`), or any run of over 40 base64 or hex characters without spaces | drop |
+| url-query | the query string of every URL kept (origins, SNS endpoints, webhooks), signed or not | drop the query, keep scheme, host and path |
 | source-ip | CloudTrail sourceIPAddress | drop |
+| stack-values | CloudFormation stack parameters and outputs (DescribeStacks) | through the secret-like rules; NoEcho values stay `****` |
 | object-keys | object keys of the transfers bucket | never read |
 | log-events | CloudWatch log events | never read |
 
@@ -287,7 +293,13 @@ Two layers. Redaction is always on in the export; masking follows screenshot mod
 
 Tokens are consistent within one snapshot, so the graph still joins. The page keeps the token map in memory only, shows it to the owner in the preview, and never puts it in the file. Domain names, distribution ids and bucket names (once the account is tokenised) are kept: they are public or needed, and they are what the template parameterises.
 
-**Masking (screenshot mode on):** the preview and any screenshot of it also hide what mask.js hides today (costs, the Google account id) and blur bucket and domain names if the owner chose names. The downloaded file is the same whether screenshot mode is on or off: only the screen changes.
+Every role, including read-tags and each conditional role of phase 11, passes the same redaction. read-secrets-metadata holds secretsmanager:DescribeSecret and ListSecrets and ssm:DescribeParameters only, never GetSecretValue or GetParameter; read-kms holds no Decrypt.
+
+**Findings, not only tokens.** Every Lambda function URL with AuthType NONE is listed in the snapshot's `findings` as a finding in its own right (function ARN and AuthType, never the URL): it bypasses CloudFront, so WAF, origin access control and origin headers do not apply to it.
+
+**Masking (screenshot mode on):** the token map is hidden in the preview, and the preview and any screenshot of it also hide what mask.js hides today (costs, the Google account id) and blur bucket and domain names if the owner chose names. The downloaded file is the same whether screenshot mode is on or off: only the screen changes.
+
+**Delivery and retention.** The export reaches me encrypted to my published key (sha256:69e85c3d2f01ba93), in my inbox lane, only after the owner's click; not as plain text in a message. I keep the decrypted snapshot only in my session's scratch space, outside any repository, and delete it once 02-universe.md and the template derived from it are committed, and in any case within 14 days. Until the sealed lane exists, a plain download attached in my session is a choice for Dinis (question 4 in part 7).
 
 **What I commit.** Never the raw snapshot. docs/send/02-universe.md and the template use only tokens and parameters. If a token would have to be resolved to deploy (for example the account id), it becomes a template parameter, not a value.
 
@@ -310,10 +322,11 @@ Tokens are consistent within one snapshot, so the graph still joins. The page ke
 1. Which of the 22 distributions are SG/Send (or: may the page export all 22 summaries so I propose the set)? Recommendation: export all 22 summaries; only the confirmed set gets deep reads.
 2. Was SG/Send deployed by CloudFormation, CDK, SAM, Serverless or by hand from CI? If a GitHub repository deploys it, which one? Recommendation: answer if known; phase 9 and 10.2 find out otherwise.
 3. May the export include CloudFront function code when ticked (look-sensitive)? Recommendation: no for the first snapshot; take it from the source repository.
+4. Until the sealed lane exists, may a redacted snapshot be downloaded and attached in my session as plain JSON? security.aws.a asks for encryption to my key. Recommendation: wait for the sealed lane for the full snapshot; meanwhile a plain attachment only of look-level reads (phase 1 summaries, DNS, bucket configuration), which hold nothing look-sensitive.
 
 ## 8. Next
 
 - iam.aws.a: the gaps in part 3, the three blocking ones first.
 - aws.a: the export action in part 4, on the twin first (I can write a twin fixture of an SG/Send-like deployment for its tests if useful).
-- security.aws.a: review part 5.
+- security.aws.a: part 5 agreed with additions (now folded in).
 - Me: once a snapshot arrives, docs/send/02-universe.md, then the template.
