@@ -136,6 +136,11 @@
     if (d.action === "sts:GetCallerIdentity") return null;
     var arn = "arn:aws:sts::assumed-role/" + s.role + "/" + s.session;
     if (!ACTIONS[s.id].some(function (a) { return glob(a, d.action); })) return "User: " + arn + " is not authorized to perform: " + d.action + " (the twin's model of " + s.role + ")";
+    // dns-edit-records' boundary denies any record named sovereignweb.site or under it (security.aws.a, iam 79a9bd3),
+    // whatever the session policy says: modelled here so the after-apply check can be tried on the twin.
+    var names = d.context && d.context["route53:ChangeResourceRecordSetsNormalizedRecordNames"];
+    if (s.id === "dns-edit-records" && names && names.some(function (n) { return n === "sovereignweb.site" || /\.sovereignweb\.site$/.test(n); }))
+      return "User: " + arn + " is not authorized to perform: " + d.action + " on resource: " + d.resource + " with an explicit deny in a permissions boundary";
     if (s.policy && !allows(s.policy, d)) return "User: " + arn + " is not authorized to perform: " + d.action + " on resource: " + d.resource + " because no session policy allows the " + d.action + " action";
     return null;
   }
