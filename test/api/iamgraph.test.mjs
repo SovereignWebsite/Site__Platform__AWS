@@ -54,7 +54,8 @@ ok(g.fromBehaviour("no-such") === null && g.fromBehaviour("__proto__") === null,
 // ---- (3) escalation paths ----
 const none = plain(g.escalationPaths("read-dns"));
 ok(none.paths.length === 0 && none.sentence === "None found among " + "the " + g.about.kinds + " kinds we check (catalogue " + g.about.version + ")", "no path: the sentence, never a bare none, counts from the file");
-ok(none.notChecked.length === 5 && /SCPs/.test(none.notChecked[0]), "what we don't check: five lines");
+ok(none.notChecked.length === 9 && /SCPs/.test(none.notChecked[0]) && ["Deny", "Conditions", "boundaries", "not_an_edge_when"].every((w) => none.notChecked.some((l) => l.includes(w))), "what we don't check: design 13's five lines, plus Denies, conditions, boundaries and not_an_edge_when (security.aws.a)");
+ok(plain(g.escalationPaths("roles-admin")).paths.every((p) => p.evidence === "the policy says"), "every path is labelled the policy says, not proven reachable");
 const ra = plain(g.escalationPaths("roles-admin"));
 ok(ra.paths.length === c.role_edges["roles-admin"].length && ra.paths.every((p) => p.via.length >= 1 && p.via.every((v) => v.action && v.sid)), "roles-admin: one path per catalogue edge, each link with its action and statement");
 ok(ra.sentence === ra.paths.length + " ways to grant permissions", "the count sentence");

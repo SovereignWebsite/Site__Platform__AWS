@@ -17,13 +17,15 @@
 //         read/change rows { principal, role: ref | null, actions, evidence, site }; canGrant rows add entry
 //   (3) g.escalationPaths(principal) -> { principal, paths, sentence, notChecked, about }
 //         principal: a catalogue role id, or { name, statements } (an account role's policy statements)
-//         path = { entry: { id, kind, severity, effect }, via: [{ action, resource, sid }], proven }
+//         path = { entry: { id, kind, severity, effect }, via: [{ action, resource, sid }], proven, evidence }
 //   (4) g.grantedVsUsed(roleId, events, { dataEvents }) -> { role, window, used, never, cannotTell, inferred, refused }
 //   (5) g.inventory({ roles, users }) -> rows, ways to grant first, then unused longest
 //   role ref = { id, name, risk, mark }: mark L look, S look sensitive, C change, W change wide, A admin.
 //
 // Evidence is policy text, never evaluation (iam.aws.a's rule): "the policy says" can raise a finding but never claims
-// a principal can. Escalation is matched as security.aws.a's catalogue says: every match group needs one held action
+// a principal can. Escalation paths read Allow statements only: Denies, conditions, boundaries and the catalogue's
+// not_an_edge_when are not weighed (security.aws.a), so a path means "the policy says", not "proven reachable", and
+// is labelled so; "none found" stays sound, since leaving those out can only over-report. Escalation is matched as security.aws.a's catalogue says: every match group needs one held action
 // (wildcards in the policy cover the catalogue's actions; NotAction allows are read as covering every action they do not
 // name, so they over-report, as the catalogue asks). Everything from an account (names, policy text, conditions) comes
 // back as plain strings: set it as text. Written by dev.2.aws.a, 1 Dec 2026.
@@ -44,7 +46,11 @@
     "Resource policies in other accounts",
     "Roles in other accounts",
     "What secrets contain (the \"secret\" kind stops at \"unknown beyond\")",
-    "Catalogue entries still marked \"confirm\""
+    "Catalogue entries still marked \"confirm\"",
+    "Deny statements: each way to grant is what the policy text allows, not proven reachable",
+    "Conditions on the statements that allow it",
+    "Permissions boundaries",
+    "The catalogue's not_an_edge_when exceptions"
   ];
   var READ_VERB = /^(Get|List|Describe|View|Lookup|Filter|Search|Head|Select|Test|Validate|Estimate|Batch(Get|Describe))/;
   var MAX_TEXT = 2000; // text taken from an account is capped before it is returned
@@ -279,7 +285,7 @@
           for (var k = 0; k < g.length; k++) { var h = heldBy(stmts, g[k]); if (h) { via.push({ action: g[k], resource: cap(h.resource), sid: h.sid }); return true; } }
           return false;
         });
-        if (ok) paths.push({ entry: { id: e.id, kind: e.kind, severity: str(e.severity), effect: str(e.effect) }, via: via, proven: !e.requires });
+        if (ok) paths.push({ entry: { id: e.id, kind: e.kind, severity: str(e.severity), effect: str(e.effect) }, via: via, proven: !e.requires, evidence: "the policy says" });
       });
       var sentence = paths.length ? paths.length + (paths.length === 1 ? " way" : " ways") + " to grant permissions"
         : "None found among the " + about.kinds + " kinds we check (catalogue " + about.version + ")";
