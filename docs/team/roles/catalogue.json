@@ -100,7 +100,8 @@
     "s3:GetMetricsConfiguration",
     "s3:GetReplicationConfiguration",
     "s3:ListBucket",
-    "s3:ListTagsForResource"
+    "s3:ListTagsForResource",
+    "s3:GetAccountPublicAccessBlock"
    ],
    "resources": "*",
    "tabs": [
@@ -124,7 +125,8 @@
       "s3:GetMetricsConfiguration",
       "s3:GetReplicationConfiguration",
       "s3:ListBucket",
-      "s3:ListTagsForResource"
+      "s3:ListTagsForResource",
+      "s3:GetAccountPublicAccessBlock"
      ],
      "Resource": "*"
     },
@@ -138,7 +140,7 @@
      "Resource": "*"
     }
    ],
-   "note": "The S3 browser lists buckets through Cloud Control (site/api/s3.openapi.json), which reads each bucket's settings with the caller's credentials: hence the bucket-configuration reads (cfn-lint's AWS::S3::Bucket read and list handlers).",
+   "note": "The S3 browser lists buckets through Cloud Control (site/api/s3.openapi.json), which reads each bucket's settings with the caller's credentials: hence the bucket-configuration reads (cfn-lint's AWS::S3::Bucket read and list handlers). Reads for mapping a deployment (send.aws.a, docs/send/01-data-request.md part 3, work/send.aws.a 88e92b0; added before the v3.1 apply).",
    "role_name": "sws-aws-platform-read-s3-list",
    "boundary": "sws-aws-platform-boundary-read-s3-list",
    "duration_seconds": 3600,
@@ -204,7 +206,8 @@
    "name": "See Lambda functions",
    "can": [
     "List functions with runtime, memory, timeout and last change",
-    "See one function's configuration"
+    "See one function's configuration",
+    "See function URLs, versions, aliases, tags, concurrency, event source mappings and who may invoke each function"
    ],
    "cannot": [
     "Run a function",
@@ -212,11 +215,25 @@
     "Download a function's code"
    ],
    "side_effects": [
-    "A function's configuration includes its environment variables, which sometimes hold secrets. ListFunctions returns them too (Lambda API Reference, via boto3.aws.a note 22), and no IAM action or condition removes the field. So the page drops the values before showing anything: a tested code rule, not an IAM control. The real fix is no secrets in environment variables (Secrets Manager)."
+    "A function's configuration includes its environment variables, which sometimes hold secrets. ListFunctions returns them too (Lambda API Reference, via boto3.aws.a note 22), and no IAM action or condition removes the field. So the page drops the values before showing anything: a tested code rule, not an IAM control. The real fix is no secrets in environment variables (Secrets Manager). ListVersionsByFunction returns each version's configuration too, environment variables included: the same drop-at-parse rule applies."
    ],
    "actions": [
     "lambda:ListFunctions",
-    "lambda:GetFunctionConfiguration"
+    "lambda:GetFunctionConfiguration",
+    "lambda:ListFunctionUrlConfigs",
+    "lambda:GetFunctionUrlConfig",
+    "lambda:GetPolicy",
+    "lambda:ListVersionsByFunction",
+    "lambda:ListAliases",
+    "lambda:ListTags",
+    "lambda:GetFunctionConcurrency",
+    "lambda:GetProvisionedConcurrencyConfig",
+    "lambda:GetFunctionEventInvokeConfig",
+    "lambda:ListEventSourceMappings",
+    "lambda:GetFunctionCodeSigningConfig",
+    "lambda:GetFunctionRecursionConfig",
+    "lambda:GetRuntimeManagementConfig",
+    "lambda:GetAccountSettings"
    ],
    "resources": "*",
    "tabs": [
@@ -230,23 +247,30 @@
      "Effect": "Allow",
      "Action": [
       "lambda:ListFunctions",
-      "lambda:GetFunctionConfiguration"
+      "lambda:GetFunctionConfiguration",
+      "lambda:ListFunctionUrlConfigs",
+      "lambda:GetFunctionUrlConfig",
+      "lambda:GetPolicy",
+      "lambda:ListVersionsByFunction",
+      "lambda:ListAliases",
+      "lambda:ListTags",
+      "lambda:GetFunctionConcurrency",
+      "lambda:GetProvisionedConcurrencyConfig",
+      "lambda:GetFunctionEventInvokeConfig",
+      "lambda:ListEventSourceMappings",
+      "lambda:GetFunctionCodeSigningConfig",
+      "lambda:GetFunctionRecursionConfig",
+      "lambda:GetRuntimeManagementConfig",
+      "lambda:GetAccountSettings"
      ],
      "Resource": "*"
     }
    ],
-   "later_actions": {
-    "actions": [
-     "lambda:ListVersionsByFunction",
-     "lambda:ListAliases",
-     "lambda:GetPolicy"
-    ],
-    "reason": "site/api does not call them yet; added when the Lambda tab shows versions, aliases and who may invoke"
-   },
    "role_name": "sws-aws-platform-read-lambda",
    "boundary": "sws-aws-platform-boundary-read-lambda",
    "duration_seconds": 900,
-   "stored": "never"
+   "stored": "never",
+   "note": "Reads for mapping a deployment (send.aws.a, docs/send/01-data-request.md part 3, work/send.aws.a 88e92b0; added before the v3.1 apply)."
   },
   {
    "id": "read-cloudfront",
@@ -268,7 +292,20 @@
    "actions": [
     "cloudfront:ListDistributions",
     "cloudfront:GetDistribution",
-    "cloudfront:ListFunctions"
+    "cloudfront:ListFunctions",
+    "cloudfront:GetCachePolicy",
+    "cloudfront:ListCachePolicies",
+    "cloudfront:GetOriginRequestPolicy",
+    "cloudfront:ListOriginRequestPolicies",
+    "cloudfront:GetResponseHeadersPolicy",
+    "cloudfront:ListResponseHeadersPolicies",
+    "cloudfront:GetOriginAccessControl",
+    "cloudfront:ListOriginAccessControls",
+    "cloudfront:GetCloudFrontOriginAccessIdentity",
+    "cloudfront:DescribeFunction",
+    "cloudfront:ListTagsForResource",
+    "cloudfront:ListRealtimeLogConfigs",
+    "cloudfront:GetMonitoringSubscription"
    ],
    "resources": "*",
    "tabs": [
@@ -283,7 +320,20 @@
      "Action": [
       "cloudfront:ListDistributions",
       "cloudfront:GetDistribution",
-      "cloudfront:ListFunctions"
+      "cloudfront:ListFunctions",
+      "cloudfront:GetCachePolicy",
+      "cloudfront:ListCachePolicies",
+      "cloudfront:GetOriginRequestPolicy",
+      "cloudfront:ListOriginRequestPolicies",
+      "cloudfront:GetResponseHeadersPolicy",
+      "cloudfront:ListResponseHeadersPolicies",
+      "cloudfront:GetOriginAccessControl",
+      "cloudfront:ListOriginAccessControls",
+      "cloudfront:GetCloudFrontOriginAccessIdentity",
+      "cloudfront:DescribeFunction",
+      "cloudfront:ListTagsForResource",
+      "cloudfront:ListRealtimeLogConfigs",
+      "cloudfront:GetMonitoringSubscription"
      ],
      "Resource": "*"
     }
@@ -291,7 +341,8 @@
    "role_name": "sws-aws-platform-read-cloudfront",
    "boundary": "sws-aws-platform-boundary-read-cloudfront",
    "duration_seconds": 900,
-   "stored": "never"
+   "stored": "never",
+   "note": "Reads for mapping a deployment (send.aws.a, docs/send/01-data-request.md part 3, work/send.aws.a 88e92b0; added before the v3.1 apply)."
   },
   {
    "id": "read-dns",
@@ -311,7 +362,10 @@
    "actions": [
     "route53:ListHostedZones",
     "route53:GetHostedZone",
-    "route53:ListResourceRecordSets"
+    "route53:ListResourceRecordSets",
+    "route53:ListTagsForResource",
+    "route53:GetDNSSEC",
+    "route53:ListQueryLoggingConfigs"
    ],
    "resources": "*",
    "tabs": [
@@ -326,7 +380,10 @@
      "Action": [
       "route53:ListHostedZones",
       "route53:GetHostedZone",
-      "route53:ListResourceRecordSets"
+      "route53:ListResourceRecordSets",
+      "route53:ListTagsForResource",
+      "route53:GetDNSSEC",
+      "route53:ListQueryLoggingConfigs"
      ],
      "Resource": "*"
     }
@@ -334,7 +391,8 @@
    "role_name": "sws-aws-platform-read-dns",
    "boundary": "sws-aws-platform-boundary-read-dns",
    "duration_seconds": 3600,
-   "stored": "sealed store, for the hour"
+   "stored": "sealed store, for the hour",
+   "note": "Reads for mapping a deployment (send.aws.a, docs/send/01-data-request.md part 3, work/send.aws.a 88e92b0; added before the v3.1 apply)."
   },
   {
    "id": "read-stacks",
@@ -508,7 +566,10 @@
    ],
    "actions": [
     "logs:DescribeLogGroups",
-    "logs:FilterLogEvents"
+    "logs:FilterLogEvents",
+    "logs:DescribeSubscriptionFilters",
+    "logs:DescribeMetricFilters",
+    "logs:ListTagsForResource"
    ],
    "resources": "* in the role; one log group per session (session policy)",
    "tabs": [
@@ -523,7 +584,10 @@
      "Effect": "Allow",
      "Action": [
       "logs:DescribeLogGroups",
-      "logs:FilterLogEvents"
+      "logs:FilterLogEvents",
+      "logs:DescribeSubscriptionFilters",
+      "logs:DescribeMetricFilters",
+      "logs:ListTagsForResource"
      ],
      "Resource": "*"
     }
@@ -554,7 +618,99 @@
    "role_name": "sws-aws-platform-read-logs",
    "boundary": "sws-aws-platform-boundary-read-logs",
    "duration_seconds": 900,
-   "stored": "never"
+   "stored": "never",
+   "note": "Reads for mapping a deployment (send.aws.a, docs/send/01-data-request.md part 3, work/send.aws.a 88e92b0; added before the v3.1 apply)."
+  },
+  {
+   "id": "read-acm",
+   "area": "ACM",
+   "kind": "area",
+   "risk": "look",
+   "status": "v3",
+   "name": "See TLS certificates",
+   "plain": "List certificates and see each one's domains, status, expiry and validation",
+   "can": [
+    "List certificates",
+    "See a certificate's domains, status, expiry, validation and tags"
+   ],
+   "cannot": [
+    "Request, import, renew or delete a certificate",
+    "Read any private key (no ACM read returns one)"
+   ],
+   "side_effects": [
+    "None beyond reading"
+   ],
+   "actions": [
+    "acm:ListCertificates",
+    "acm:DescribeCertificate",
+    "acm:ListTagsForCertificate"
+   ],
+   "resources": "*",
+   "tabs": [
+    "Map (SG/Send deployment)"
+   ],
+   "statements": [
+    {
+     "Sid": "ACMReads",
+     "Effect": "Allow",
+     "Action": [
+      "acm:ListCertificates",
+      "acm:DescribeCertificate",
+      "acm:ListTagsForCertificate"
+     ],
+     "Resource": "*"
+    }
+   ],
+   "role_name": "sws-aws-platform-read-acm",
+   "boundary": "sws-aws-platform-boundary-read-acm",
+   "duration_seconds": 3600,
+   "stored": "sealed store, for the hour",
+   "note": "New look role (send.aws.a, docs/send/01-data-request.md part 3, work/send.aws.a 88e92b0; added before the v3.1 apply)."
+  },
+  {
+   "id": "read-tags",
+   "area": "Tags",
+   "kind": "area",
+   "risk": "look",
+   "status": "v3",
+   "name": "See resource tags across services",
+   "plain": "Find resources by their tags, across services",
+   "can": [
+    "List tagged resources and their tags",
+    "List tag keys and values"
+   ],
+   "cannot": [
+    "Add, change or remove a tag"
+   ],
+   "side_effects": [
+    "None beyond reading"
+   ],
+   "actions": [
+    "tag:GetResources",
+    "tag:GetTagKeys",
+    "tag:GetTagValues"
+   ],
+   "resources": "*",
+   "tabs": [
+    "Map (SG/Send deployment)"
+   ],
+   "statements": [
+    {
+     "Sid": "TagsReads",
+     "Effect": "Allow",
+     "Action": [
+      "tag:GetResources",
+      "tag:GetTagKeys",
+      "tag:GetTagValues"
+     ],
+     "Resource": "*"
+    }
+   ],
+   "role_name": "sws-aws-platform-read-tags",
+   "boundary": "sws-aws-platform-boundary-read-tags",
+   "duration_seconds": 3600,
+   "stored": "sealed store, for the hour",
+   "note": "New look role (send.aws.a, docs/send/01-data-request.md part 3, work/send.aws.a 88e92b0; added before the v3.1 apply)."
   },
   {
    "id": "read-firehose",
@@ -621,7 +777,8 @@
     "The page reads metrics on a press, as Costs does, because each GetMetricData call is billed (security.aws.a)"
    ],
    "actions": [
-    "cloudwatch:GetMetricData"
+    "cloudwatch:GetMetricData",
+    "cloudwatch:DescribeAlarms"
    ],
    "resources": "*",
    "tabs": [
@@ -632,7 +789,8 @@
      "Sid": "MetricData",
      "Effect": "Allow",
      "Action": [
-      "cloudwatch:GetMetricData"
+      "cloudwatch:GetMetricData",
+      "cloudwatch:DescribeAlarms"
      ],
      "Resource": "*"
     }
@@ -641,7 +799,7 @@
    "boundary": "sws-aws-platform-boundary-read-metrics",
    "duration_seconds": 3600,
    "stored": "sealed store, for the hour",
-   "note": "Added before the v3.1 apply at aws.a's request (345c29e): the Lambda tab reads CloudWatch GetMetricData (site/twin.js models it). GetMetricData takes no resource-level scoping (Resource \"*\")."
+   "note": "Added before the v3.1 apply at aws.a's request (345c29e): the Lambda tab reads CloudWatch GetMetricData (site/twin.js models it). GetMetricData takes no resource-level scoping (Resource \"*\"). Reads for mapping a deployment (send.aws.a, docs/send/01-data-request.md part 3, work/send.aws.a 88e92b0; added before the v3.1 apply)."
   },
   {
    "id": "dns-edit-records",
@@ -1510,6 +1668,86 @@
    ],
    "trust": "service",
    "note": "The trust names cloudformation.amazonaws.com with aws:SourceAccount and aws:SourceArn (security.aws.a's confused-deputy guard). boto3.aws.a note 09: those keys are documented for registry roles and StackSets, not for a stack's service role, and the trust fails closed if they are not sent. The real-account test stack confirms it; if they are not sent, roles-admin cannot run, which is safe and recoverable in the console. security.aws.a's ruling (30 Nov): keep both keys for the test stack; if CloudFormation does not send them for a stack's service role, drop them without a further review, and record the result here."
+  },
+  {
+   "id": "read-lambda-code",
+   "area": "Lambda",
+   "kind": "area",
+   "risk": "look-sensitive",
+   "status": "later",
+   "name": "See a function's code",
+   "plain": "See a function's code",
+   "can": [],
+   "cannot": [],
+   "side_effects": [],
+   "actions": [
+    "lambda:GetFunction, lambda:GetLayerVersion"
+   ],
+   "resources": "*",
+   "tabs": [
+    "Map (SG/Send deployment)"
+   ],
+   "later_reason": "Both return presigned URLs to the code; the page would drop them, but the grant allows the download. A secret-kind role (look-sensitive) that security.aws.a reviews on its own; added with the next foundation change. (send.aws.a, docs/send/01-data-request.md part 3, work/send.aws.a 88e92b0)"
+  },
+  {
+   "id": "read-cloudfront-code",
+   "area": "CloudFront",
+   "kind": "area",
+   "risk": "look-sensitive",
+   "status": "later",
+   "name": "See a CloudFront Function's code",
+   "plain": "See a CloudFront Function's code",
+   "can": [],
+   "cannot": [],
+   "side_effects": [],
+   "actions": [
+    "cloudfront:GetFunction, cloudfront-keyvaluestore DescribeKeyValueStore and ListKeys"
+   ],
+   "resources": "*",
+   "tabs": [
+    "Map (SG/Send deployment)"
+   ],
+   "later_reason": "Code and key-value contents can hold secrets. Secret-kind, look-sensitive; reviewed on its own; next foundation change. (send.aws.a, docs/send/01-data-request.md part 3, work/send.aws.a 88e92b0)"
+  },
+  {
+   "id": "read-stack-template",
+   "area": "CloudFormation",
+   "kind": "area",
+   "risk": "look-sensitive",
+   "status": "later",
+   "name": "See a stack's template",
+   "plain": "See a stack's template",
+   "can": [],
+   "cannot": [],
+   "side_effects": [],
+   "actions": [
+    "cloudformation:GetTemplate, GetTemplateSummary, DescribeStackResources"
+   ],
+   "resources": "*",
+   "tabs": [
+    "Map (SG/Send deployment)"
+   ],
+   "later_reason": "Templates can carry parameter defaults and secrets. Kept out of read-stacks so that stays look; secret-kind, look-sensitive; next foundation change. (send.aws.a, docs/send/01-data-request.md part 3, work/send.aws.a 88e92b0)"
+  },
+  {
+   "id": "read-conditional",
+   "area": "Several",
+   "kind": "area",
+   "risk": "look",
+   "status": "later",
+   "name": "Reads for services an edge leads to",
+   "plain": "Reads for services an edge leads to",
+   "can": [],
+   "cannot": [],
+   "side_effects": [],
+   "actions": [
+    "ECR, WAF, KMS, Secrets Manager metadata (never GetSecretValue or GetParameter), messaging (look-sensitive: subscription endpoints are personal data), EventBridge, API Gateway, ELB, DynamoDB: actions in send.aws.a's phase 11"
+   ],
+   "resources": "*",
+   "tabs": [
+    "Map (SG/Send deployment)"
+   ],
+   "later_reason": "Only if the SG/Send map shows an edge to them; each its own look role, added together in one later foundation change, reviewed by security.aws.a. (send.aws.a, docs/send/01-data-request.md part 3, work/send.aws.a 88e92b0)"
   }
  ]
 }
