@@ -208,8 +208,8 @@ Smallest set that unblocks a first useful snapshot: **read-lambda's ListFunction
   "redaction": {
     "rules": "sws.redaction/1",
     "tokens": { "<account-A>": "this account", "<account-B>": "another account named in a policy", "<furl-1>": "a Lambda function URL id" },
-    "dropped": [ { "path": "resources[urn:sws:function:eu-west-2/send-api].config.Environment.Variables.*", "count": 7, "rule": "lambda-env-values" } ],
-    "excluded": [ { "what": "CloudFront function code", "urn": "urn:sws:cf-function:sgraph-rewrite", "reason": "look-sensitive, not ticked" } ]
+    "dropped": [ { "path": "resources[arn:aws:lambda:eu-west-2:<account-A>:function:send-api].config.Environment.Variables.*", "count": 7, "rule": "lambda-env-values" } ],
+    "excluded": [ { "what": "CloudFront function code", "id": "arn:aws:cloudfront::<account-A>:function/sgraph-rewrite", "reason": "look-sensitive, not ticked" } ]
   },
   "reads": [
     { "n": 1, "phase": "1.1", "role": "read-cloudfront", "session": "plan-7f3a9c-s1", "service": "cloudfront", "op": "ListDistributions",
@@ -219,10 +219,10 @@ Smallest set that unblocks a first useful snapshot: **read-lambda's ListFunction
   ],
   "resources": [
     {
-      "urn": "urn:sws:distribution:<dist-1>",
-      "type": "AWS::CloudFront::Distribution",
+      "id": "arn:aws:cloudfront::<account-A>:distribution/<dist-1>",
+      "type": "distribution",
+      "cfn_type": "AWS::CloudFront::Distribution",
       "region": "global",
-      "arn": "arn:aws:cloudfront::<account-A>:distribution/<dist-1>",
       "name": "send.sgraph.ai",
       "tags": {},
       "config": { "DistributionConfig": { "Aliases": ["send.sgraph.ai"], "Origins": [] } },
@@ -232,13 +232,13 @@ Smallest set that unblocks a first useful snapshot: **read-lambda's ListFunction
     }
   ],
   "edges": [
-    { "from": "urn:sws:distribution:<dist-1>", "to": "urn:sws:bucket:<account-A>--static-sgraph-ai--eu-west-2",
-      "relation": "serves_from", "via": "DistributionConfig.Origins[0]", "evidence": "api" },
-    { "from": "urn:sws:distribution:<dist-1>", "to": "urn:sws:function-url:<furl-1>",
-      "relation": "serves_from", "via": "DistributionConfig.Origins[1]", "evidence": "api" }
+    { "from": "arn:aws:cloudfront::<account-A>:distribution/<dist-1>", "to": "arn:aws:s3:::<account-A>--static-sgraph-ai--eu-west-2",
+      "relation": "serves_from", "path": "DistributionConfig.Origins[0]", "evidence": "api", "source": "reads[4]" },
+    { "from": "arn:aws:cloudfront::<account-A>:distribution/<dist-1>", "to": "arn:aws:lambda:eu-west-2:<account-A>:function:send-api",
+      "relation": "serves_from", "path": "DistributionConfig.Origins[1]", "evidence": "api", "source": "reads[9]", "url": "<furl-1>" }
   ],
   "unresolved": [
-    { "from": "urn:sws:function-url:<furl-1>", "want": "the function behind it", "blocked_by": "read-lambda lacks lambda:ListFunctionUrlConfigs" }
+    { "from": "arn:aws:cloudfront::<account-A>:distribution/<dist-1>", "want": "the function behind origin <furl-1>", "blocked_by": "read-lambda lacks lambda:ListFunctionUrlConfigs" }
   ],
   "integrity": { "sha256": "<of the canonical JSON with this field empty>", "counts": { "resources": 41, "edges": 77, "reads": 96 } }
 }
@@ -247,7 +247,7 @@ Smallest set that unblocks a first useful snapshot: **read-lambda's ListFunction
 Rules for the shape:
 
 - **config is CloudFormation-shaped.** Use the resource's CloudFormation property names wherever the API allows it (Cloud Control GetResource already returns them for S3; GetDistribution's DistributionConfig is almost the same as AWS::CloudFront::Distribution's). That is what lets me write the template mechanically. **state** holds what CloudFormation does not set (status, generated domain names, timestamps, CodeSha256).
-- **URNs** follow site/api/graph.js and ontology.aws.a's twin-graph schema (`urn:sws:<type>:<id>`); **relation** and **evidence** use the schema's enums, so the snapshot can be loaded into ontology.aws.a's graph as it is. New relation values I need, for ontology.aws.a to accept or rename: `executes_as` (function to role), `certified_by` (distribution to certificate), `validates` (record to certificate), `uses_policy` (distribution to cache, origin-request or response-headers policy), `guarded_by` (bucket to OAC), `notifies` (bucket to function, queue or topic), `deploys` (role or principal to resource, from CloudTrail).
+- **Ids and relations follow ontology.aws.a's twin-graph schema** (land/ontology.aws.a 60e8b32), so the snapshot loads into the graph as it is. A resource's id is its ARN where one exists (bucket `arn:aws:s3:::<name>`, distribution `arn:aws:cloudfront::<account-A>:distribution/<id>`, zone `arn:aws:route53:::hostedzone/<id>`, function its FunctionArn, stack its StackId, certificate its ARN); otherwise `urn:sws:<kind>:<name>` (record `urn:sws:route53-record:<zoneId>/<name>/<type>`). A function URL is an attribute of its function, not a node: distribution serves_from function, matched on the URL's host. Relations used: serves_from (distribution to bucket or function), refers_to (distribution to certificate, cache, origin-request or response-headers policy, OAC; record to distribution), runs_as (function to role), has_policy (role to policy), trusts and allows_subject (role to identity provider and subject), logs_to (function, distribution or bucket to log group or bucket), invokes (bucket notification or rule to function, with event and path), writes_to (stream to bucket), part_of (resource to stack), acted_on (CloudTrail principal to resource). Every edge carries evidence (api, template, content, naming, comment, curated) and a source naming the read (`reads[n]`); an ambiguous join keeps every candidate as naming, never upgraded. ACM certificates need the `certificate` type ontology.aws.a is adding.
 - **reads** is the audit trail: every call made, with its role and status. A denied read is data, not an error: it tells iam.aws.a and me exactly what is missing.
 - **Canonical JSON** (sorted keys, no insignificant whitespace, UTF-8) for the hash, so a sealed copy and a downloaded copy can be compared.
 - One file, under 5 MB. If code is ever included (only by an explicit tick), it goes in a second file, never inline.
