@@ -1,0 +1,17 @@
+{
+  "id": "sgsend",
+  "title": "SG/Send-like deployment",
+  "about": "An invented file-transfer service in eu-west-2: a static site and an API behind CloudFront, among 22 distributions, for testing the deployment export.",
+  "seed": 20261201,
+  "generate": [
+    {"gen":"s3.cors"},
+    {"gen":"site.static"},
+    {"gen":"cloudfront.traffic","days":[20,21,22],"hours":[9,10,11],"perHour":25},
+    {"gen":"lambda.dependencies"},
+    {"gen":"cloudtrail.demo"},
+    {"gen":"site.archive","pages":1203},
+    {"gen":"site.dotted"},
+    {"gen":"iam.roles"},
+    {"gen":"sgsend.deployment","stages":2,"publicUrlStages":1,"decoys":19,"transfers":40,"activityDays":3}
+  ]
+}
