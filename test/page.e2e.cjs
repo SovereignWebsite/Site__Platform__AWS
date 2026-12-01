@@ -25,7 +25,7 @@ const flip = (p) => { const q = JSON.parse(JSON.stringify(p)); if (flips++ % 2) 
   const br = await chromium.launch(); const pg = await br.newPage({ acceptDownloads: true });
   const errors = []; pg.on("pageerror", (e) => errors.push(e.message)); pg.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
   await pg.route("https://accounts.google.com/gsi/client", (r) => r.fulfill({ contentType: "text/javascript", body:
-    `window.google={accounts:{id:{initialize:function(o){window.__cb=o.callback},renderButton:function(e){var b=document.createElement('button');b.id='g';b.textContent='Google';b.onclick=function(){__cb({credential:${JSON.stringify(jwt)}})};e.appendChild(b)},disableAutoSelect:function(){},prompt:function(){window.__prompts=(window.__prompts||0)+1}}}};` }));
+    `window.google={accounts:{id:{initialize:function(o){window.__cb=o.callback},renderButton:function(e){var b=document.createElement('button');b.id='g';b.textContent='Google';b.onclick=function(){__cb({credential:${JSON.stringify(jwt)}})};e.appendChild(b)},disableAutoSelect:function(){window.__noAuto=(window.__noAuto||0)+1},prompt:function(){window.__prompts=(window.__prompts||0)+1}}}};` }));
   await pg.route("https://sts.amazonaws.com/", async (r) => {
     const body = new URLSearchParams(r.request().postData()); calls.push("sts:" + body.get("Action") + ":" + (body.get("RoleArn") || ""));
     // An account still on template v2.2 (before Dinis applies v3.1): v3.1's roles do not exist, so STS refuses them
@@ -127,6 +127,7 @@ const flip = (p) => { const q = JSON.parse(JSON.stringify(p)); if (flips++ % 2) 
   await pg.waitForSelector('li[data-plan="2026-11-22__iac-dns-trust"] .status.bad >> text=needs a fresh Google sign-in');
   if (sessions.slice(beforeReload).some((x) => /sws-aws-platform-change$/.test(x))) throw new Error("a change role was got with a restored token: " + sessions.slice(beforeReload).join(" | "));
   if ((await pg.evaluate(() => window.__prompts)) !== 1) throw new Error("Google was not asked for a fresh sign-in on the press");
+  if ((await pg.evaluate(() => window.__noAuto)) !== 1) throw new Error("auto-select was not turned off before asking for the fresh sign-in");
   await pg.evaluate((t) => window.__cb({ credential: t }), jwt);
   // Badges: every plan checks AWS; all three are waiting at first.
   // (the last-step plan cannot run yet: removing the Factory subject would leave none)
