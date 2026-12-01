@@ -39,6 +39,7 @@ DomainName (default roles.aws.platform.sovereignweb.site), AdminClientId, AdminS
 
 ## The apply, and the DNS move
 
+0. **Only after v3.1's R-029 close-out** shows v2.2's sws-aws-platform-read and -change are gone (security.aws.a's order condition, 6679e5b). check_admin_site_reach.py proves that no v3.1 role can change this hosting, but v2.2's change role could reach all of it.
 1. **Create the stack** in us-east-1 from admin-site.json.
 2. **The certificate waits** for DNS validation: the stack stays in CREATE_IN_PROGRESS on SiteCertificate. Its Events tab (and ACM) shows a CNAME name and value. a.factory adds that record where the sovereignweb.site zone is held. Once ACM sees it, the stack carries on and finishes.
 3. **a.factory moves** roles.aws.platform from GitHub Pages to the stack's DistributionDomainName output (a CNAME, or an alias if the zone is in Route 53).
@@ -100,3 +101,5 @@ COOP `same-origin-allow-popups` stays: Google says plain same-origin blanks the 
   3. It waits for Dinis's confirmation before the first PutObject.
 
   The publish-use email arrives on each sign-in to the publish role.
+
+**security.aws.a (6679e5b): cleared to apply, on one order condition.** The stack is applied only after v3.1's R-029 close-out shows v2.2's roles are gone (step 0 above). security.aws.a re-ran the reach check, also with 8 more actions (cloudfront AssociateAlias, CreateDistribution, UpdateFunction, PublishFunction; acm ImportCertificate, RequestCertificate; s3 PutLifecycleConfiguration, PutBucketVersioning), and none reaches them. Its two functional points, the CORS rule and no invalidation, are in 2331e7a.

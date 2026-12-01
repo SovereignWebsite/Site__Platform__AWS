@@ -23,6 +23,9 @@ PROTECTED = [
     "s3:PutBucketOwnershipControls", "s3:PutBucketCORS", "s3:PutObject", "s3:DeleteObject", "s3:DeleteObjectVersion", "s3:DeleteBucket",
     "iam:PutRolePolicy", "iam:AttachRolePolicy", "iam:UpdateAssumeRolePolicy", "iam:PutRolePermissionsBoundary",
     "iam:DeleteRolePermissionsBoundary", "iam:CreatePolicyVersion", "iam:SetDefaultPolicyVersion",
+    # security.aws.a's extra eight (6679e5b)
+    "cloudfront:AssociateAlias", "cloudfront:CreateDistribution", "cloudfront:UpdateFunction", "cloudfront:PublishFunction",
+    "acm:ImportCertificate", "acm:RequestCertificate", "s3:PutLifecycleConfiguration", "s3:PutBucketVersioning",
 ]
 # roles-admin's change-set actions are scoped to stack sws-aws-platform only, and cfn-roles' three IAM actions to
 # roles carrying a sws-aws-platform-boundary-* (the publish role's boundary is named outside it). Both are checked
