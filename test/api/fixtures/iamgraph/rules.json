@@ -1,0 +1,467 @@
+{
+ "v": "1.1",
+ "title": "Over-privilege rules (Desk, design 13 inventory)",
+ "source": "docs/iam/overprivilege-rules-v1.md (v1.1, security.aws.a reviewed c4f1c6d), as data for dev.2.aws.a's iamgraph.js",
+ "evidence_levels": {
+  "confirmed": "AWS's own record of use says it, as AWS reports it, with AWS's tracking limits",
+  "claimed": "read from the policy text, not evaluated: word it 'the policy says', never 'this role can'"
+ },
+ "severity_levels": [
+  "critical",
+  "high",
+  "medium",
+  "low",
+  "information"
+ ],
+ "skip": {
+  "role_path": "/aws-service-role/",
+  "show_as": "AWS manages these",
+  "never_flag": true
+ },
+ "scope": "roles only in v1.1 (users, access keys, resource policies, SCPs and evaluation are later, each with its own reads)",
+ "reads_v3_1": "read-iam holds every read here except U2's",
+ "rules": [
+  {
+   "id": "U1",
+   "name": "Unused role",
+   "severity": "low",
+   "evidence": "confirmed",
+   "plain": "AWS records no use of this role in the last 90 days",
+   "reads": [
+    "iam:ListRoles",
+    "iam:GetRole"
+   ],
+   "detect": {
+    "kind": "role_last_used",
+    "older_than_days": 90,
+    "missing_counts": true
+   },
+   "note": "GetRole's RoleLastUsed.LastUsedDate. AWS keeps it for about 400 days and it may lag: 'never used' means 'not in that window'.",
+   "examples": [
+    {
+     "role": {
+      "RoleLastUsed": {}
+     },
+     "finding": true
+    },
+    {
+     "role": {
+      "RoleLastUsed": {
+       "LastUsedDate": "<10 days ago>"
+      }
+     },
+     "finding": false
+    }
+   ]
+  },
+  {
+   "id": "W1",
+   "name": "Anything on anything",
+   "severity": "critical",
+   "evidence": "claimed",
+   "plain": "The policy says this role may do anything to anything",
+   "reads": [
+    "iam:ListRolePolicies",
+    "iam:GetRolePolicy",
+    "iam:ListAttachedRolePolicies",
+    "iam:GetPolicy",
+    "iam:GetPolicyVersion"
+   ],
+   "detect": {
+    "kind": "policy_allow",
+    "action_any": [
+     "*"
+    ],
+    "resource_any": [
+     "*"
+    ],
+    "also_not_action": true
+   },
+   "note": "An Allow with Action * and Resource *, or any Allow with NotAction (it grants everything not listed). Inline and customer-managed attached policies; AWS-managed ones are W3.",
+   "examples": [
+    {
+     "statement": {
+      "Effect": "Allow",
+      "Action": "*",
+      "Resource": "*"
+     },
+     "finding": true
+    },
+    {
+     "statement": {
+      "Effect": "Allow",
+      "NotAction": "iam:*",
+      "Resource": "*"
+     },
+     "finding": true
+    },
+    {
+     "statement": {
+      "Effect": "Allow",
+      "Action": "s3:GetObject",
+      "Resource": "*"
+     },
+     "finding": false
+    }
+   ]
+  },
+  {
+   "id": "W2",
+   "name": "A whole service on anything",
+   "severity": "high",
+   "evidence": "claimed",
+   "plain": "The policy says this role may do anything in one service, to anything",
+   "reads": [
+    "iam:ListRolePolicies",
+    "iam:GetRolePolicy",
+    "iam:ListAttachedRolePolicies",
+    "iam:GetPolicy",
+    "iam:GetPolicyVersion"
+   ],
+   "detect": {
+    "kind": "policy_allow",
+    "action_pattern": "<service>:*",
+    "resource_any": [
+     "*"
+    ],
+    "also_not_resource": true
+   },
+   "examples": [
+    {
+     "statement": {
+      "Effect": "Allow",
+      "Action": "s3:*",
+      "Resource": "*"
+     },
+     "finding": true
+    },
+    {
+     "statement": {
+      "Effect": "Allow",
+      "Action": "s3:*",
+      "Resource": "arn:aws:s3:::one-bucket/*"
+     },
+     "finding": false
+    },
+    {
+     "statement": {
+      "Effect": "Allow",
+      "Action": "s3:*",
+      "NotResource": "arn:aws:s3:::one-bucket"
+     },
+     "finding": true
+    }
+   ]
+  },
+  {
+   "id": "W3",
+   "name": "Admin by AWS policy",
+   "severity": "high",
+   "evidence": "claimed",
+   "plain": "An AWS administrator policy is attached to this role",
+   "reads": [
+    "iam:ListAttachedRolePolicies"
+   ],
+   "detect": {
+    "kind": "managed_policy_attached",
+    "arns": [
+     "arn:aws:iam::aws:policy/AdministratorAccess",
+     "arn:aws:iam::aws:policy/PowerUserAccess",
+     "arn:aws:iam::aws:policy/IAMFullAccess"
+    ]
+   },
+   "note": "The attachment is a fact; what it allows after a boundary is not evaluated.",
+   "examples": [
+    {
+     "attached": [
+      "arn:aws:iam::aws:policy/AdministratorAccess"
+     ],
+     "finding": true
+    },
+    {
+     "attached": [
+      "arn:aws:iam::aws:policy/ReadOnlyAccess"
+     ],
+     "finding": false
+    }
+   ]
+  },
+  {
+   "id": "E1",
+   "name": "A way to more rights",
+   "severity": "critical",
+   "evidence": "claimed",
+   "plain": "The policy says this role may give itself or others more rights",
+   "reads": [
+    "iam:ListRolePolicies",
+    "iam:GetRolePolicy",
+    "iam:ListAttachedRolePolicies",
+    "iam:GetPolicy",
+    "iam:GetPolicyVersion",
+    "iam:GetRole"
+   ],
+   "detect": {
+    "kind": "policy_allow",
+    "resource_any": [
+     "*"
+    ],
+    "also_not_action": true,
+    "also_not_resource": true,
+    "wildcards": "as AWS matches them (iam:*, iam:Put*, iam:*Policy*)",
+    "action_any": [
+     "iam:CreateRole",
+     "iam:PutRolePolicy",
+     "iam:AttachRolePolicy",
+     "iam:PutUserPolicy",
+     "iam:AttachUserPolicy",
+     "iam:PutGroupPolicy",
+     "iam:AttachGroupPolicy",
+     "iam:AddUserToGroup",
+     "iam:CreateAccessKey",
+     "iam:CreateLoginProfile",
+     "iam:UpdateLoginProfile",
+     "iam:CreatePolicyVersion",
+     "iam:SetDefaultPolicyVersion",
+     "iam:UpdateAssumeRolePolicy",
+     "iam:PutRolePermissionsBoundary",
+     "iam:DeleteRolePermissionsBoundary",
+     "sts:AssumeRole"
+    ],
+    "pass_role": {
+     "action": "iam:PassRole",
+     "finding_only_with_any_of": [
+      "lambda:CreateFunction",
+      "lambda:UpdateFunctionCode",
+      "ec2:RunInstances",
+      "cloudformation:CreateStack",
+      "glue:CreateJob",
+      "ecs:RunTask"
+     ],
+     "otherwise": "information"
+    },
+    "boundary": "never exempts; show 'a boundary is present, not evaluated' (GetRole's PermissionsBoundary)"
+   },
+   "see_also": "security.aws.a's escalation catalogue (docs/security/catalogue/escalation-catalogue.json) for the full edge list; E1 is the v1.1 subset Desk shows.",
+   "examples": [
+    {
+     "statement": {
+      "Effect": "Allow",
+      "Action": "iam:Put*",
+      "Resource": "*"
+     },
+     "finding": true
+    },
+    {
+     "statement": {
+      "Effect": "Allow",
+      "Action": "iam:PassRole",
+      "Resource": "*"
+     },
+     "finding": false,
+     "information": true
+    },
+    {
+     "statements": [
+      {
+       "Effect": "Allow",
+       "Action": "iam:PassRole",
+       "Resource": "*"
+      },
+      {
+       "Effect": "Allow",
+       "Action": "lambda:CreateFunction",
+       "Resource": "*"
+      }
+     ],
+     "finding": true
+    }
+   ]
+  },
+  {
+   "id": "T1",
+   "name": "Anyone may become it",
+   "severity": "critical",
+   "evidence": "claimed",
+   "plain": "The trust policy lets any AWS principal assume this role",
+   "reads": [
+    "iam:GetRole"
+   ],
+   "detect": {
+    "kind": "trust_principal",
+    "principal_any": [
+     "*",
+     {
+      "AWS": "*"
+     }
+    ],
+    "pinned_by_any": [
+     "aws:PrincipalAccount",
+     "aws:PrincipalOrgID",
+     "aws:SourceArn",
+     "aws:SourceAccount"
+    ],
+    "not_pinning": [
+     "aws:SourceIp"
+    ]
+   },
+   "examples": [
+    {
+     "trust": {
+      "Effect": "Allow",
+      "Principal": {
+       "AWS": "*"
+      },
+      "Action": "sts:AssumeRole"
+     },
+     "finding": true
+    },
+    {
+     "trust": {
+      "Effect": "Allow",
+      "Principal": "*",
+      "Action": "sts:AssumeRole",
+      "Condition": {
+       "StringEquals": {
+        "aws:PrincipalOrgID": "o-example"
+       }
+      }
+     },
+     "finding": false
+    }
+   ]
+  },
+  {
+   "id": "T2",
+   "name": "Any repository may become it",
+   "severity": "high",
+   "evidence": "claimed",
+   "plain": "The trust lets more GitHub repositories than intended assume this role",
+   "reads": [
+    "iam:GetRole",
+    "iam:ListOpenIDConnectProviders",
+    "iam:GetOpenIDConnectProvider"
+   ],
+   "detect": {
+    "kind": "trust_oidc_github",
+    "provider": "token.actions.githubusercontent.com",
+    "finding_when": [
+     "no token.actions.githubusercontent.com:sub condition",
+     "sub is * or repo:*",
+     "an owner prefix without its slash (repo:org* also matches org-evil)",
+     "aud is not sts.amazonaws.com"
+    ],
+    "mistake_when": "a wildcard sub under StringEquals (matches nothing)",
+    "information_when": "repo:org/name:* (any branch or environment of one repository)"
+   },
+   "examples": [
+    {
+     "sub": "repo:*",
+     "finding": true
+    },
+    {
+     "sub": "repo:acme*",
+     "finding": true
+    },
+    {
+     "sub": "repo:acme/site:*",
+     "finding": false,
+     "information": true
+    },
+    {
+     "sub_operator": "StringEquals",
+     "sub": "repo:acme/*",
+     "mistake": true
+    }
+   ]
+  },
+  {
+   "id": "T3",
+   "name": "Any app may become it",
+   "severity": "high",
+   "evidence": "claimed",
+   "plain": "The trust on an identity provider (Google included) does not name the app (aud)",
+   "reads": [
+    "iam:GetRole",
+    "iam:ListOpenIDConnectProviders",
+    "iam:GetOpenIDConnectProvider"
+   ],
+   "detect": {
+    "kind": "trust_oidc_aud",
+    "finding_when": "a web-identity trust with no <provider>:aud condition"
+   },
+   "examples": [
+    {
+     "trust": {
+      "Principal": {
+       "Federated": "accounts.google.com"
+      },
+      "Condition": {
+       "StringEquals": {
+        "accounts.google.com:sub": "123"
+       }
+      }
+     },
+     "finding": true
+    },
+    {
+     "trust": {
+      "Principal": {
+       "Federated": "accounts.google.com"
+      },
+      "Condition": {
+       "StringEquals": {
+        "accounts.google.com:aud": "x.apps.googleusercontent.com",
+        "accounts.google.com:sub": "123"
+       }
+      }
+     },
+     "finding": false
+    }
+   ]
+  },
+  {
+   "id": "T4",
+   "name": "A third party without ExternalId",
+   "severity": "medium",
+   "evidence": "claimed",
+   "plain": "The trust names another AWS account, not one of the platform's own, with no ExternalId",
+   "reads": [
+    "iam:GetRole"
+   ],
+   "detect": {
+    "kind": "trust_other_account",
+    "known_accounts": "<the platform's own list; nobody owns it yet>",
+    "pinned_by": "sts:ExternalId"
+   },
+   "note": "Shown only once the platform's list of its own accounts exists; until then Desk shows nothing for T4.",
+   "examples": [
+    {
+     "trust": {
+      "Principal": {
+       "AWS": "arn:aws:iam::999999999999:root"
+      }
+     },
+     "known": [],
+     "finding": true
+    }
+   ]
+  },
+  {
+   "id": "U2",
+   "name": "Granted, never used",
+   "severity": "low",
+   "evidence": "confirmed",
+   "available": false,
+   "plain": "The role's policies name a service AWS records no access to",
+   "reads": [
+    "iam:GenerateServiceLastAccessedDetails",
+    "iam:GetServiceLastAccessedDetails"
+   ],
+   "detect": {
+    "kind": "service_last_accessed",
+    "not_accessed_in_tracking_period": true
+   },
+   "note": "Not available in v3.1: no role holds these reads. Adding them to read-iam is a foundation change (console). Until then Desk shows nothing for U2."
+  }
+ ]
+}

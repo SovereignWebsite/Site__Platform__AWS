@@ -21,7 +21,7 @@ for (const f of ["sigv4.js", "twin.js", "transport.js", "data/extract.js", "api/
   vm.runInContext(readFileSync(new URL("../../site/" + f, import.meta.url), "utf8"), ctx, { filename: f });
 const { IamApi, IamGraph, Activity, AwsTwin } = ctx, A = AwsTwin.account;
 const F = (p) => JSON.parse(readFileSync(new URL("./fixtures/iamgraph/" + p, import.meta.url), "utf8"));
-const files = { catalogue: F("catalogue.json"), behaviours: F("behaviours.json"), escalation: F("escalation-catalogue.json"), actionEvents: F("action-events.json") };
+const files = { catalogue: F("catalogue.json"), behaviours: F("behaviours.json"), escalation: F("escalation-catalogue.json"), actionEvents: F("action-events.json"), rules: F("rules.json") };
 let failures = 0, passed = 0;
 const ok = (c, m) => { if (c) passed++; else { failures++; console.error("FAIL", m); } };
 const throws = (f, m) => { try { f(); ok(false, m + ": did not throw"); } catch (e) { ok(e instanceof TypeError, m + ": " + e.message); } };
@@ -124,15 +124,53 @@ for (const r of twinRoles) {
   const statements = [];
   for (const n of (await IamApi.all((next) => iam.inline(r.name, { next }))).items) statements.push(...[].concat((await iam.inlineDocument(r.name, n)).Statement || []));
   for (const p of (await IamApi.all((next) => iam.attached(r.name, { next }))).items) statements.push(...[].concat(((await iam.policyDocument(p.arn)).document || {}).Statement || []));
-  account.roles.push({ name: r.name, arn: r.arn, serviceLinked: r.serviceLinked, lastUsed: (await iam.role(r.name)).lastUsed, statements });
+  const full = await iam.role(r.name), attached = (await IamApi.all((next) => iam.attached(r.name, { next }))).items.map((p) => p.arn);
+  account.roles.push({ name: r.name, arn: r.arn, path: r.path, serviceLinked: r.serviceLinked, lastUsed: full.lastUsed, boundary: full.boundary, trust: r.trust, attached, statements });
 }
-const inv = plain(g.inventory(account));
+const inv = plain(g.inventory(account, { now: Date.parse("2026-12-01T00:00:00Z") }));
+if (process.env.SHOW) console.log(inv.map((x) => [x.name, x.waysToGrant, x.findings.map((f) => f.rule + ":" + f.level + ":" + f.detail)]));
 ok(inv.length === twinRoles.length && inv.every((x) => x.kind === "role" && typeof x.waysToGrant === "number"), "inventory: one row per twin role");
 ok(inv.every((x, i) => i === 0 || inv[i - 1].waysToGrant >= x.waysToGrant), "sorted: ways to grant first");
-ok(inv.some((x) => x.site === false && x.findings.includes("Not one of this site's roles")), "roles outside the catalogue are marked");
+ok(inv.some((x) => x.site === false) && inv.every((x) => Array.isArray(x.findings) && x.findings.every((f) => f.rule && f.severity && f.level && f.plain)), "roles outside the catalogue are marked site false; findings are rule objects");
 const users = plain(g.inventory({ users: [{ name: "ci", keys: [{ id: "AKIAEXAMPLEKEYABCD", lastUsed: "2026-10-01" }], statements: [{ Effect: "Allow", Action: "iam:PassRole", Resource: "*" }, { Effect: "Allow", Action: "ec2:RunInstances", Resource: "*" }] }, { name: "quiet" }] }));
 ok(users[0].name === "ci" && users[0].keys[0].last4 === "ABCD" && !JSON.stringify(users).includes("AKIAEXAMPLE") && users[0].waysToGrant >= 1, "a user's key shows its last 4 characters only; ways to grant counted");
 ok(users[1].lastUsed === null, "never used in IAM's window: null, sorted before any date among equals");
+
+// ---- clean-up rules v1.1 (iam.aws.a's docs/iam/rules.json): every example in the file, as a test ----
+const NOW = Date.parse("2026-12-01T00:00:00Z"), rules = files.rules.rules;
+const OIDC = "arn:aws:iam::" + A + ":oidc-provider/token.actions.githubusercontent.com";
+function roleFor(rule, ex) {
+  const r = { name: "x", statements: ex.statements || (ex.statement ? [ex.statement] : []), attached: ex.attached || [] };
+  if (ex.role) { const lu = ex.role.RoleLastUsed || {}; r.lastUsed = lu.LastUsedDate ? { when: lu.LastUsedDate === "<10 days ago>" ? new Date(NOW - 10 * 86400000).toISOString() : lu.LastUsedDate } : null; }
+  else r.lastUsed = { when: new Date(NOW).toISOString() };
+  if (ex.trust) r.trust = ex.trust;
+  if ("sub" in ex) r.trust = { Effect: "Allow", Principal: { Federated: OIDC }, Action: "sts:AssumeRoleWithWebIdentity",
+    Condition: Object.assign({ StringEquals: { "token.actions.githubusercontent.com:aud": "sts.amazonaws.com" } }, {}) };
+  if ("sub" in ex) { const op = ex.sub_operator || "StringLike"; r.trust.Condition[op] = Object.assign(r.trust.Condition[op] || {}, { "token.actions.githubusercontent.com:sub": ex.sub }); }
+  return r;
+}
+let examples = 0;
+for (const rule of rules) {
+  for (const ex of rule.examples || []) {
+    const fs = plain(g.findings(roleFor(rule, ex), { now: NOW, knownAccounts: ex.known, account: A })).filter((f) => f.rule === rule.id);
+    const lv = (l) => fs.some((f) => f.level === l);
+    const want = ex.mistake ? "mistake" : ex.finding ? "finding" : ex.information ? "information" : null;
+    ok(want ? lv(want) : !lv("finding"), rule.id + " example " + JSON.stringify(ex).slice(0, 120) + " -> " + (want || "no finding") + ", got " + JSON.stringify(fs.map((f) => f.level)));
+    if (ex.finding === false) ok(!lv("finding"), rule.id + ": a non-finding example raises no finding");
+    examples++;
+  }
+}
+ok(examples >= 18, "every rule's examples ran (" + examples + ")");
+ok(rules.find((r) => r.id === "U2").available === false && plain(g.rules()).find((r) => r.id === "U2").available === false && !plain(g.findings({ name: "x", lastUsed: null }, { now: NOW })).some((f) => f.rule === "U2"), "U2 is not available in v3.1 and raises nothing");
+ok(!plain(g.findings({ name: "x", trust: { Principal: { AWS: "arn:aws:iam::999999999999:root" } }, lastUsed: { when: "2026-11-30" } }, { now: NOW })).some((f) => f.rule === "T4"), "T4 shows nothing until the platform's account list exists");
+const e1 = plain(g.findings({ name: "x", lastUsed: { when: "2026-11-30" }, boundary: { type: "Policy", arn: "arn:aws:iam::" + A + ":policy/b" }, statements: [{ Effect: "Allow", Action: "iam:*", Resource: "*" }] }, { now: NOW })).find((f) => f.rule === "E1");
+ok(e1 && e1.level === "finding" && /a boundary is present, not evaluated/.test(e1.detail) && e1.evidence === "claimed" && /^The policy says/.test(e1.plain), "E1: iam:* matches as AWS does; a boundary never exempts and is named; claimed wording");
+ok(!plain(g.findings({ name: "x", lastUsed: { when: "2026-11-30" }, statements: [{ Effect: "Allow", Action: "iam:PutRolePolicy", Resource: "arn:aws:iam::" + A + ":role/one" }] }, { now: NOW })).some((f) => f.rule === "E1"), "E1 is for actions on *: a single named resource raises nothing");
+const sl = plain(g.inventory({ roles: [{ name: "AWSServiceRoleForSupport", path: "/aws-service-role/support.amazonaws.com/", serviceLinked: true, lastUsed: null, statements: [{ Effect: "Allow", Action: "*", Resource: "*" }] }, { name: "wide", lastUsed: null, statements: [{ Effect: "Allow", Action: "*", Resource: "*" }] }] }, { now: NOW }));
+ok(sl[0].name === "wide" && sl[1].serviceLinked && sl[1].findings.length === 0 && sl[1].waysToGrant === 0 && sl[1].managedNote === "AWS manages these", "roles AWS manages: never flagged, shown as AWS manages these, last");
+ok(sl[0].findings.some((f) => f.rule === "W1") && sl[0].findings.some((f) => f.rule === "U1"), "a wide unused role: W1 and U1");
+const noRules = IamGraph(Object.assign({}, files, { rules: undefined }));
+ok(plain(noRules.inventory({ roles: [{ name: "wide", statements: [{ Effect: "Allow", Action: "*", Resource: "*" }] }] }))[0].findings.length === 0 && noRules.rules().length === 0, "without the rules file: no findings, still an inventory");
 
 // ---- inputs and purity ----
 throws(() => IamGraph({}), "IamGraph needs the catalogue");

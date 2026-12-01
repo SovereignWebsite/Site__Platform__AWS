@@ -5,6 +5,7 @@
 //   behaviours    iam.aws.a's docs/iam/behaviours/behaviours.json
 //   escalation    security.aws.a's docs/security/catalogue/escalation-catalogue.json (0.3 or later, match_groups)
 //   actionEvents  cloudtrail.aws.a's docs/cloudtrail/behaviour/action-events.json (view 4 only)
+//   rules         iam.aws.a's docs/iam/rules.json, over-privilege rules v1.1 (view 5's findings; optional)
 //
 //   var g = IamGraph({ catalogue, behaviours, escalation, actionEvents });
 //   g.about                       -> { kinds, version, entries }   counts read from the escalation file, never typed
@@ -19,7 +20,9 @@
 //         principal: a catalogue role id, or { name, statements } (an account role's policy statements)
 //         path = { entry: { id, kind, severity, effect }, via: [{ action, resource, sid }], proven, evidence }
 //   (4) g.grantedVsUsed(roleId, events, { dataEvents }) -> { role, window, used, never, cannotTell, inferred, refused }
-//   (5) g.inventory({ roles, users }) -> rows, ways to grant first, then unused longest
+//   (5) g.inventory({ roles, users }, { now, knownAccounts }) -> rows, ways to grant first, then worst finding, then unused
+//   g.findings(role, opts)        -> [{ rule, name, severity, evidence, plain, level, detail }]   rules v1.1 for one role
+//   g.rules()                     -> [{ id, name, severity, evidence, available }]
 //   role ref = { id, name, risk, mark }: mark L look, S look sensitive, C change, W change wide, A admin.
 //
 // Evidence is policy text, never evaluation (iam.aws.a's rule): "the policy says" can raise a finding but never claims
@@ -376,37 +379,167 @@
       return out;
     }
 
-    // (5) Inventory: every role and user in an account (or the twin), with its ways to grant and last use, riskiest
-    // first. Access keys show only their last 4 characters; no secret is read or returned.
-    function inventory(account) {
-      account = account || {};
+    // Clean-up rules: iam.aws.a's over-privilege rules v1.1 as data (docs/iam/rules.json), each detect kind read here.
+    // A finding is { rule, name, severity, evidence, plain, level, detail }: level "finding", "information" or
+    // "mistake" (a condition that matches nothing). Claimed findings are worded as the rules give them ("The policy
+    // says ..."); none claims what a role can do. Roles under /aws-service-role/ are never flagged (the rules' skip).
+    var rulesDoc = files.rules && Array.isArray(files.rules.rules) ? files.rules : null;
+    var SKIP = rulesDoc && rulesDoc.skip ? rulesDoc.skip : { role_path: "/aws-service-role/", show_as: "AWS manages these" };
+    // Trust in IamApi's shape ({ statements: [{ effect, actions, principals: [{ kind, id }], conditions: [{ op, key,
+    // values }] }] }), from that shape or from AWS's own document form.
+    function trustOf(t) {
+      if (!t) return [];
+      if (Array.isArray(t.statements)) return t.statements;
+      return lst(t.Statement !== undefined ? t.Statement : t).map(function (st) {
+        var pr = [], p = st.Principal;
+        if (p === "*") pr.push({ kind: "aws", id: "*" });
+        else if (p && typeof p === "object") Object.keys(p).forEach(function (k) {
+          var kind = k === "AWS" ? "aws" : k === "Service" ? "service" : k === "Federated" ? "federated" : k === "CanonicalUser" ? "canonical" : k.toLowerCase();
+          lst(p[k]).forEach(function (id) { pr.push({ kind: kind, id: str(id) }); });
+        });
+        var cs = [];
+        Object.keys(st.Condition || {}).forEach(function (op) { Object.keys(st.Condition[op] || {}).forEach(function (key) { cs.push({ op: op, key: key, values: lst(st.Condition[op][key]).map(str) }); }); });
+        return { effect: st.Effect || "Allow", actions: lst(st.Action).map(str), notActions: lst(st.NotAction).map(str), principals: pr, conditions: cs };
+      });
+    }
+    function allowStmts(statements) { return lst(statements).filter(function (st) { return st && (st.Effect || "Allow") === "Allow"; }); }
+    function anyStar(res) { return lst(res).some(function (x) { return x === "*"; }); }
+    // AWS's matching: a policy pattern (with * and ?) covers an action; not the other way round.
+    function policyHolds(st, action) {
+      var a = action.toLowerCase();
+      if (lst(st.Action).some(function (p) { return fnmatch(a, str(p).toLowerCase()); })) return true;
+      return lst(st.NotAction).length > 0 && !lst(st.NotAction).some(function (p) { return fnmatch(a, str(p).toLowerCase()); });
+    }
+    function finding(rule, level, detail) {
+      return { rule: rule.id, name: str(rule.name), severity: level === "information" ? "information" : str(rule.severity), evidence: str(rule.evidence),
+        plain: str(rule.plain), level: level, detail: detail ? cap(detail) : null };
+    }
+    function days(when, now) { var t = Date.parse(str(when)); return isNaN(t) ? null : (now - t) / 86400000; }
+    function rulesFor(r, opts) {
+      if (!rulesDoc) return [];
+      var out = [], now = typeof opts.now === "number" ? opts.now : Date.now();
+      var stmts = allowStmts(r.statements), trust = trustOf(r.trust).filter(function (t) { return (t.effect || "Allow") === "Allow"; });
+      rulesDoc.rules.forEach(function (rule) {
+        var d = rule.detect || {};
+        if (rule.available === false) return;
+        if (d.kind === "role_last_used") {
+          var when = r.lastUsed && (r.lastUsed.when || r.lastUsed.LastUsedDate);
+          if (!when) { if (d.missing_counts) out.push(finding(rule, "finding", "No use recorded in AWS's window (about 400 days)")); return; }
+          var age = days(when, now);
+          if (age !== null && age > (d.older_than_days || 90)) out.push(finding(rule, "finding", "Last used " + str(when).slice(0, 10)));
+        } else if (d.kind === "policy_allow" && rule.id === "W1") {
+          var w1 = stmts.filter(function (st) { return (lst(st.Action).indexOf("*") >= 0 && anyStar(st.Resource)) || (d.also_not_action && lst(st.NotAction).length); });
+          if (w1.length) out.push(finding(rule, "finding", w1.map(function (st) { return st.Sid || (lst(st.NotAction).length ? "NotAction " + lst(st.NotAction).join(", ") : "* on *"); }).join("; ")));
+        } else if (d.kind === "policy_allow" && rule.id === "W2") {
+          var w2 = [];
+          stmts.forEach(function (st) {
+            var wide = anyStar(st.Resource) || (d.also_not_resource && lst(st.NotResource).length);
+            lst(st.Action).forEach(function (a) { if (wide && /^[a-z0-9-]+:\*$/i.test(str(a)) && w2.indexOf(a) < 0) w2.push(str(a)); });
+          });
+          if (w2.length) out.push(finding(rule, "finding", w2.join(", ") + " on anything"));
+        } else if (d.kind === "managed_policy_attached") {
+          var hit = lst(r.attached).map(function (x) { return str(x && x.arn !== undefined ? x.arn : x); }).filter(function (a) { return lst(d.arns).indexOf(a) >= 0; });
+          if (hit.length) out.push(finding(rule, "finding", hit.join(", ")));
+        } else if (d.kind === "policy_allow") { // E1 and any like it: escalation actions on anything
+          var wideSt = stmts.filter(function (st) { return anyStar(st.Resource) || (d.also_not_resource && lst(st.NotResource).length) || (d.also_not_action && lst(st.NotAction).length); });
+          var held = lst(d.action_any).filter(function (a) { return wideSt.some(function (st) { return policyHolds(st, a); }); });
+          var bnote = r.boundary ? "; a boundary is present, not evaluated" : "";
+          if (held.length) out.push(finding(rule, "finding", held.join(", ") + bnote));
+          var pr = d.pass_role;
+          if (pr && wideSt.some(function (st) { return policyHolds(st, pr.action); })) {
+            var withRun = lst(pr.finding_only_with_any_of).filter(function (a) { return stmts.some(function (st) { return policyHolds(st, a); }); });
+            if (withRun.length) { if (!held.length) out.push(finding(rule, "finding", pr.action + " with " + withRun.join(", ") + bnote)); else out[out.length - 1].detail = cap(out[out.length - 1].detail + "; " + pr.action + " with " + withRun.join(", ")); }
+            else out.push(finding(rule, "information", pr.action + " on anything, with no service here that runs code" + bnote));
+          }
+        } else if (d.kind === "trust_principal") {
+          var pins = lst(d.pinned_by_any).map(function (k) { return str(k).toLowerCase(); });
+          trust.forEach(function (t) {
+            if (!lst(t.principals).some(function (p) { return p.kind === "aws" && p.id === "*"; })) return;
+            if (!lst(t.conditions).some(function (c) { return pins.indexOf(str(c.key).toLowerCase()) >= 0; })) out.push(finding(rule, "finding", "Principal * with no account or source condition"));
+          });
+        } else if (d.kind === "trust_oidc_github") {
+          var host = str(d.provider), subKey = host + ":sub", audKey = host + ":aud";
+          trust.forEach(function (t) {
+            if (!lst(t.principals).some(function (p) { return p.kind === "federated" && str(p.id).indexOf(host) >= 0; })) return;
+            var subs = lst(t.conditions).filter(function (c) { return str(c.key).toLowerCase() === subKey; });
+            var auds = lst(t.conditions).filter(function (c) { return str(c.key).toLowerCase() === audKey; });
+            if (!subs.length) { out.push(finding(rule, "finding", "No " + subKey + " condition: any repository")); return; }
+            subs.forEach(function (c) {
+              var exact = /^StringEquals(IgnoreCase)?$/.test(str(c.op).replace(/^ForAnyValue:|^ForAllValues:/, ""));
+              c.values.forEach(function (v) {
+                if (exact && /[*?]/.test(v)) out.push(finding(rule, "mistake", "sub " + v + " under " + c.op + " matches nothing (a wildcard needs StringLike)"));
+                else if (v === "*" || v === "repo:*") out.push(finding(rule, "finding", "sub " + v + ": any repository"));
+                else if (/^repo:[^/]*[*?]/.test(v)) out.push(finding(rule, "finding", "sub " + v + ": an owner prefix without its slash also matches other owners"));
+                else if (/^repo:[^/*?]+\/[^/*?:]+:\*$/.test(v)) out.push(finding(rule, "information", "sub " + v + ": any branch or environment of one repository"));
+              });
+            });
+            auds.forEach(function (c) { if (c.values.some(function (v) { return v !== "sts.amazonaws.com"; })) out.push(finding(rule, "finding", "aud is " + c.values.join(", ") + ", not sts.amazonaws.com")); });
+          });
+        } else if (d.kind === "trust_oidc_aud") {
+          trust.forEach(function (t) {
+            lst(t.principals).filter(function (p) { return p.kind === "federated" && !/saml-provider\//.test(str(p.id)); }).forEach(function (p) {
+              var host = str(p.id).replace(/^arn:aws:iam::\d{12}:oidc-provider\//, "").toLowerCase();
+              if (!lst(t.conditions).some(function (c) { return str(c.key).toLowerCase() === host + ":aud"; })) out.push(finding(rule, "finding", host + " with no " + host + ":aud condition"));
+            });
+          });
+        } else if (d.kind === "trust_other_account") {
+          if (!Array.isArray(opts.knownAccounts)) return; // shown only once the platform's own account list exists
+          var mine = opts.knownAccounts.map(str).concat(opts.account ? [str(opts.account)] : []);
+          trust.forEach(function (t) {
+            lst(t.principals).filter(function (p) { return p.kind === "aws"; }).forEach(function (p) {
+              var m = /^(?:arn:aws:iam::)?(\d{12})(?::|$)/.exec(str(p.id));
+              if (!m || mine.indexOf(m[1]) >= 0) return;
+              if (!lst(t.conditions).some(function (c) { return str(c.key).toLowerCase() === "sts:externalid"; })) out.push(finding(rule, "finding", "Account " + m[1] + " with no sts:ExternalId"));
+            });
+          });
+        }
+      });
+      return out;
+    }
+    var SEV = { critical: 0, high: 1, medium: 2, low: 3, information: 4 };
+    function worst(fs) { return fs.filter(function (f) { return f.level !== "information"; }).reduce(function (m, f) { return Math.min(m, own(SEV, f.severity) ? SEV[f.severity] : 4); }, 4); }
+
+    // (5) Inventory: every role and user in an account (or the twin), with its ways to grant, its findings (rules
+    // v1.1) and last use, riskiest first. Access keys show only their last 4 characters; no secret is read or returned.
+    // account.roles: [{ name, arn, path, serviceLinked, lastUsed, boundary, statements (inline and customer-managed),
+    // attached ([arn] or [{ arn }]), trust }]; opts: { now (ms), knownAccounts ([12 digits], for T4), account }.
+    function inventory(account, opts) {
+      account = account || {}; opts = opts || {};
       var rows = [];
       lst(account.roles).forEach(function (r) {
         if (!r || typeof r.name !== "string") return;
-        var site = byRoleName[r.name], paths = escalationPaths({ name: r.name, statements: lst(r.statements) });
+        var site = byRoleName[r.name], managed = !!r.serviceLinked || str(r.path).indexOf(SKIP.role_path || "/aws-service-role/") === 0;
+        var paths = managed ? { paths: [] } : escalationPaths({ name: r.name, statements: lst(r.statements) });
+        var fs = managed ? [] : rulesFor(r, opts);
         rows.push({ name: cap(r.name), kind: "role", arn: cap(r.arn), lastUsed: r.lastUsed && r.lastUsed.when ? str(r.lastUsed.when) : null,
           keys: [], waysToGrant: paths.paths.length, grants: paths.paths.map(function (x) { return x.entry.id; }), site: !!site,
-          role: site ? ref(site.id) : null, serviceLinked: !!r.serviceLinked, findings: site ? [] : ["Not one of this site's roles"] });
+          role: site ? ref(site.id) : null, serviceLinked: managed, managedNote: managed ? str(SKIP.show_as || "AWS manages these") : null, findings: fs });
       });
       lst(account.users).forEach(function (u) {
         if (!u || typeof u.name !== "string") return;
         var paths = escalationPaths({ name: u.name, statements: lst(u.statements) });
         var keys = lst(u.keys).map(function (k) { return { last4: str(k && k.id).slice(-4), lastUsed: k && k.lastUsed ? str(k.lastUsed) : null }; });
         var lu = [u.lastUsed].concat(keys.map(function (k) { return k.lastUsed; })).filter(Boolean).map(str).sort().pop() || null;
+        // Rules v1.1 cover roles only; users get their ways to grant and keys, no findings yet.
         rows.push({ name: cap(u.name), kind: "user", arn: cap(u.arn), lastUsed: lu, keys: keys, waysToGrant: paths.paths.length,
-          grants: paths.paths.map(function (x) { return x.entry.id; }), site: false, role: null, serviceLinked: false, findings: ["Not one of this site's roles"] });
+          grants: paths.paths.map(function (x) { return x.entry.id; }), site: false, role: null, serviceLinked: false, managedNote: null, findings: [] });
       });
-      // Riskiest first: ways to grant, then unused longest (never used in IAM's window before any date), then name.
+      // Riskiest first: ways to grant, then the worst finding, then unused longest (never used in IAM's window before
+      // any date), then name. Roles AWS manages go last.
       rows.sort(function (a, b) {
+        if (a.serviceLinked !== b.serviceLinked) return a.serviceLinked ? 1 : -1;
         if (a.waysToGrant !== b.waysToGrant) return b.waysToGrant - a.waysToGrant;
+        var wa = worst(a.findings), wb = worst(b.findings);
+        if (wa !== wb) return wa - wb;
         if (a.lastUsed !== b.lastUsed) return a.lastUsed === null ? -1 : b.lastUsed === null ? 1 : a.lastUsed < b.lastUsed ? -1 : 1;
         return a.name < b.name ? -1 : a.name > b.name ? 1 : 0;
       });
       return rows;
     }
+    function rules() { return rulesDoc ? rulesDoc.rules.map(function (x) { return { id: str(x.id), name: str(x.name), severity: str(x.severity), evidence: str(x.evidence), available: x.available !== false }; }) : []; }
 
     return { about: about, behaviours: behaviours, check: check, fromBehaviour: fromBehaviour, fromResource: fromResource,
-      escalationPaths: escalationPaths, grantedVsUsed: grantedVsUsed, inventory: inventory, sessionOf: sessionOf };
+      escalationPaths: escalationPaths, grantedVsUsed: grantedVsUsed, inventory: inventory, rules: rules, findings: function (r, o) { return rulesFor(r || {}, o || {}); }, sessionOf: sessionOf };
   }
   IamGraph.MARK = MARK;
   IamGraph.NOT_CHECKED = NOT_CHECKED;
