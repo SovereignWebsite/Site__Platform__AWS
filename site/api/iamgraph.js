@@ -471,6 +471,7 @@
                 else if (v === "*" || v === "repo:*") out.push(finding(rule, "finding", "sub " + v + ": any repository"));
                 else if (/^repo:[^/]*[*?]/.test(v)) out.push(finding(rule, "finding", "sub " + v + ": an owner prefix without its slash also matches other owners"));
                 else if (/^repo:[^/*?]+\/[^/*?:]+:\*$/.test(v)) out.push(finding(rule, "information", "sub " + v + ": any branch or environment of one repository"));
+                else if (/^repo:[^/*?]+\/\*$/.test(v)) out.push(finding(rule, "information", "any repository of " + v.slice(5, -2) + " may become it"));
               });
             });
             auds.forEach(function (c) { if (c.values.some(function (v) { return v !== "sts.amazonaws.com"; })) out.push(finding(rule, "finding", "aud is " + c.values.join(", ") + ", not sts.amazonaws.com")); });
