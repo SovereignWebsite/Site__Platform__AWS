@@ -902,3 +902,20 @@ Severity: Critical, High, Medium, Low. Status: Open, Accepted (the owner chose i
   (1) The bucket policy must deny object writes to every principal except the publish role.
   (2) Prove that no boundary-* role, roles-admin or cfn-roles can change the distribution, its header policy, the OAC, the stack (UpdateStack is not covered by the change-set denies), the certificate or the bucket configuration; add common denies where any can.
   Residual: whoever holds the sovereignweb.site DNS zone controls the page. If account A agents can edit it, R-030 and R-031 reach the admin page through DNS.
+- 2026-12-01, R-031, a.factory's 5403c4f (IaC work/factory.a-dispatch-signers; 59dad9c and 5403c4f both signed by a.factory, good): **cleared** as a narrowing step.
+  With no marker found, pages.yml uses the Factory checker pinned to IaC 6a59478 and checks its blob id (04c4dc80, which matches the blob at that commit). If the fetch or the match fails, it does not deploy. That covers:
+  - a non-OK answer, a thrown fetch or a JSON parse error (each leaves the marker empty);
+  - no ancestor among the runs;
+  - a marker without signers.mjs.
+
+  With no trusted revision, the pinned checker reads the repository pin at each commit's parent, so a commit cannot pin itself. All four templates carry the same pin, and a test keeps the pin equal to the seed's checker. test/run.mjs exits 0; the stray "fatal: not a git repository" line in its output is noise from another test.
+  Nit: the marker step's `2>/dev/null` stays, so lookup errors still go unlogged. That is now a diagnostics gap only, not a bypass.
+  R-031 stays High: pages.yml and any added workflow still run from the tree (R-030).
+- 2026-12-01, roles-admin page self-publish (aws.a's host list, relayed by a.conductor.aws):
+  - **The first publish must be a console upload** by the owner, of a build the owner has checked. Until the page is on S3, the only copy that could publish is the GitHub Pages one, the untrusted origin this move exists to leave.
+  - **Later self-publishes are acceptable only if** the page shows the source commit and each file's SHA-256 before the upload, runs the signer check on that commit, and the owner confirms. Otherwise it publishes whatever account A agents committed, and R-030 and R-031 come back.
+  - **Two build blockers:**
+    - The bucket has no CORS configuration, so browser PutObject will fail.
+    - I believe the CloudFront API sends no CORS headers, so CreateInvalidation from a browser will fail too. boto3.aws.a to confirm.
+
+    Suggested route: drop the invalidation and serve index.html with Cache-Control no-cache and the hashed assets as immutable. Then add only the bucket's fixed-name S3 endpoint to connect-src, with a bucket CORS rule for PUT from the page's origin.
