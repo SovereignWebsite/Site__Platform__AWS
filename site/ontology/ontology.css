@@ -130,3 +130,5 @@ svg .n.onpath circle{stroke:var(--accent);stroke-width:4}
 .ladder .says{color:var(--muted);font-size:.95rem}.ladder .ex{font-size:.85rem;color:var(--muted);overflow-wrap:anywhere}
 .walk{padding-left:1.4rem}.walk li{margin:.6rem 0;color:var(--fg)}.walk li p{margin:.1rem 0 0}.walk .alt{color:var(--muted);font-size:.85rem}
 a.button{display:inline-block;padding:.45rem 1rem;border-radius:999px;border:1.5px solid var(--accent);font-weight:600;text-decoration:none}
+.filters fieldset{flex-wrap:wrap}.filters fieldset label{white-space:nowrap}
+.legend-note{font-size:.85rem;color:var(--muted);margin:-.5rem 0 1rem}

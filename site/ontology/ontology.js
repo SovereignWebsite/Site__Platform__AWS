@@ -67,6 +67,7 @@
       var li = el("li", {}, null, ul); el("span", { class: "dot " + t, "aria-hidden": "true" }, null, li); mark(t, li);
       el("span", { class: "says" }, " " + MARK_SAYS[t], li);
     });
+    el("p", { class: "legend-note" }, "A dot's mark is about the thing; a line's mark is about the connection.", parent);
     return ul;
   }
   function pick(onPick, id) { return function (ev) { ev.preventDefault(); onPick(id); }; }
