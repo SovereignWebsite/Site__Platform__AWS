@@ -1,0 +1,89 @@
+/* The ontology section: the map of every AWS resource. By ontology.aws.a@SovereignWebsite.dinis.
+   The site's own palette (policy.css), plus three trust colours chosen to stay apart in light and dark and for
+   colour-blind readers (blue, orange, grey), always paired with a label or a shape. */
+:root{--bg:#fbfaf7;--fg:#1d1d1b;--muted:#55544f;--accent:#2f6b4f;--line:#e4e1d8;--card:#fff;
+  --verified:#1f5fa8;--claimed:#b55a00;--curated:#6b6b6b;--edge:rgba(29,29,27,.18);--hi:#1d1d1b}
+@media (prefers-color-scheme:dark){:root{--bg:#141513;--fg:#ecebe6;--muted:#b3b1a9;--accent:#7fc3a0;--line:#2c2d29;--card:#1c1d1a;
+  --verified:#7fb2f0;--claimed:#f0a35e;--curated:#a8a8a8;--edge:rgba(236,235,230,.16);--hi:#ecebe6}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:18px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:44rem;margin:0 auto;padding:6vh 1rem 4rem}
+main.wide{max-width:72rem}
+.skip{position:absolute;left:-999px}.skip:focus{left:1rem;top:1rem}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem 1.5rem;max-width:72rem;margin:0 auto;padding:2.2rem 1rem 0}
+.top .name{font-weight:600;color:var(--fg);text-decoration:none}
+.own{display:flex;flex-wrap:wrap;gap:.25rem 1.1rem;margin-left:auto;font-size:.95rem}
+.own a{color:var(--accent);font-weight:600}
+@media (max-width:40rem){.own{margin:0;width:100%}}
+.mark{font-size:.8rem;letter-spacing:.12em;text-transform:uppercase;color:var(--accent);font-weight:600}
+h1{font-size:clamp(2rem,6vw,3rem);line-height:1.1;margin:.4rem 0 1rem}
+h2{font-size:1.25rem;margin:2.2rem 0 .5rem}
+p,li{color:var(--muted)}p{margin:0 0 1rem}a{color:var(--accent)}
+.lead{font-size:1.1rem;max-width:44rem}
+code{font-size:.88em;overflow-wrap:anywhere}
+footer{max-width:72rem;margin:3rem auto 0;padding:1rem 1rem 3rem;border-top:1px solid var(--line);font-size:.85rem}
+footer p{color:var(--muted)}
+footer .sws-version{opacity:1;color:var(--fg)}
+
+.stats{display:flex;flex-wrap:wrap;gap:.6rem 2rem;margin:1rem 0 1.5rem}
+.stat b{display:block;font-size:1.8rem;line-height:1.1;color:var(--fg)}
+.stat span{font-size:.85rem;color:var(--muted)}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(14rem,1fr));gap:1rem;margin:1rem 0 2rem}
+.card{display:block;padding:1rem 1.1rem;border:1px solid var(--line);border-radius:10px;background:var(--card);text-decoration:none}
+.card strong{display:block;color:var(--fg);margin-bottom:.25rem}
+.card span{color:var(--muted);font-size:.95rem}
+.card:hover,.card:focus-visible{border-color:var(--accent)}
+.alts,.trust{padding-left:1.2rem}.alts li,.trust li{margin:.35rem 0}
+.trust{list-style:none;padding:0}
+.dot{display:inline-block;width:.8rem;height:.8rem;border-radius:50%;margin-right:.45rem;vertical-align:-.05rem}
+.dot.verified{background:var(--verified)}
+.dot.claimed{background:transparent;border:2px solid var(--claimed)}
+.dot.curated{background:transparent;border:2px dashed var(--curated)}
+
+.svgbox{width:100%;overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--card)}
+.svgbox svg{display:block;min-width:56rem;width:100%;height:auto}
+.svgbox.tall svg{min-width:64rem}
+.schemafig{margin:0}
+.schemafig figcaption{font-size:.85rem;color:var(--muted);margin-top:.4rem}
+svg text{fill:var(--fg);font:12px system-ui,-apple-system,"Segoe UI",sans-serif}
+svg .row-label{fill:var(--muted);font-size:11px;letter-spacing:.06em;text-transform:uppercase}
+svg .band{fill:var(--bg)}
+svg .e{fill:none;stroke:var(--edge);stroke-width:1.2}
+svg .e.hi{stroke:var(--hi);stroke-width:2}
+svg .e.dim{opacity:.15}
+svg .n circle{stroke-width:2.5;cursor:pointer}
+svg .n.verified circle{fill:var(--verified);stroke:var(--verified)}
+svg .n.claimed circle{fill:var(--card);stroke:var(--claimed)}
+svg .n.curated circle{fill:var(--card);stroke:var(--curated);stroke-dasharray:3 2}
+svg .n text{font-size:11px;pointer-events:none}
+svg .n.dim{opacity:.2}
+svg .n.sel circle{stroke:var(--hi);stroke-width:4}
+svg .n:focus{outline:none}svg .n:focus-visible circle{stroke:var(--accent);stroke-width:4}
+svg .t rect{fill:var(--card);stroke:var(--accent);stroke-width:1.5;rx:6}
+svg .t text{font-size:12px}
+svg .te{fill:none;stroke:var(--accent);opacity:.45}
+
+.filters{display:flex;flex-wrap:wrap;align-items:flex-end;gap:.8rem 1.5rem;margin:1rem 0;font-size:.95rem}
+.filters fieldset{border:0;margin:0;padding:0;display:flex;gap:.8rem;align-items:center}
+.filters legend{float:left;margin-right:.6rem;color:var(--muted)}
+.filters select,.filters input[type=search]{font:inherit;padding:.3rem .5rem;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--fg)}
+.explore{display:grid;grid-template-columns:minmax(0,1fr) 22rem;gap:1rem;align-items:start}
+@media (max-width:60rem){.explore{grid-template-columns:1fr}}
+.panel{border:1px solid var(--line);border-radius:10px;background:var(--card);padding:1rem;font-size:.92rem;max-height:80vh;overflow:auto}
+.panel h3{margin:0 0 .2rem;font-size:1.05rem;overflow-wrap:anywhere}
+.panel .kind{color:var(--muted);font-size:.85rem;margin-bottom:.6rem}
+.panel .id{font-size:.8rem;color:var(--muted);overflow-wrap:anywhere}
+.panel ul{list-style:none;padding:0;margin:.4rem 0 1rem}
+.panel li{margin:.45rem 0;color:var(--fg)}
+.panel li small{display:block;color:var(--muted)}
+.panel button.link{font:inherit;color:var(--accent);background:none;border:0;padding:0;cursor:pointer;text-decoration:underline;text-align:left}
+.panel h4{margin:.8rem 0 .2rem;font-size:.85rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.nodelist{columns:3 16rem;font-size:.9rem}
+.nodelist section{break-inside:avoid;margin-bottom:1rem}
+.nodelist h3{font-size:.85rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:0 0 .2rem}
+.nodelist button{font:inherit;color:var(--accent);background:none;border:0;padding:.1rem 0;cursor:pointer;text-align:left;display:block;overflow-wrap:anywhere}
+table{border-collapse:collapse;width:100%;font-size:.92rem;margin:.5rem 0 1rem}
+th,td{text-align:left;vertical-align:top;padding:.4rem .6rem;border-bottom:1px solid var(--line)}
+th{color:var(--muted);font-weight:600}
+td code{color:var(--fg)}
+.tablewrap{overflow-x:auto}
