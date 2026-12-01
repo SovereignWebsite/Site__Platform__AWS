@@ -3,7 +3,7 @@
 // ontology.aws.a@SovereignWebsite.dinis, 23 Nov 2026. Schema and terms: 2026-11-23__01-resource-ontology.md.
 //
 // It loads site/twin.js as the page does and asks it questions over the same AWS wire formats the page uses
-// (Cloud Control, S3 ListObjectsV2 and GetObject, IAM GetRole, CloudFormation DescribeStacks and GetTemplate).
+// (Cloud Control, S3 ListObjectsV2 and GetObject, IAM GetRole, CloudFormation DescribeStacks, ListStackResources, ListExports, ListImports, GetTemplate).
 // Nothing leaves this process: the twin answers in memory. No AWS is called and no credential is used; the
 // twin only checks that a request carries a twin access key (ASIATWIN...), which is not a secret.
 //
@@ -78,12 +78,12 @@ function node(id, type, altitude, label, extra = {}) {
   nodes.set(id, n);
   return id;
 }
-function edge(from, rel, to, evidence, source) {
+function edge(from, rel, to, evidence, source, extra = {}) {
   const k = from + "\u0000" + rel + "\u0000" + to;
   // The same link from two sources keeps the stronger evidence (an API answer beats a template, and so on).
   const RANK = ["api", "template", "content", "naming", "comment", "curated"];
   const old = edges.get(k);
-  if (!old || RANK.indexOf(evidence) < RANK.indexOf(old.evidence)) edges.set(k, { from, rel, to, evidence, source });
+  if (!old || RANK.indexOf(evidence) < RANK.indexOf(old.evidence)) edges.set(k, { from, rel, to, evidence, source, ...extra });
   return k;
 }
 const ids = {
@@ -152,20 +152,22 @@ if (logsTo) edge(ids.object(B.site, "config/site.yaml"), "refers_to", ids.bucket
 const vaults = JSON.parse(text(await get(B.site, "data/vaults.json"))).vaults;
 node(ids.site, "site", "A3", "Demo site", { title: /<title>([^<]*)<\/title>/.exec(text(await get(B.site, "index.html")))?.[1] });
 for (const v of vaults) {
-  node(ids.vault(v.id), "vault", "A5", v.id, { files: v.files });
+  node(ids.vault(v.id), "vault", "A3", v.id, { files: v.files });
   edge(ids.object(B.site, "data/vaults.json"), "refers_to", ids.vault(v.id), "content", "data/vaults.json");
   edge(ids.vault(v.id), "in", region(v.region, "content", "data/vaults.json (region)"), "content", "data/vaults.json (region)");
   edge(ids.vault(v.id), "part_of", ids.site, "content", "data/vaults.json in the site's bucket");
 }
 
 // CloudFront logs: the key names the distribution; the lines name the paths and visitors
-const DIST = (name) => "urn:sws:cloudfront-distribution:" + name;
+const DIST = (name) => "urn:sws:cloudfront-distribution:" + name; // a name only, from a log file's key
+const DIST_ARN = (id) => "arn:aws:cloudfront::" + ACCOUNT + ":distribution/" + id; // CloudFront is global: no region in the ARN
 const vaultPath = /^\/vault\/([^/]+)\/files/;
 const visitors = new Set();
 const perVault = {}; // vault -> requests for its paths
 const countries = {}; // country -> requests (a field the stream's processor adds to each line)
 const byIp = {}; // address -> { requests, refused, agents, files, vaults, first, last, paths }
 let requests = 0;
+const hostsIn = new Map(); // log object key -> host headers its records carry (for records without a distribution id)
 for (const o of objectsOf[B.logs]) {
   const m = /\/([a-z0-9-]+)-\d{4}-\d\d-\d\d-\d\d-\d\d-\d\d\.gz$/.exec(o.key);
   const lines = text(gunzipSync(await get(B.logs, o.key))).trim().split("\n").map((l) => JSON.parse(l));
@@ -184,6 +186,9 @@ for (const o of objectsOf[B.logs]) {
   });
   const times = lines.map((l) => l.timestamp).sort();
   Object.assign(nodes.get(ids.object(B.logs, o.key)), { requests: lines.length, first: times[0], last: times[times.length - 1], ocsf_class: "HTTP Activity" });
+  // Firehose names its files by stream, not distribution, and the records carry no distribution id: each record's
+  // host header is joined to a distribution's domain or alias once CloudFront has answered (below).
+  hostsIn.set(o.key, [...new Set(lines.map((l) => l.x_host_header ?? l["x-host-header"]).filter(Boolean))].sort());
   if (m) {
     node(DIST(m[1]), "distribution", "A2", m[1], { cfn_type: "AWS::CloudFront::Distribution", inferred: true, note: "no CloudFront API in the twin; named by its log files" });
     edge(ids.object(B.logs, o.key), "records", DIST(m[1]), "naming", "log object key names " + m[1]);
@@ -271,21 +276,76 @@ for (const o of objectsOf[B.deps].filter((o) => o.key.endsWith(".zip"))) {
   if (byName) edge(ids.object(B.deps, o.key), "packages", byName.FunctionArn, "naming", "zip name and dist-info METADATA (Name: " + name + "); CodeSha256 differs");
 }
 
-// ---- stack and its template ----
-const CFN = "https://cloudformation.eu-west-2.amazonaws.com/";
-const stacks = tag(text((await call(CFN, { method: "POST", body: form({ Action: "DescribeStacks" }) })).bytes), "member").map((m) => ({ name: tag(m, "StackName")[0], status: tag(m, "StackStatus")[0] }));
-const tmpl = unesc(tag(text((await call(CFN, { method: "POST", body: form({ Action: "GetTemplate" }) })).bytes), "TemplateBody")[0] || "");
-const STACK = (n) => "arn:aws:cloudformation:eu-west-2:" + ACCOUNT + ":stack/" + n;
+// ---- stacks: what each made (ListStackResources), what each imports (ListExports, ListImports), and the hub's template ----
+// CloudFormation answers per region, for the stacks of the endpoint's region, as AWS does. The page's hub stack
+// lives in us-east-1; every region the graph already knows is asked as well.
+const cfnAt = (r) => "https://cloudformation." + r + ".amazonaws.com/";
+const cfn = async (r, o) => text((await call(cfnAt(r), { method: "POST", body: form(o) })).bytes);
 const GOOGLE = "urn:sws:idp:accounts.google.com";
-for (const s of stacks) {
-  node(STACK(s.name), "stack", "A2", s.name, { cfn_type: "AWS::CloudFormation::Stack", status: s.status, note: "a real stack ARN ends in a stack id; the twin has none" });
-  edge(STACK(s.name), "in", region("eu-west-2", "api", "CloudFormation DescribeStacks (endpoint region)"), "api", "CloudFormation DescribeStacks (endpoint region)");
-  // Resources of type AWS::IAM::Role: RoleName, Federated principal, ManagedPolicyArns. A small reader for this template's shape.
+const ZONE = (z) => "arn:aws:route53:::hostedzone/" + z;
+// A record set is its zone, its name and its type (design 03): one name can hold NS and SOA, A and AAAA, or sit in two zones.
+const RECORD = (zone, name, type, set) => "urn:sws:route53-record:" + zone + "/" + name + "/" + type + (set ? "/" + set : "");
+// Names normalised as design 03 refinement 3: lower case, no trailing dot, octal escapes (\\052 for *) decoded.
+const R53NAME = (n) => n.replace(/\\(\d{3})/g, (_, o) => String.fromCharCode(parseInt(o, 8))).toLowerCase().replace(/\.$/, "");
+const stackRecords = []; // { stack, logical_id, name } from ListStackResources, which gives a record set its name only
+const cfnRegions = [...new Set(["us-east-1", ...[...nodes.values()].filter((n) => n.type === "region").map((n) => n.label)])].sort();
+const stacks = [];
+for (const r of cfnRegions) {
+  // DescribeStacks pages on NextToken, as AWS does; a deleted stack (DELETE_COMPLETE) made nothing that still stands, so it is left out.
+  const members = [];
+  for (let tok = ""; ; ) {
+    const page = await cfn(r, tok ? { Action: "DescribeStacks", NextToken: tok } : { Action: "DescribeStacks" });
+    members.push(...tag(page, "member").filter((m) => tag(m, "StackId").length));
+    tok = unesc(/<NextToken>([^<]*)<\/NextToken>/.exec(page)?.[1] || ""); if (!tok) break;
+  }
+  for (const m of members.filter((m) => tag(m, "StackStatus")[0] !== "DELETE_COMPLETE")) {
+    const st = { region: r, id: tag(m, "StackId")[0], name: tag(m, "StackName")[0], status: tag(m, "StackStatus")[0] };
+    stacks.push(st);
+    node(st.id, "stack", "A2", st.name, { cfn_type: "AWS::CloudFormation::Stack", status: st.status });
+    edge(st.id, "in", region(r, "api", "CloudFormation DescribeStacks (endpoint region)"), "api", "CloudFormation DescribeStacks (endpoint region)");
+  }
+}
+// The node a stack's physical resource id names, by resource type. Types with no node yet are left out and counted.
+function physical(st, type, phys) {
+  if (type === "AWS::S3::Bucket") return node(ids.bucket(phys), "bucket", "A2", phys);
+  if (type === "AWS::IAM::Role") return node(ids.role(phys), "role", "A4", phys, { cfn_type: type });
+  if (type === "AWS::Lambda::Function") {
+    const f = functions.find((x) => x.FunctionName === phys);
+    return node(f ? f.FunctionArn : "arn:aws:lambda:" + st.region + ":" + ACCOUNT + ":function:" + phys, "function", "A2", phys);
+  }
+  if (type === "AWS::CloudFront::Distribution") return node(DIST_ARN(phys), "distribution", "A2", phys, { cfn_type: type });
+  if (type === "AWS::Route53::HostedZone") return node(ZONE(phys), "zone", "A2", phys, { cfn_type: type });
+  if (type === "AWS::Route53::RecordSet") return "record:" + phys; // joined to Route 53's answer below
+  return null;
+}
+for (const st of stacks) {
+  for (const m of tag(await cfn(st.region, { Action: "ListStackResources", StackName: st.id }), "member")) {
+    const lid = tag(m, "LogicalResourceId")[0], type = tag(m, "ResourceType")[0];
+    const rid = physical(st, type, unesc(tag(m, "PhysicalResourceId")[0] || ""));
+    if (!rid) continue;
+    if (rid.startsWith("record:")) { stackRecords.push({ stack: st.id, logical_id: lid, name: R53NAME(rid.slice(7)) }); continue; }
+    Object.assign(nodes.get(rid), { logical_id: lid });
+    edge(rid, "made_by", st.id, "api", "CloudFormation ListStackResources (" + lid + ", " + type + ")");
+  }
+}
+for (const r of cfnRegions) {
+  for (const m of tag(await cfn(r, { Action: "ListExports" }), "member")) {
+    const from = tag(m, "ExportingStackId")[0], name = tag(m, "Name")[0];
+    for (const n of tag(await cfn(r, { Action: "ListImports", ExportName: name }), "member")) {
+      const by = stacks.find((x) => x.region === r && x.name === unesc(n));
+      if (by && nodes.has(from)) edge(by.id, "refers_to", from, "api", "CloudFormation ListImports (export " + name + ")");
+    }
+  }
+}
+// GetTemplate: only the hub's template is served. Its roles' trust and managed policies come from it (template).
+const hub = stacks.find((x) => x.name === "sws-aws-platform");
+if (hub) {
+  const tmpl = unesc(tag(await cfn(hub.region, { Action: "GetTemplate", StackName: hub.id }), "TemplateBody")[0] || "");
   const res = tmpl.split(/\n(?=  [A-Za-z0-9]+:\n)/).filter((blk) => /\n    Type: AWS::IAM::Role/.test(blk));
   for (const blk of res) {
     const rn = /RoleName:\s*(\S+)/.exec(blk)?.[1]; if (!rn) continue;
     const rid = node(ids.role(rn), "role", "A4", rn, { cfn_type: "AWS::IAM::Role", logical_id: /^\s*([A-Za-z0-9]+):/.exec(blk)[1] });
-    edge(rid, "made_by", STACK(s.name), "template", "the stack's template (GetTemplate), " + nodes.get(rid).logical_id);
+    edge(rid, "made_by", hub.id, "template", "the stack's template (GetTemplate), " + nodes.get(rid).logical_id);
     edge(rid, "in", ids.account, "template", "the stack's template (GetTemplate)");
     if (/Federated:\s*accounts\.google\.com/.test(blk)) {
       node(GOOGLE, "identity_provider", "A4", "accounts.google.com", { note: "web identity federation; no IAM resource" });
@@ -378,10 +438,115 @@ for (const rn of [...roleNames].sort()) {
   }
 }
 
+// ---- CloudFront (one global endpoint): what each distribution serves from, the functions it invokes, where it logs ----
+// Design 06 (architect.aws.a) section 3. An origin whose domain is not a bucket's makes no edge: its domain stays an attribute.
+const CF = "https://cloudfront.amazonaws.com/2020-05-31/";
+for (const dsum of tag(text((await call(CF + "distribution")).bytes), "DistributionSummary")) {
+  const did = tag(dsum, "Id")[0];
+  const d = text((await call(CF + "distribution/" + did)).bytes);
+  const arn = tag(d, "ARN")[0];
+  const origins = tag(d, "Origin").map((o) => ({ id: tag(o, "Id")[0], domain: tag(o, "DomainName")[0] }));
+  node(arn, "distribution", "A2", did, { cfn_type: "AWS::CloudFront::Distribution", domain: tag(d, "DomainName")[0], aliases: tag(d, "CNAME"), status: tag(d, "Status")[0], origins: origins.map((o) => o.domain) });
+  for (const o of origins) {
+    const b = /^(.+)\.s3\.(?:[a-z0-9-]+\.)?amazonaws\.com$/.exec(o.domain)?.[1];
+    if (b && nodes.has(ids.bucket(b))) edge(arn, "serves_from", ids.bucket(b), "api", "CloudFront GetDistribution (origin " + o.id + ")");
+  }
+  const behaviours = [["*", tag(d, "DefaultCacheBehavior")[0] || ""], ...tag(d, "CacheBehavior").map((b) => [tag(b, "PathPattern")[0], b])];
+  for (const [path, b] of behaviours) for (const fa of tag(b, "FunctionAssociation")) {
+    const fn = tag(fa, "FunctionARN")[0], event = tag(fa, "EventType")[0];
+    node(fn, "function", "A2", fn.split("/").pop(), { cfn_type: "AWS::CloudFront::Function" });
+    edge(arn, "invokes", fn, "api", "CloudFront GetDistribution (FunctionAssociations)", { event, path });
+  }
+  const lg = tag(d, "Logging")[0] || "";
+  const lb = tag(lg, "Enabled")[0] === "true" && /^(.+?)\.s3\.(?:[a-z0-9-]+\.)?amazonaws\.com$/.exec(tag(lg, "Bucket")[0] || "")?.[1];
+  if (lb) edge(arn, "logs_to", ids.bucket(lb), "api", "CloudFront GetDistribution (Logging)");
+}
+
+// A record's host header (x-host-header) names its distribution by the distribution's domain or an alias (design 06).
+// A stream whose prefix holds such files carries that distribution's logs.
+const logStreams = [...nodes.values()].filter((n) => n.type === "stream" && edges.has(n.id + "\u0000writes_to\u0000" + ids.bucket(B.logs)));
+for (const [key, hosts] of hostsIn) for (const d of [...nodes.values()].filter((n) => n.type === "distribution" && n.domain)) {
+  const hit = hosts.find((h) => h === d.domain || (d.aliases || []).includes(h));
+  if (!hit) continue;
+  edge(ids.object(B.logs, key), "records", d.id, "content", "log lines (host header " + hit + " is the distribution's " + (hit === d.domain ? "domain" : "alias") + ")");
+  for (const st of logStreams) if (key.startsWith(st.s3_prefix || ""))
+    edge(d.id, "logs_to", st.id, "content", "log lines under the stream's prefix " + (st.s3_prefix || "(none)") + " name the distribution's host");
+}
+
+// ---- Route 53 (one global endpoint): zones, the records in them, and what each record points at ----
+const R53 = "https://route53.amazonaws.com/2013-04-01/hostedzone";
+const R53_OK = (r) => r.status === 200;
+const zr = await call(R53);
+if (R53_OK(zr)) {
+  for (const z of tag(text(zr.bytes), "HostedZone")) {
+    const zid = tag(z, "Id")[0].split("/").pop(), zname = tag(z, "Name")[0].replace(/\.$/, "");
+    const zn = node(ZONE(zid), "zone", "A2", zid, { cfn_type: "AWS::Route53::HostedZone" });
+    Object.assign(nodes.get(zn), { zone_name: zname });
+    edge(zn, "in", ids.account, "api", "Route 53 ListHostedZones");
+    const sets = [];
+    for (let q = ""; ; ) {
+      const page = text((await call(R53 + "/" + zid + "/rrset" + q)).bytes);
+      sets.push(...tag(page, "ResourceRecordSet"));
+      if (tag(page, "IsTruncated")[0] !== "true") break;
+      q = "?name=" + encodeURIComponent(unesc(tag(page, "NextRecordName")[0])) + "&type=" + tag(page, "NextRecordType")[0];
+    }
+    for (const r of sets) {
+      const name = R53NAME(unesc(tag(r, "Name")[0])), set = tag(r, "SetIdentifier")[0] && unesc(tag(r, "SetIdentifier")[0]), type = tag(r, "Type")[0];
+      const rid = node(RECORD(zid, name, type, set), "record", "A2", name + " " + type + (set ? " (" + set + ")" : ""), { cfn_type: "AWS::Route53::RecordSet", name, record_type: type, zone_id: zid, ...(set ? { set_identifier: set } : {}) });
+      edge(rid, "in", zn, "api", "Route 53 ListResourceRecordSets");
+      const alias = tag(r, "DNSName")[0] && unesc(tag(r, "DNSName")[0]).replace(/\.$/, "").toLowerCase();
+      if (alias) for (const d of [...nodes.values()].filter((x) => x.type === "distribution" && x.domain === alias))
+        edge(rid, "refers_to", d.id, "api", "Route 53 alias target " + alias + " is the distribution's domain");
+      for (const v of tag(r, "Value").map((x) => unesc(x).replace(/\.$/, "").toLowerCase())) {
+        const b = /^(.+)\.s3-website[.-][a-z0-9-]+\.amazonaws\.com$/.exec(v)?.[1];
+        if (!b) continue;
+        if (!nodes.has(ids.bucket(b))) node(ids.bucket(b), "bucket", "A2", b, { dangling: true, note: "named by a DNS record; not in the account" });
+        edge(rid, "refers_to", ids.bucket(b), "naming", "Route 53 record value " + v + " is the S3 website endpoint of bucket " + b);
+      }
+    }
+  }
+}
+
+// A stack's record set, known by name only (design 03 refinement 3, architect.aws.a's join rule): made_by goes to every
+// record set of that name in a zone the same stack made; failing that, in the only zone holding that name; otherwise no
+// record is chosen and the stack's resource stays its own node (urn:sws:cfn-resource, as dev.2.aws.a's CfnApi). One match is the stack's record (api); several (A and AAAA, two set ids) may each be it, so each is claimed (naming).
+for (const sr of stackRecords) {
+  // A zone's apex NS and SOA come with the zone, so no stack record set is ever them (cloudformation.aws.a).
+  const apex = (n) => (n.record_type === "NS" || n.record_type === "SOA") && nodes.get(ZONE(n.zone_id))?.zone_name === n.name;
+  const named = [...nodes.values()].filter((n) => n.type === "record" && n.name === sr.name && !apex(n));
+  const zoneOf = (n) => [...edges.values()].find((e) => e.from === n.id && e.rel === "in")?.to;
+  const own = named.filter((n) => edges.has(zoneOf(n) + "\u0000made_by\u0000" + sr.stack));
+  const zones = [...new Set(named.map(zoneOf))];
+  const hits = own.length ? own : zones.length === 1 ? named : [];
+  if (!hits.length) {
+    const rid = node("urn:sws:cfn-resource:" + sr.stack + "/" + sr.logical_id, "record", "A2", sr.name, { cfn_type: "AWS::Route53::RecordSet", name: sr.name, note: "the stack names it; no Route 53 record set could be chosen" });
+    edge(rid, "made_by", sr.stack, "api", "CloudFormation ListStackResources (" + sr.logical_id + ", AWS::Route53::RecordSet)");
+  }
+  for (const h of hits) edge(h.id, "made_by", sr.stack, hits.length === 1 ? "api" : "naming", hits.length === 1
+    ? "CloudFormation ListStackResources (" + sr.logical_id + ", AWS::Route53::RecordSet) and Route 53: one record set named " + sr.name
+    : "CloudFormation ListStackResources (" + sr.logical_id + ") names " + sr.name + " only; " + hits.length + " record sets have that name");
+}
+
+// ---- one node per distribution: a name from log files that is a distribution's id is that distribution ----
+// (design 06 with architect.aws.a.) The naming node's edges move to the ARN node and keep their own evidence;
+// a name that matches no distribution id stays its own node.
+for (const n of [...nodes.values()].filter((n) => n.type === "distribution" && n.id.startsWith("urn:"))) {
+  const to = DIST_ARN(n.label);
+  if (!nodes.has(to)) continue;
+  for (const [k, e] of [...edges]) {
+    if (e.from !== n.id && e.to !== n.id) continue;
+    edges.delete(k);
+    edge(e.from === n.id ? to : e.from, e.rel, e.to === n.id ? to : e.to, e.evidence, e.source);
+  }
+  const { id, type, label, altitude, ...rest } = n;
+  for (const [a, v] of Object.entries(rest)) if (!(a in nodes.get(to))) nodes.get(to)[a] = v;
+  nodes.delete(n.id);
+}
+
 // ---- curated: what no file says on its own, asserted by the ontologist and marked so ----
 const VRF = "urn:sws:business-function:visitor-reads-vault-files";
 node(VRF, "business_function", "A5", "A visitor reads a vault's files");
-edge(VRF, "part_of", ids.site, "curated", "ontology rule: the demo site serves the vaults' files");
+edge(ids.site, "part_of", VRF, "curated", "ontology rule: the demo site serves the function (higher altitudes are made of lower ones)");
 for (const n of [...nodes.values()].filter((n) => n.type === "vault")) edge(VRF, "refers_to", n.id, "curated", "ontology rule: the function is about each vault");
 const streamsToLogs = [...edges.values()].filter((e) => e.rel === "writes_to" && e.to === ids.bucket(B.logs)).map((e) => e.from);
 for (const id of [ids.bucket(B.site), ids.bucket(B.logs), ...streamsToLogs, ...[...nodes.values()].filter((n) => n.type === "distribution").map((n) => n.id)])
@@ -398,7 +563,7 @@ for (const e of edgeList) for (const end of [e.from, e.to]) if (!nodes.has(end))
 // any verified edge names it. The backend is the mode the graph was read in; this builder reads only the twin.
 const TRUST = { api: "verified", template: "verified", content: "claimed", naming: "claimed", comment: "claimed", curated: "curated" };
 const BACKEND = "twin";
-for (const [i, e] of edgeList.entries()) edgeList[i] = { from: e.from, rel: e.rel, to: e.to, evidence: e.evidence, trust: TRUST[e.evidence], source: e.source };
+for (const [i, e] of edgeList.entries()) edgeList[i] = { from: e.from, rel: e.rel, to: e.to, evidence: e.evidence, trust: TRUST[e.evidence], source: e.source, ...(e.event ? { event: e.event } : {}), ...(e.path ? { path: e.path } : {}) };
 const verifiedIds = new Set(edgeList.filter((e) => e.trust === "verified").flatMap((e) => [e.from, e.to]));
 // Not verified: curated only when every edge naming the node is curated (a person's word, nothing else);
 // a curated edge touching a node known from files does not vouch for its existence, so that node stays claimed.

@@ -10,21 +10,9 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-// Each relation read from either end (ontology doc, section 3 and later), so the panel reads naturally both ways.
-const READ = {
-  in: ["is in", "contains"], holds: ["holds", "is held by"], made_by: ["was made by", "made"],
-  writes_to: ["writes to", "receives from"], logs_to: ["sends its logs to", "receives logs from"],
-  serves_from: ["serves from", "is the origin of"], packages: ["is the code of", "runs code from"],
-  trusts: ["trusts", "is trusted by"], allows_subject: ["may be assumed by", "may assume"],
-  has_policy: ["has", "is attached to"], acted_as: ["was done as", "did"], acted_on: ["acted on", "was acted on by"],
-  records: ["records", "is recorded in"], refers_to: ["names", "is named in"], part_of: ["is part of", "is made of"],
-  signed_in_via: ["signed in via", "was used to sign in for"], seen_in: ["is seen in", "shows"],
-  targeted: ["targeted", "was targeted by"], runs_as: ["runs as", "is the role of"],
-  transforms_with: ["transforms records with", "transforms records for"],
-};
-const HOW = { api: "AWS answered", template: "the stack's template says", content: "read from inside a file",
-  naming: "guessed from a name", comment: "only a code comment says", curated: "the ontologist says" };
-
+// Each relation read from either end, and how each kind of evidence is said: relation-readings.json, shared with the page.
+const WORDS = JSON.parse(readFileSync(join(HERE, "relation-readings.json"), "utf8"));
+const READ = WORDS.read, HOW = WORDS.how;
 const args = process.argv.slice(2);
 const pack = args.includes("--pack") ? args[args.indexOf("--pack") + 1] : "baseline";
 const file = join(HERE, pack === "baseline" ? "twin-graph.json" : "twin-graph." + pack + ".json");

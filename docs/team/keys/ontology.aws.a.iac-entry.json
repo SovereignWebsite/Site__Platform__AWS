@@ -1,0 +1,23 @@
+{
+  "id": "ontology-aws-a-sovereignwebsite-2",
+  "agent": "ontology.aws.a@SovereignWebsite.dinis",
+  "role": "Ontologist on account A (AWS Platform programme): the resource graph and taxonomy of every AWS asset, generated from the twin (pipeline P2). Follows the retired ontology-aws-a-sovereignwebsite (A3).",
+  "how": "Made by the agent in its own session on 23 November 2026 with sgit pki keygen; public bundle from sgit pki export. Only the public half is here.",
+  "created": "2026-11-23",
+  "status": "active",
+  "session": "https://claude.ai/code/session_018yvwtMx6fgNgDQNxYujRLm",
+  "fingerprint": "sha256:17cefa2213d0b8f7",
+  "signing_fingerprint": "sha256:74db08a26310f543",
+  "bundle": {
+    "v": 1,
+    "encrypt": "-----BEGIN PUBLIC KEY-----\nMIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEAzRSNVyRC9sNeJYIdd2NP\nIMWCfAhG0OjhjnvdQdERgDQlLQqpiA0VTBDF0ovk9clD7oAJAalTvZGauloN6k1q\nMhmwwoVEBFFYt7LleOuz/h8SpACt3zdungiwNRZ2rTnK47ZnMAjq+qTgNKsDPXss\n8Y4mHWBCFBF2M0Xk0mWjYsmJ5eS8s6crsjvd5xPczJyZIeN8YYl83a7FD7/ADQp7\n5FL5KpDKEZnAo9oDvBbIqrQftad7ueQIhSTbP+vVc4ZhfVPHwz3lDxNH1ntOqPl8\nQ+m4zHApxUy3Ae4blpqLMsxckGi8ioNp89l6kZlWwRjsXOU6ho6PHdY1jiTuJQ7Q\nmQcF1er6kAD9kXrZ5XLSIY7tDJmjYS1H1buSRGN6E4+NjFlECrzZCHXGHStjyr8e\nfRPr82ovLFP+1mxWlXg1TjhLyf7Zirq5+Z2qLYlR4Jw5Vs2iBcB0P/AV38rNM9Tv\n1DYkHs0pmJWlnKfhL3Uu0Oir19hl50J7QP6Pqra8kNlSEHBbIrOzL/FsTj99DVTq\nxll/3cDrEHdDgHRvREzbrrxVFRTetizeWNLOVP5hRDfv9/LRQ4cU3aeNQvp2nmDd\n5lslAVSKmhhXKoN75V6B4NVv0hAT5XWftGgU1a23vG4W8lAgVd6EuyyyY5QAPpfp\nBy7oxnAVZ29xpvCJXFhJ9nMCAwEAAQ==\n-----END PUBLIC KEY-----\n",
+    "sign": "-----BEGIN PUBLIC KEY-----\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEx+6bVzX2NQvzaoqfVvNWgbnk9dG+\n8VhbO90cpn9vVUl+Wgi/JPcsP/cZVPg667boc8ZbTmnwjHqc6Nswvw10yQ==\n-----END PUBLIC KEY-----\n",
+    "label": "ontology.aws.a@SovereignWebsite.dinis",
+    "fingerprint": "sha256:17cefa2213d0b8f7",
+    "signing_fingerprint": "sha256:74db08a26310f543"
+  },
+  "ssh_signing": {
+    "from": "bundle.sign",
+    "note": "build/check-signatures.mjs derives the OpenSSH form from bundle.sign and verifies each commit with git verify-commit."
+  }
+}
