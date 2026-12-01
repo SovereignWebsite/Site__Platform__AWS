@@ -20,7 +20,7 @@ eq(R.roleName("sws-aws-platform-change", "v3.1"), null, "legacy name gone in v3.
 
 // Durations: 3600 s for look roles, 900 s for every other level, whatever the catalogue says.
 const usable = R.ids().filter(R.usable);
-if (usable.length !== 13) fail("13 everyday v3 roles, got " + usable.length);
+if (usable.length !== 15) fail("15 everyday v3 roles, got " + usable.length);
 for (const id of usable) eq(R.duration(id), R.risk(id) === "look" ? 3600 : 900, "duration " + id);
 ctx.ROLES_CATALOGUE.roles.find((r) => r.id === "dns-edit-records").duration_seconds = 43200;
 vm.runInNewContext(readFileSync(new URL("../../site/roles.js", import.meta.url), "utf8"), ctx);

@@ -1,6 +1,6 @@
 // The twin's template v3.1 roles (design 12 section 5: "the twin answers every role"). twin.js asks this file whether
 // a role may be assumed and whether a signed call is allowed, so the page's roles are tested before Dinis applies v3.1.
-// Each role's actions are its policy in iam.aws.a's platform.json (work/iam.aws.a 79a9bd3); a session policy sent with
+// Each role's actions are its policy in iam.aws.a's platform.json (work/iam.aws.a f382c9a); a session policy sent with
 // AssumeRoleWithWebIdentity narrows it further, as STS would. The real bound is the role and its boundary in AWS;
 // this is a model of them, for the twin only. Synthetic: no request leaves the page.
 // Editions: ?roles=v3.1 (the default: v3.1 applied, v2.2's two roles gone), ?roles=v2.2 (before the apply), or
@@ -18,6 +18,8 @@
     "read-iam": ["iam:GetOpenIDConnectProvider", "iam:GetPolicy", "iam:GetPolicyVersion", "iam:GetRole", "iam:GetRolePolicy", "iam:ListAttachedRolePolicies", "iam:ListOpenIDConnectProviders", "iam:ListRolePolicies", "iam:ListRoles"],
     "read-activity": ["cloudtrail:LookupEvents"],
     "read-logs": ["logs:DescribeLogGroups", "logs:FilterLogEvents"],
+    "read-firehose": ["firehose:ListDeliveryStreams", "firehose:DescribeDeliveryStream"],
+    "read-metrics": ["cloudwatch:GetMetricData"],
     "dns-edit-records": ["route53:ChangeResourceRecordSets", "route53:GetChange", "route53:ListResourceRecordSets"],
     "dns-create-zone": ["route53:CreateHostedZone", "route53:GetChange"],
     "s3-set-cors": ["cloudformation:GetResource", "cloudformation:GetResourceRequestStatus", "cloudformation:UpdateResource", "s3:GetBucket*", "s3:ListBucket", "s3:PutBucketCORS"]

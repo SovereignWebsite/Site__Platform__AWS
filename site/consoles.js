@@ -88,7 +88,7 @@
     cloudtrail: function (send, acct, region) { return CloudTrailApi(send).events(region, { max: 1 }); }
   };
   // Runs every probe, shows each result, and keeps what it learnt. Resolves when all have answered or failed.
-  var PROBE_ROLE = { route53: "read-dns", lambda: "read-lambda", firehose: "read-lambda", logs: "read-logs", cloudfront: "read-cloudfront", cloudtrail: "read-activity" };
+  var PROBE_ROLE = { route53: "read-dns", lambda: "read-lambda", firehose: "read-firehose", logs: "read-logs", cloudfront: "read-cloudfront", cloudtrail: "read-activity" };
   function corsCheck(acct, region, out) {
     out.textContent = ""; if (!acct) { out.appendChild(note("Add an account first (Accounts tab).")); return Promise.resolve(); }
     var rows = [];
@@ -421,9 +421,9 @@
   // ---- Lambda functions, their recent runs (CloudWatch Logs), and Firehose streams ----
   var lambda = frame("console-lambda", { role: "read-lambda", tab: "lambda", regional: true, button: "Read functions", show: function (f, acct, send, region, live) {
     if (needsTwin(["lambda", "firehose", "logs"])) { twinOnly(f.body, ["lambda", "firehose", "logs"], f); return "Twin only for now."; }
-    // A function's runs: Read CloudWatch logs, limited to that function's log group. Firehose: no v3.1 role reads it
-    // yet (asked of iam.aws.a), so in v3.1 the streams say so instead of failing the whole tab.
-    var lam = LambdaApi(send), fh = FirehoseApi(send, { account: acct.id }), fhErr = null;
+    // A function's runs: Read CloudWatch logs, limited to that function's log group. Streams: See Firehose delivery
+    // streams, a look role; if it cannot be read, the streams say so instead of failing the whole tab.
+    var lam = LambdaApi(send), fh = FirehoseApi(sender(acct, "read-firehose"), { account: acct.id }), fhErr = null;
     function logsFor(group) { return LogsApi(sender(acct, "read-logs", { tab: "lambda", values: { region: region, account: acct.id, group: group } })); }
     return Promise.all([drain(function (n) { return lam.functions(region, { next: n }); }), drain(function (n) { return fh.streams(region, { next: n }); }).catch(function (e) { fhErr = e; return { items: [] }; })]).then(function (x) {
       if (!live()) return;
@@ -441,7 +441,7 @@
           }).catch(function (e) { d.appendChild(note("Log group not read: " + e.message)); });
         }) : note("No functions in this region."));
       f.body.appendChild(h3("Firehose streams in " + region + " (" + x[1].items.length + ")"));
-      if (fhErr) { f.body.appendChild(note("Firehose streams not read: " + fhErr.message + (P.edition(acct) === "v3.1" ? " No template v3.1 role reads Firehose yet." : ""))); return "Read " + x[0].items.length + " functions."; }
+      if (fhErr) { f.body.appendChild(note("Firehose streams not read: " + fhErr.message)); return "Read " + x[0].items.length + " functions."; }
       if (!x[1].items.length) { f.body.appendChild(note("No delivery streams in this region.")); return "Read " + x[0].items.length + " functions."; }
       f.body.appendChild(table([{ h: "Stream", get: function (s) { return s.name; } }], x[1].items, function (s) {
         var d = detail(f); d.appendChild(h3(s.name));
