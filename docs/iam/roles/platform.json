@@ -244,6 +244,47 @@
     }
    }
   },
+  "ReadFirehosePolicy": {
+   "Type": "AWS::IAM::RolePolicy",
+   "Properties": {
+    "RoleName": "sws-aws-platform-read-firehose",
+    "PolicyName": "grant",
+    "PolicyDocument": {
+     "Version": "2012-10-17",
+     "Statement": [
+      {
+       "Sid": "Streams",
+       "Effect": "Allow",
+       "Action": [
+        "firehose:ListDeliveryStreams",
+        "firehose:DescribeDeliveryStream"
+       ],
+       "Resource": "*"
+      }
+     ]
+    }
+   }
+  },
+  "ReadMetricsPolicy": {
+   "Type": "AWS::IAM::RolePolicy",
+   "Properties": {
+    "RoleName": "sws-aws-platform-read-metrics",
+    "PolicyName": "grant",
+    "PolicyDocument": {
+     "Version": "2012-10-17",
+     "Statement": [
+      {
+       "Sid": "MetricData",
+       "Effect": "Allow",
+       "Action": [
+        "cloudwatch:GetMetricData"
+       ],
+       "Resource": "*"
+      }
+     ]
+    }
+   }
+  },
   "DnsEditRecordsPolicy": {
    "Type": "AWS::IAM::RolePolicy",
    "Properties": {

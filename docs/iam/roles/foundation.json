@@ -1851,6 +1851,339 @@
     }
    }
   },
+  "ReadFirehoseBoundary": {
+   "Type": "AWS::IAM::ManagedPolicy",
+   "Properties": {
+    "ManagedPolicyName": "sws-aws-platform-boundary-read-firehose",
+    "Description": "The most sws-aws-platform-read-firehose may ever do (P-IAM-003): List Firehose delivery streams and see where each one delivers",
+    "PolicyDocument": {
+     "Version": "2012-10-17",
+     "Statement": [
+      {
+       "Sid": "Streams",
+       "Effect": "Allow",
+       "Action": [
+        "firehose:ListDeliveryStreams",
+        "firehose:DescribeDeliveryStream"
+       ],
+       "Resource": "*"
+      },
+      {
+       "Sid": "NeverIdentityOrTheCap",
+       "Effect": "Deny",
+       "Resource": "*",
+       "Action": [
+        "iam:Create*",
+        "iam:DeleteRole",
+        "iam:UpdateRole",
+        "iam:UpdateAssumeRolePolicy",
+        "iam:PassRole",
+        "iam:PutRolePermissionsBoundary",
+        "iam:DeleteRolePermissionsBoundary",
+        "iam:AttachRolePolicy",
+        "iam:DetachRolePolicy",
+        "iam:DeletePolicy",
+        "iam:DeletePolicyVersion",
+        "iam:SetDefaultPolicyVersion",
+        "iam:AddClientIDToOpenIDConnectProvider",
+        "iam:UpdateOpenIDConnectProviderThumbprint",
+        "organizations:*",
+        "account:*"
+       ]
+      },
+      {
+       "Sid": "NeverAssumeRoles",
+       "Effect": "Deny",
+       "Action": "sts:AssumeRole*",
+       "Resource": "*"
+      },
+      {
+       "Sid": "NeverRolesAdminItself",
+       "Effect": "Deny",
+       "Action": [
+        "iam:PutRolePolicy",
+        "iam:DeleteRolePolicy"
+       ],
+       "Resource": [
+        {
+         "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-roles-admin"
+        },
+        {
+         "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-cfn-roles"
+        }
+       ]
+      },
+      {
+       "Sid": "NeverTheFoundationStack",
+       "Effect": "Deny",
+       "Action": "cloudformation:*",
+       "Resource": {
+        "Fn::Sub": "arn:aws:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/sws-aws-platform-foundation/*"
+       }
+      },
+      {
+       "Sid": "NeverChangeSetsWithAServiceRole",
+       "Effect": "Deny",
+       "Action": "cloudformation:CreateChangeSet",
+       "Resource": "*",
+       "Condition": {
+        "Null": {
+         "cloudformation:RoleArn": "false"
+        }
+       }
+      },
+      {
+       "Sid": "NeverImports",
+       "Effect": "Deny",
+       "Action": "cloudformation:CreateChangeSet",
+       "Resource": "*",
+       "Condition": {
+        "Null": {
+         "cloudformation:ImportResourceTypes": "false"
+        }
+       }
+      },
+      {
+       "Sid": "NeverChangeSetsBeyondRolePolicies",
+       "Effect": "Deny",
+       "Action": "cloudformation:CreateChangeSet",
+       "Resource": "*",
+       "Condition": {
+        "ForAnyValue:StringNotEquals": {
+         "cloudformation:ResourceTypes": [
+          "AWS::IAM::RolePolicy"
+         ]
+        }
+       }
+      },
+      {
+       "Sid": "NeverChangeSetsWithoutResourceTypes",
+       "Effect": "Deny",
+       "Action": "cloudformation:CreateChangeSet",
+       "Resource": "*",
+       "Condition": {
+        "Null": {
+         "cloudformation:ResourceTypes": "true"
+        }
+       }
+      },
+      {
+       "Sid": "NeverChangeSets",
+       "Effect": "Deny",
+       "Action": [
+        "cloudformation:CreateChangeSet",
+        "cloudformation:ExecuteChangeSet"
+       ],
+       "Resource": "*"
+      }
+     ]
+    }
+   }
+  },
+  "ReadFirehose": {
+   "Type": "AWS::IAM::Role",
+   "Properties": {
+    "RoleName": "sws-aws-platform-read-firehose",
+    "PermissionsBoundary": {
+     "Ref": "ReadFirehoseBoundary"
+    },
+    "Description": "List Firehose delivery streams and see where each one delivers",
+    "MaxSessionDuration": 3600,
+    "AssumeRolePolicyDocument": {
+     "Version": "2012-10-17",
+     "Statement": [
+      {
+       "Effect": "Allow",
+       "Principal": {
+        "Federated": "accounts.google.com"
+       },
+       "Action": "sts:AssumeRoleWithWebIdentity",
+       "Condition": {
+        "StringEquals": {
+         "accounts.google.com:aud": {
+          "Ref": "GoogleClientId"
+         },
+         "accounts.google.com:sub": [
+          {
+           "Ref": "DailySub"
+          },
+          {
+           "Ref": "ChangeSub"
+          }
+         ]
+        }
+       }
+      }
+     ]
+    }
+   }
+  },
+  "ReadMetricsBoundary": {
+   "Type": "AWS::IAM::ManagedPolicy",
+   "Properties": {
+    "ManagedPolicyName": "sws-aws-platform-boundary-read-metrics",
+    "Description": "The most sws-aws-platform-read-metrics may ever do (P-IAM-003): Read CloudWatch metric numbers, such as a function's invocations, errors and duration",
+    "PolicyDocument": {
+     "Version": "2012-10-17",
+     "Statement": [
+      {
+       "Sid": "MetricData",
+       "Effect": "Allow",
+       "Action": [
+        "cloudwatch:GetMetricData"
+       ],
+       "Resource": "*"
+      },
+      {
+       "Sid": "NeverIdentityOrTheCap",
+       "Effect": "Deny",
+       "Resource": "*",
+       "Action": [
+        "iam:Create*",
+        "iam:DeleteRole",
+        "iam:UpdateRole",
+        "iam:UpdateAssumeRolePolicy",
+        "iam:PassRole",
+        "iam:PutRolePermissionsBoundary",
+        "iam:DeleteRolePermissionsBoundary",
+        "iam:AttachRolePolicy",
+        "iam:DetachRolePolicy",
+        "iam:DeletePolicy",
+        "iam:DeletePolicyVersion",
+        "iam:SetDefaultPolicyVersion",
+        "iam:AddClientIDToOpenIDConnectProvider",
+        "iam:UpdateOpenIDConnectProviderThumbprint",
+        "organizations:*",
+        "account:*"
+       ]
+      },
+      {
+       "Sid": "NeverAssumeRoles",
+       "Effect": "Deny",
+       "Action": "sts:AssumeRole*",
+       "Resource": "*"
+      },
+      {
+       "Sid": "NeverRolesAdminItself",
+       "Effect": "Deny",
+       "Action": [
+        "iam:PutRolePolicy",
+        "iam:DeleteRolePolicy"
+       ],
+       "Resource": [
+        {
+         "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-roles-admin"
+        },
+        {
+         "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-cfn-roles"
+        }
+       ]
+      },
+      {
+       "Sid": "NeverTheFoundationStack",
+       "Effect": "Deny",
+       "Action": "cloudformation:*",
+       "Resource": {
+        "Fn::Sub": "arn:aws:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/sws-aws-platform-foundation/*"
+       }
+      },
+      {
+       "Sid": "NeverChangeSetsWithAServiceRole",
+       "Effect": "Deny",
+       "Action": "cloudformation:CreateChangeSet",
+       "Resource": "*",
+       "Condition": {
+        "Null": {
+         "cloudformation:RoleArn": "false"
+        }
+       }
+      },
+      {
+       "Sid": "NeverImports",
+       "Effect": "Deny",
+       "Action": "cloudformation:CreateChangeSet",
+       "Resource": "*",
+       "Condition": {
+        "Null": {
+         "cloudformation:ImportResourceTypes": "false"
+        }
+       }
+      },
+      {
+       "Sid": "NeverChangeSetsBeyondRolePolicies",
+       "Effect": "Deny",
+       "Action": "cloudformation:CreateChangeSet",
+       "Resource": "*",
+       "Condition": {
+        "ForAnyValue:StringNotEquals": {
+         "cloudformation:ResourceTypes": [
+          "AWS::IAM::RolePolicy"
+         ]
+        }
+       }
+      },
+      {
+       "Sid": "NeverChangeSetsWithoutResourceTypes",
+       "Effect": "Deny",
+       "Action": "cloudformation:CreateChangeSet",
+       "Resource": "*",
+       "Condition": {
+        "Null": {
+         "cloudformation:ResourceTypes": "true"
+        }
+       }
+      },
+      {
+       "Sid": "NeverChangeSets",
+       "Effect": "Deny",
+       "Action": [
+        "cloudformation:CreateChangeSet",
+        "cloudformation:ExecuteChangeSet"
+       ],
+       "Resource": "*"
+      }
+     ]
+    }
+   }
+  },
+  "ReadMetrics": {
+   "Type": "AWS::IAM::Role",
+   "Properties": {
+    "RoleName": "sws-aws-platform-read-metrics",
+    "PermissionsBoundary": {
+     "Ref": "ReadMetricsBoundary"
+    },
+    "Description": "Read CloudWatch metric numbers, such as a function's invocations, errors and duration",
+    "MaxSessionDuration": 3600,
+    "AssumeRolePolicyDocument": {
+     "Version": "2012-10-17",
+     "Statement": [
+      {
+       "Effect": "Allow",
+       "Principal": {
+        "Federated": "accounts.google.com"
+       },
+       "Action": "sts:AssumeRoleWithWebIdentity",
+       "Condition": {
+        "StringEquals": {
+         "accounts.google.com:aud": {
+          "Ref": "GoogleClientId"
+         },
+         "accounts.google.com:sub": [
+          {
+           "Ref": "DailySub"
+          },
+          {
+           "Ref": "ChangeSub"
+          }
+         ]
+        }
+       }
+      }
+     ]
+    }
+   }
+  },
   "DnsEditRecordsBoundary": {
    "Type": "AWS::IAM::ManagedPolicy",
    "Properties": {
@@ -3099,6 +3432,22 @@
    "Value": {
     "Fn::GetAtt": [
      "ReadLogs",
+     "Arn"
+    ]
+   }
+  },
+  "ReadFirehoseArn": {
+   "Value": {
+    "Fn::GetAtt": [
+     "ReadFirehose",
+     "Arn"
+    ]
+   }
+  },
+  "ReadMetricsArn": {
+   "Value": {
+    "Fn::GetAtt": [
+     "ReadMetrics",
      "Arn"
     ]
    }

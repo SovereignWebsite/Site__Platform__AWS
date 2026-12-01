@@ -557,6 +557,92 @@
    "stored": "never"
   },
   {
+   "id": "read-firehose",
+   "area": "Firehose",
+   "kind": "area",
+   "risk": "look",
+   "status": "v3",
+   "name": "See Firehose delivery streams",
+   "plain": "List Firehose delivery streams and see where each one delivers",
+   "can": [
+    "List delivery streams",
+    "See one stream's source, destination, buffering and status"
+   ],
+   "cannot": [
+    "Change, start or stop a stream",
+    "Put records into a stream",
+    "Read the delivered data (that is read-s3-objects)"
+   ],
+   "side_effects": [
+    "None beyond reading; a destination's configuration is shown as the API returns it"
+   ],
+   "actions": [
+    "firehose:ListDeliveryStreams",
+    "firehose:DescribeDeliveryStream"
+   ],
+   "resources": "*",
+   "tabs": [
+    "Lambda (Firehose)"
+   ],
+   "statements": [
+    {
+     "Sid": "Streams",
+     "Effect": "Allow",
+     "Action": [
+      "firehose:ListDeliveryStreams",
+      "firehose:DescribeDeliveryStream"
+     ],
+     "Resource": "*"
+    }
+   ],
+   "role_name": "sws-aws-platform-read-firehose",
+   "boundary": "sws-aws-platform-boundary-read-firehose",
+   "duration_seconds": 3600,
+   "stored": "sealed store, for the hour",
+   "note": "Added before the v3.1 apply at aws.a's request (345c29e): the Lambda tab reads Firehose (site/api/firehose.openapi.json x-aws-actions)."
+  },
+  {
+   "id": "read-metrics",
+   "area": "CloudWatch",
+   "kind": "area",
+   "risk": "look",
+   "status": "v3",
+   "name": "See CloudWatch metrics",
+   "plain": "Read CloudWatch metric numbers, such as a function's invocations, errors and duration",
+   "can": [
+    "Read metric data points for the metrics the page asks for"
+   ],
+   "cannot": [
+    "Create, change or delete alarms, dashboards or metrics",
+    "Read log lines (that is read-logs)"
+   ],
+   "side_effects": [
+    "CloudWatch charges GetMetricData by the number of metrics requested (see CloudWatch's public pricing); the Lambda tab asks for a few per refresh"
+   ],
+   "actions": [
+    "cloudwatch:GetMetricData"
+   ],
+   "resources": "*",
+   "tabs": [
+    "Lambda"
+   ],
+   "statements": [
+    {
+     "Sid": "MetricData",
+     "Effect": "Allow",
+     "Action": [
+      "cloudwatch:GetMetricData"
+     ],
+     "Resource": "*"
+    }
+   ],
+   "role_name": "sws-aws-platform-read-metrics",
+   "boundary": "sws-aws-platform-boundary-read-metrics",
+   "duration_seconds": 3600,
+   "stored": "sealed store, for the hour",
+   "note": "Added before the v3.1 apply at aws.a's request (345c29e): the Lambda tab reads CloudWatch GetMetricData (site/twin.js models it). GetMetricData takes no resource-level scoping (Resource \"*\")."
+  },
+  {
    "id": "dns-edit-records",
    "area": "DNS",
    "kind": "use case",

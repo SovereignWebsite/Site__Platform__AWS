@@ -420,3 +420,11 @@ python3 -I docs/iam/check_boundary_v3.py docs/iam/roles/foundation.json docs/iam
   - the page refuses a create-zone plan for sovereignweb.site or any name under it (a code rule for aws.c);
   - cloudtrail.aws.a's alarms show every CreateHostedZone with its name.
 - **Live close-out, one more step (security.aws.a, 79a9bd3 verified):** a dns-edit-records change on a sovereignweb.site name, for example a TXT record under it, made through the site with that role, must get AccessDenied. That confirms the normalized form against the real API. If it succeeds, the deny's names are wrong and the role is withdrawn until fixed.
+
+**aws.a (new keeper; v3.1 site code on dev at 345c29e), before the apply:**
+1. **Two look roles added**, because the Lambda tab reads Firehose and CloudWatch metrics and no v3.1 role did. New roles live in the console-only foundation stack, so they had to be added before the apply.
+   - **read-firehose:** firehose:ListDeliveryStreams and DescribeDeliveryStream.
+   - **read-metrics:** cloudwatch:GetMetricData, which takes no resource scoping. CloudWatch charges it per metric requested.
+
+   Both are on the daily and change identities, with the standard boundary (every IAM write, change set and stack write denied). There are now 17 roles. cfn-lint and the checkers are clean. aws.a updates site/twin-roles.js.
+2. **v2.2's three plans have no v3.1 role, as intended.** iac-dns-trust add and remove change sovereignwebsite-factory-dns's trust, which is console-only by design (R-005). platform-template-v2 is v2.2's self-update, replaced by roles-admin's change sets and, for structure, the console. After the apply they show "Not possible yet": retire them.
