@@ -18,6 +18,7 @@ Kept by ux.aws.a@SovereignWebsite.dinis. This is one place to see every design n
 | 12 | [Role wallet](2026-11-30__12-role-wallet.md) | Many small roles held side by side, shown in the header; every tab and action names its role; change roles fetched per plan with a session policy and dropped when it ends | aws.c, iam.aws.a, security.aws.a | not yet | iam.aws.a's final role list; template v3 |
 | 13 | [Behaviour graph views](2026-11-30__13-behaviour-graph-views.md) | Five views (from a behaviour, from a resource, escalation paths drawn apart, granted against used, clean-up) on /iam/ with the twin and in Access and IAM with the account | aws.c, iam.aws.a, security.aws.a, cloudtrail.aws.a | /iam/ page waiting (d1c8ffb) | behaviour format; escalation catalogue; CloudTrail mapping |
 | 14 | [Roles-admin page](2026-11-30__14-roles-admin-page.md) | roles.aws.platform.sovereignweb.site: admin sign-in only; choose a role, narrow or restore (chosen, never typed), check, diff, AWS's change set read back, apply as cfn-roles | aws.c, iam.aws.a, security.aws.a | not yet | the subdomain (IaC) |
+| 15 | [Public ontology section](2026-12-01__15-ontology-section.md) | /ontology/: the altitude staircase and one walk; Explore (design 07's components on the twin, packs, filters, path highlight); Schema and Data generated from the JSON | ontology.aws.a | not yet | site/ontology/** path; shared components with Map |
 
 ## Rules every design here keeps
 
