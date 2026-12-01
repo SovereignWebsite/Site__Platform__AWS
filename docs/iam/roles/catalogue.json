@@ -560,7 +560,7 @@
    "id": "read-firehose",
    "area": "Firehose",
    "kind": "area",
-   "risk": "look",
+   "risk": "look-sensitive",
    "status": "v3",
    "name": "See Firehose delivery streams",
    "plain": "List Firehose delivery streams and see where each one delivers",
@@ -574,7 +574,7 @@
     "Read the delivered data (that is read-s3-objects)"
    ],
    "side_effects": [
-    "None beyond reading; a destination's configuration is shown as the API returns it"
+    "A destination's configuration is shown as the API returns it. Until boto3.aws.a confirms from the API reference that DescribeDeliveryStream never returns a credential (Splunk HEC token, HTTP endpoint access key), the role is got on a press and never stored (security.aws.a)"
    ],
    "actions": [
     "firehose:ListDeliveryStreams",
@@ -597,8 +597,8 @@
    ],
    "role_name": "sws-aws-platform-read-firehose",
    "boundary": "sws-aws-platform-boundary-read-firehose",
-   "duration_seconds": 3600,
-   "stored": "sealed store, for the hour",
+   "duration_seconds": 900,
+   "stored": "never",
    "note": "Added before the v3.1 apply at aws.a's request (345c29e): the Lambda tab reads Firehose (site/api/firehose.openapi.json x-aws-actions)."
   },
   {
@@ -617,7 +617,8 @@
     "Read log lines (that is read-logs)"
    ],
    "side_effects": [
-    "CloudWatch charges GetMetricData by the number of metrics requested (see CloudWatch's public pricing); the Lambda tab asks for a few per refresh"
+    "CloudWatch charges GetMetricData by the number of metrics requested (see CloudWatch's public pricing); the Lambda tab asks for a few per refresh",
+    "The page reads metrics on a press, as Costs does, because each GetMetricData call is billed (security.aws.a)"
    ],
    "actions": [
     "cloudwatch:GetMetricData"

@@ -428,3 +428,7 @@ python3 -I docs/iam/check_boundary_v3.py docs/iam/roles/foundation.json docs/iam
 
    Both are on the daily and change identities, with the standard boundary (every IAM write, change set and stack write denied). There are now 17 roles. cfn-lint and the checkers are clean. aws.a updates site/twin-roles.js.
 2. **v2.2's three plans have no v3.1 role, as intended.** iac-dns-trust add and remove change sovereignwebsite-factory-dns's trust, which is console-only by design (R-005). platform-template-v2 is v2.2's self-update, replaced by roles-admin's change sets and, for structure, the console. After the apply they show "Not possible yet": retire them.
+- **security.aws.a (f382c9a verified):**
+  - read-firehose is **look-sensitive** for now: got on a press, 900 s, never sealed. DescribeDeliveryStream returns full destination configs, and might return a credential (a Splunk HEC token, an HTTP endpoint key). If boto3.aws.a confirms from the API reference that it returns none, it goes back to look.
+  - read-metrics stays look, but the page reads metrics on a press, as Costs does, because GetMetricData is billed.
+  - Only the catalogue changed. The trust and boundary are the same for every look and look-sensitive role, so foundation.json and platform.json are unchanged.
