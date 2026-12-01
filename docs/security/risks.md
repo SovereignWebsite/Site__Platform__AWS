@@ -919,3 +919,24 @@ Severity: Critical, High, Medium, Low. Status: Open, Accepted (the owner chose i
     - I believe the CloudFront API sends no CORS headers, so CreateInvalidation from a browser will fail too. boto3.aws.a to confirm.
 
     Suggested route: drop the invalidation and serve index.html with Cache-Control no-cache and the hashed assets as immutable. Then add only the bucket's fixed-name S3 endpoint to connect-src, with a bucket CORS rule for PUT from the page's origin.
+- 2026-12-01, R-031, a.factory's 15f2246 (signed, good): **cleared**.
+  - Marker lookup exceptions now reach stderr.
+  - A per-case test runs the real pages.yml block against a fake Actions API: a 500, a refused connection, a parse error, no ancestor, zero runs, and a marker without signers.mjs. In each case it refuses a push that rewrites the checker.
+  - test/run.mjs exits 0.
+
+  Nit: a non-OK HTTP answer is still skipped without a log line (exceptions are logged). Not a bypass. This supersedes the 5403c4f entry as the merge candidate.
+- 2026-12-01, admin-site, iam.aws.a's e45d957 and c7954c2 (signed, good): **both must-fixes met; cleared to apply.**
+  - OnlyThePublishRoleWrites denies object writes, deletes and restores to every principal except the publish role.
+  - check_admin_site_reach.py reports no reach for any of the 19 v3.1 roles, roles-admin and cfn-roles included; I re-ran it. I also re-ran it with 8 more actions added, and none reaches any of those either:
+    - cloudfront:AssociateAlias, CreateDistribution, UpdateFunction and PublishFunction;
+    - acm:ImportCertificate and RequestCertificate;
+    - s3:PutLifecycleConfiguration and PutBucketVersioning.
+  - The bucket has a fixed name and Retain. cfn-lint is clean, and the generator reproduces the template exactly.
+
+  **Order condition:** the proof covers only v3.1's roles. Apply admin-site only after the R-029 close-out shows the v2.2 roles are gone, because the v2.2 change role can reach all of this.
+  Still open (function, not security): the bucket has no CORS rule for the self-publish PUT, and browser CreateInvalidation is doubtful. The first publish is by console upload, as in the e9e420c entry. The DNS residual is recorded as Dinis's decision.
+- 2026-12-01, ontology site, ontology.aws.a's 5bc471f and 0971b96 on land/ontology.aws.a-site2 (signed, good): **cleared**.
+  - A malformed hash escape now shows "Not found".
+  - docs/ontology/test-site.mjs passes 7 of 7.
+  - The design 15 rebuild adds no HTML sinks: data reaches the page only through textContent and setAttribute, and link targets are built only from fixed alt names.
+  - The pages carry a meta CSP of default-src 'self', with no inline script and connect-src 'self'.
