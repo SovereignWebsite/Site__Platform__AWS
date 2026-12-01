@@ -1,5 +1,7 @@
 // Graph (site/api/graph.js) over the twin, built as a page would: S3Api for buckets and objects (after the CORS fix
-// a user's Approve would make), Activity.fromBytes for the trail files, then the golden test of design 03,
+// a user's Approve would make), Activity.fromBytes for the trail files, then the golden test of design 03 (ontology.aws.a's
+// graphs on dev, docs/ontology/, every adapter fed: S3, CloudTrail files, content, Lambda, Firehose, CloudFront, zips, IAM,
+// CloudFormation, Route 53),
 // refinement 7: against ontology.aws.a's twin-graph.json, compare node id, type, altitude and edge from, rel, to,
 // evidence, on the part of the graph the adapters built so far cover (S3, CloudTrail files, what files say, Lambda, Firehose, zips, IAM). The rest of the golden
 // graph (CloudFormation, serves_from, curated) waits for its adapters and is counted.
@@ -31,11 +33,11 @@ const ctx = {
 };
 ctx.window = ctx; ctx.globalThis = ctx;
 vm.createContext(ctx);
-for (const f of ["sigv4.js", "twin.js", "transport.js", "zip.js", "api/all.js", "api/s3-api.js", "api/lambda-api.js", "api/firehose-api.js", "api/iam-api.js", "api/cloudfront-api.js", "data/extract.js", "api/decode.js", "api/activity.js", "api/graph.js"])
+for (const f of ["sigv4.js", "twin.js", "transport.js", "zip.js", "api/all.js", "api/s3-api.js", "api/lambda-api.js", "api/firehose-api.js", "api/iam-api.js", "api/cloudfront-api.js", "api/cfn-api.js", "api/route53-api.js", "data/extract.js", "api/decode.js", "api/activity.js", "api/graph.js"])
   vm.runInContext(readFileSync(new URL("../../site/" + f, import.meta.url), "utf8"), ctx, { filename: f });
 const here = (p) => new URL(p, import.meta.url);
-// Pinned copies (golden/README.md): ontology.aws.a's builder run against this branch's twin.
-const goldenPath = here("golden/twin-graph" + (PACK === "baseline" ? "" : "." + PACK) + ".json"), schemaPath = here("golden/twin-graph.schema.json");
+// ontology.aws.a's graphs and schema on dev (docs/ontology/, 2eff7bb), built by its own builder over dev's twin.
+const goldenPath = here("../../docs/ontology/twin-graph" + (PACK === "baseline" ? "" : "." + PACK) + ".json"), schemaPath = here("../../docs/ontology/twin-graph.schema.json");
 const golden = JSON.parse(readFileSync(goldenPath, "utf8")), schema = JSON.parse(readFileSync(schemaPath, "utf8"));
 let failures = 0, passed = 0;
 const ok = (c, m) => { if (c) passed++; else { failures++; console.error("FAIL", m); } };
@@ -106,6 +108,26 @@ const iamApi = ctx.IamApi(readSend);
 const roles = await Promise.all((await ctx.IamApi.all((next) => iamApi.roles({ next }))).items.map(async (r) =>
   Object.assign(r, { attached: (await ctx.IamApi.all((next) => iamApi.attached(r.name, { next }))).items })));
 g.add.iam({ roles, providers: await iamApi.providers() });
+// CloudFormation (design 03 piece 2): per region, the stacks with their resources and the exports with importers.
+const cfnApi = ctx.CfnApi(readSend, { account: A }), cfnIn = { stacks: [], exports: [] };
+for (const region of ["us-east-1", "eu-west-2"]) {
+  const ex = (await ctx.CfnApi.all((next) => cfnApi.exports(region, { next }))).items;
+  cfnIn.exports.push(...ex);
+  for (const st of (await ctx.CfnApi.all((next) => cfnApi.stacks(region, { next }))).items) {
+    st.resources = (await ctx.CfnApi.all((next) => cfnApi.resources(region, st.arn, { next }))).items;
+    st.importers = [];
+    for (const x of ex.filter((e) => e.stackArn === st.arn))
+      for (const name of (await ctx.CfnApi.all((next) => cfnApi.importers(region, x.name, { next }))).items) st.importers.push({ export: x.name, stack: name });
+    cfnIn.stacks.push(st);
+  }
+}
+g.add.cfn(cfnIn);
+// Route 53: every zone and its records.
+const r53 = ctx.Route53Api(readSend);
+const zones = await Promise.all((await ctx.ApiAll((next) => r53.zones({ next }))).items.map((z) => r53.zone(z.id)));
+const records = [];
+for (const z of zones) records.push(...(await ctx.ApiAll((next) => r53.records(z.id, { next }))).items);
+g.add.route53({ zones, records });
 const mine = JSON.parse(JSON.stringify(g.toJSON()));
 
 // ---- schema: enums, required fields, id form, every edge end a node, counts ----
@@ -139,6 +161,13 @@ const covered = (e, typeOf) => {
   if (e.rel === "in" && e.evidence === "api" && ft === "role") return true;
   if ((e.rel === "trusts" || e.rel === "allows_subject") && e.evidence === "api") return true;
   if (e.rel === "has_policy") return true;
+  // CloudFormation adapter
+  if (e.rel === "in" && e.evidence === "api" && ft === "stack") return true;
+  if (e.rel === "made_by" && e.evidence === "api") return true;
+  if (e.rel === "refers_to" && e.evidence === "api" && ft === "stack") return true;
+  // Route 53 adapter
+  if (e.rel === "in" && e.evidence === "api" && (ft === "zone" || ft === "record")) return true;
+  if (e.rel === "refers_to" && (e.evidence === "api" || e.evidence === "naming") && ft === "record") return true;
   // content adapter
   if (e.rel === "refers_to" && e.evidence === "content") return true;
   if ((e.rel === "in" || e.rel === "part_of") && e.evidence === "content" && ft === "vault") return true;
@@ -152,7 +181,7 @@ function slice(graph) {
   // ARN and read its origin (verified), while ontology.aws.a's builder (18f89b8) still infers it from log names.
   // Until that builder reads CloudFront too, distribution nodes and edges are left out of this comparison only;
   // every other node and edge is still compared exactly. Remove this when the golden graphs are rebuilt with it.
-  const es = graph.edges.filter((e) => covered(e, typeOf) && typeOf(e.from) !== "distribution" && typeOf(e.to) !== "distribution");
+  const es = graph.edges.filter((e) => covered(e, typeOf));
   const regions = new Set(es.flatMap((e) => [e.from, e.to]).filter((id) => typeOf(id) === "region"));
   graph.edges.filter((e) => e.rel === "in" && regions.has(e.from) && typeOf(e.to) === "account").forEach((e) => es.push(e));
   const ends = new Set(es.flatMap((e) => [e.from, e.to]));
@@ -339,4 +368,4 @@ ok(!/\beval\s*\(|new Function|innerHTML|document\.|localStorage|fetch\(/.test(re
 const G = golden, uncovered = G.edges.length - gs.edges.size - G.edges.filter((e) => e.evidence === "curated" || e.evidence === "comment").length;
 if (failures) { console.error(failures + " failed, " + passed + " passed"); process.exit(1); }
 if (ctx.AwsTwin.pack() !== PACK) { console.error("FAIL the twin loaded pack " + ctx.AwsTwin.pack() + ", not " + PACK); process.exit(1); }
-console.log("OK (graph, pack " + PACK + ": " + passed + " checks; " + mine.nodes.length + " nodes, " + mine.edges.length + " edges; golden slice " + gs.nodes.size + " nodes and " + gs.edges.size + " edges equal; " + uncovered + " golden edges wait for the CloudFormation adapter and serves_from" + ")");
+console.log("OK (graph, pack " + PACK + ": " + passed + " checks; " + mine.nodes.length + " nodes, " + mine.edges.length + " edges; golden slice " + gs.nodes.size + " nodes and " + gs.edges.size + " edges equal; " + uncovered + " golden edges outside the adapters' rules; curated and comment edges are the ontology's own" + ")");

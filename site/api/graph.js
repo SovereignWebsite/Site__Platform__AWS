@@ -208,7 +208,7 @@
         var fid = ids.object(f.bucket, f.key);
         doc.vaults.forEach(function (v) {
           if (!v || typeof v.id !== "string" || !v.id) return;
-          var vid = node("urn:sws:vault:" + v.id, "vault", "A5", v.id, typeof v.files === "number" ? { files: v.files } : {});
+          var vid = node("urn:sws:vault:" + v.id, "vault", "A3", v.id, typeof v.files === "number" ? { files: v.files } : {});
           edge(fid, "refers_to", vid, "content", f.key);
           if (typeof v.region === "string" && /^[a-z]{2}(-[a-z]+)+-\d$/.test(v.region)) edge(vid, "in", region(v.region, "content", f.key + " (region)"), "content", f.key + " (region)");
           if (siteId && f.bucket === o.site.bucket) edge(vid, "part_of", siteId, "content", f.key + " in the site's bucket");
@@ -579,7 +579,10 @@
       var have = new Set(nodeList.map(function (n) { return n.id; }));
       edgeList.forEach(function (e) {
         [e.from, e.to].forEach(function (end) {
-          if (!have.has(end)) { have.add(end); nodeList.push({ id: end, type: "unknown", label: end, altitude: "A2", dangling: true, note: "named by an edge; no adapter has described it yet", trust: nodeTrust(end), backend: backend }); }
+          // A dangling end's type is read from its id's form where that form is unambiguous (an S3 ARN with no key is a
+          // bucket, as ontology.aws.a's builder types it); otherwise unknown. It stays dangling and claimed either way.
+          var bm = /^arn:aws:s3:::([a-z0-9][a-z0-9.-]{1,61}[a-z0-9])$/.exec(end);
+          if (!have.has(end)) { have.add(end); nodeList.push({ id: end, type: bm ? "bucket" : "unknown", label: bm ? bm[1] : end, altitude: "A2", dangling: true, note: "named by an edge; no adapter has described it yet", trust: nodeTrust(end), backend: backend }); }
         });
       });
       nodeList.sort(function (a, b) { return a.id < b.id ? -1 : a.id > b.id ? 1 : 0; });

@@ -19,3 +19,8 @@ visitors shared). In the attack pack 203.0.113.0/24 stays and holds only the att
 singles it out again. The graphs also pick up two nodes, from twin changes since the last build, that sit outside
 the test's slice. After architect.aws.a's review, visitors moved to 198.51.100.0/24 only and 192.0.2.0/24 became the
 operator's alone. That changes no node or edge in these graphs (visitors are not graph nodes), so they stand.
+
+Since 1 Dec 2026 (dev.2.aws.a) graph.test.mjs reads ontology.aws.a's graphs and schema from docs/ontology/ on dev
+(2eff7bb), with every adapter fed, and they agree in full on the parts the adapters build. These copies stay only
+because test/s3/connected.e2e.cjs still reads test/api/golden/twin-graph.json; when its owner points it at
+docs/ontology/, remove this folder.
