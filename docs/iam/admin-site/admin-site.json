@@ -49,7 +49,12 @@
  "Resources": {
   "SiteBucket": {
    "Type": "AWS::S3::Bucket",
+   "DeletionPolicy": "Retain",
+   "UpdateReplacePolicy": "Retain",
    "Properties": {
+    "BucketName": {
+     "Fn::Sub": "sws-aws-platform-admin-site-${AWS::AccountId}"
+    },
     "PublicAccessBlockConfiguration": {
      "BlockPublicAcls": true,
      "BlockPublicPolicy": true,
@@ -106,10 +111,13 @@
       "ContentSecurityPolicy": {
        "ContentSecurityPolicy": {
         "Fn::Sub": [
-         "default-src 'none'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' https://accounts.google.com/gsi/style; frame-src https://accounts.google.com/gsi/; connect-src 'self' https://accounts.google.com/gsi/ https://sts.amazonaws.com https://iam.amazonaws.com https://cloudformation.${PlatformRegion}.amazonaws.com; img-src 'self' data:; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; upgrade-insecure-requests",
+         "default-src 'none'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' https://accounts.google.com/gsi/style; frame-src https://accounts.google.com/gsi/; connect-src https://accounts.google.com/gsi/ https://sts.amazonaws.com https://iam.amazonaws.com https://cloudformation.${PlatformRegion}.amazonaws.com https://${Bucket}.s3.us-east-1.amazonaws.com https://cloudfront.amazonaws.com; img-src 'self' data:; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; upgrade-insecure-requests",
          {
           "PlatformRegion": {
            "Ref": "PlatformRegion"
+          },
+          "Bucket": {
+           "Fn::Sub": "sws-aws-platform-admin-site-${AWS::AccountId}"
           }
          }
         ]
@@ -235,6 +243,27 @@
         "StringEquals": {
          "AWS:SourceArn": {
           "Fn::Sub": "arn:aws:cloudfront::${AWS::AccountId}:distribution/${SiteDistribution}"
+         }
+        }
+       }
+      },
+      {
+       "Sid": "OnlyThePublishRoleWrites",
+       "Effect": "Deny",
+       "Principal": "*",
+       "Action": [
+        "s3:PutObject",
+        "s3:DeleteObject",
+        "s3:DeleteObjectVersion",
+        "s3:RestoreObject"
+       ],
+       "Resource": {
+        "Fn::Sub": "${SiteBucket.Arn}/*"
+       },
+       "Condition": {
+        "ArnNotEquals": {
+         "aws:PrincipalArn": {
+          "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-admin-publish"
          }
         }
        }

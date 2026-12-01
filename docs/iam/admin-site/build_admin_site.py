@@ -30,14 +30,18 @@ CLIENT_PATTERN = "^[0-9A-Za-z-]+\\.apps\\.googleusercontent\\.com$"
 
 # The CSP: the page's own files, Google Identity Services (its documented CSP entries), and the AWS endpoints the
 # roles-admin page calls from the browser. aws.a and security.aws.a tune it to the page as built; nothing else loads.
-def csp(platform_region_ref):
+def csp():
+    """aws.a's exact list of what the roles-admin page calls (conductor.aws.a, 1 Dec), with Google Identity Services'
+    documented CSP entries (boto3.aws.a note 28: script-src .../gsi/client, style-src .../gsi/style, frame-src and
+    connect-src https://accounts.google.com/gsi/). Nothing else loads."""
     return {"Fn::Sub": [
         "default-src 'none'; script-src 'self' https://accounts.google.com/gsi/client; "
         "style-src 'self' https://accounts.google.com/gsi/style; frame-src https://accounts.google.com/gsi/; "
-        "connect-src 'self' https://accounts.google.com/gsi/ https://sts.amazonaws.com https://iam.amazonaws.com "
-        "https://cloudformation.${PlatformRegion}.amazonaws.com; img-src 'self' data:; font-src 'self'; "
+        "connect-src https://accounts.google.com/gsi/ https://sts.amazonaws.com https://iam.amazonaws.com "
+        "https://cloudformation.${PlatformRegion}.amazonaws.com https://${Bucket}.s3.us-east-1.amazonaws.com "
+        "https://cloudfront.amazonaws.com; img-src 'self' data:; font-src 'self'; "
         "base-uri 'none'; form-action 'none'; frame-ancestors 'none'; upgrade-insecure-requests",
-        {"PlatformRegion": platform_region_ref}]}
+        {"PlatformRegion": {"Ref": "PlatformRegion"}, "Bucket": {"Fn::Sub": "sws-aws-platform-admin-site-${AWS::AccountId}"}}]}
 
 def main():
     t = {"AWSTemplateFormatVersion": "2010-09-09",
@@ -53,7 +57,8 @@ def main():
                    "AssertDescription": "create this stack in us-east-1: CloudFront needs its certificate there, and global STS sign-ins land there"}]}},
          "Resources": {}, "Outputs": {}}
     R = t["Resources"]
-    R["SiteBucket"] = {"Type": "AWS::S3::Bucket", "Properties": {
+    R["SiteBucket"] = {"Type": "AWS::S3::Bucket", "DeletionPolicy": "Retain", "UpdateReplacePolicy": "Retain", "Properties": {
+        "BucketName": {"Fn::Sub": "sws-aws-platform-admin-site-${AWS::AccountId}"},  # fixed, so denies can name it (security.aws.a)
         "PublicAccessBlockConfiguration": {"BlockPublicAcls": True, "BlockPublicPolicy": True, "IgnorePublicAcls": True, "RestrictPublicBuckets": True},
         "OwnershipControls": {"Rules": [{"ObjectOwnership": "BucketOwnerEnforced"}]},
         "BucketEncryption": {"ServerSideEncryptionConfiguration": [{"ServerSideEncryptionByDefault": {"SSEAlgorithm": "AES256"}}]},
@@ -65,7 +70,7 @@ def main():
     R["SiteHeaders"] = {"Type": "AWS::CloudFront::ResponseHeadersPolicy", "Properties": {"ResponseHeadersPolicyConfig": {
         "Name": "sws-aws-platform-admin-site",
         "SecurityHeadersConfig": {
-            "ContentSecurityPolicy": {"ContentSecurityPolicy": csp({"Ref": "PlatformRegion"}), "Override": True},
+            "ContentSecurityPolicy": {"ContentSecurityPolicy": csp(), "Override": True},
             "StrictTransportSecurity": {"AccessControlMaxAgeSec": 63072000, "IncludeSubdomains": True, "Preload": False, "Override": True},
             "ContentTypeOptions": {"Override": True},
             "FrameOptions": {"FrameOption": "DENY", "Override": True},
@@ -87,6 +92,11 @@ def main():
             {"Sid": "OnlyThisDistributionReads", "Effect": "Allow", "Principal": {"Service": "cloudfront.amazonaws.com"},
              "Action": "s3:GetObject", "Resource": {"Fn::Sub": "${SiteBucket.Arn}/*"},
              "Condition": {"StringEquals": {"AWS:SourceArn": {"Fn::Sub": f"arn:aws:cloudfront::{A}:distribution/${{SiteDistribution}}"}}}},
+            # security.aws.a must-fix 1: only the publish role writes objects, whatever another role's identity policy says.
+            {"Sid": "OnlyThePublishRoleWrites", "Effect": "Deny", "Principal": "*",
+             "Action": ["s3:PutObject", "s3:DeleteObject", "s3:DeleteObjectVersion", "s3:RestoreObject"],
+             "Resource": {"Fn::Sub": "${SiteBucket.Arn}/*"},
+             "Condition": {"ArnNotEquals": {"aws:PrincipalArn": {"Fn::Sub": f"arn:aws:iam::{A}:role/{ROLE}"}}}},
             {"Sid": "TlsOnly", "Effect": "Deny", "Principal": "*", "Action": "s3:*",
              "Resource": [{"Fn::GetAtt": ["SiteBucket", "Arn"]}, {"Fn::Sub": "${SiteBucket.Arn}/*"}],
              "Condition": {"Bool": {"aws:SecureTransport": "false"}}}]}}}

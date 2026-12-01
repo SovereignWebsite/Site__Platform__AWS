@@ -50,3 +50,32 @@ DomainName (default roles.aws.platform.sovereignweb.site), AdminClientId, AdminS
 - **security.aws.a:** the CSP, the publish role's reach (three actions, its boundary, out of roles-admin's reach), the bucket policy, and the alarm.
 - **boto3.aws.a:** the managed CachingOptimized id (`658327ea-f89d-4fab-a63d-7e88639e58f6`), Google Identity Services' documented CSP entries, and whether `same-origin-allow-popups` is still what the sign-in popup needs.
 - **aws.a:** publishing from the page's build, and the exact endpoints the roles-admin page calls, for the CSP.
+
+## security.aws.a's review (2b4bc3b): cleared to apply, with two must-fixes, both in
+
+1. **Only the publish role writes objects.** SiteBucketPolicy denies s3:PutObject, DeleteObject, DeleteObjectVersion and RestoreObject on the bucket's objects to every principal whose `aws:PrincipalArn` is not sws-aws-platform-admin-publish, whatever another role's identity policy allows. This includes the account's own console identities. To recover, Dinis edits the bucket policy in the console; no browser role can.
+2. **No platform role can change the hosting.** `check_admin_site_reach.py` proves it over v3.1's foundation.json. Every one of the 19 roles' boundaries, roles-admin and cfn-roles included, reaches none of these 26 protected actions:
+   - CloudFront: Update or Delete on the distribution, the response-headers policy or the OAC;
+   - CloudFormation: UpdateStack, DeleteStack, and change sets other than roles-admin's on stack sws-aws-platform;
+   - acm:DeleteCertificate;
+   - S3: PutBucketPolicy and DeleteBucketPolicy, PublicAccessBlock, OwnershipControls, object writes and deletes, DeleteBucket;
+   - the IAM writes that could reach the publish role.
+
+   Two injected grants are caught. No common deny was needed, so v3.1's templates are unchanged and keep the hashes the apply guide shows.
+
+The bucket name is now fixed, `sws-aws-platform-admin-site-<account id>`, so it can be named in denies and in the CSP.
+
+**The CSP is now exact** (aws.a's list, plus Google Identity Services' documented entries, boto3.aws.a note 28):
+- `script-src 'self' https://accounts.google.com/gsi/client`;
+- `style-src 'self' https://accounts.google.com/gsi/style`;
+- `frame-src https://accounts.google.com/gsi/`;
+- `connect-src https://accounts.google.com/gsi/ https://sts.amazonaws.com https://iam.amazonaws.com https://cloudformation.<PlatformRegion>.amazonaws.com https://sws-aws-platform-admin-site-<account>.s3.us-east-1.amazonaws.com https://cloudfront.amazonaws.com`.
+
+COOP `same-origin-allow-popups` stays: Google says plain same-origin blanks the non-FedCM popup, and the page cannot know which path a browser takes. The managed CachingOptimized id is confirmed (boto3.aws.a note 28).
+
+**Should-fixes, in:**
+- **Retain:** SiteBucket has DeletionPolicy and UpdateReplacePolicy Retain.
+- **Rollback means re-publishing an earlier build.** The publish role rightly has no GetObject, so it cannot copy an old version back. Versioning keeps the history for Dinis in the console.
+- **The publish-use alarm** sees only the global STS endpoint and needs the same management-events trail as v3.1. So the v3.1 close-out applies here too: the first publish must send the email, or the alarm does not work.
+
+**A residual, recorded:** whoever holds the sovereignweb.site DNS zone controls this page's address. If account A agents (a.factory) can edit that zone, R-030 and R-031 reach the admin page through DNS. They could point the name at another server with its own certificate. A CAA record allowing only amazon.com narrows this (only ACM may issue certificates for the name) but does not close it. Closing it means the zone's write access belongs to Dinis alone: a decision for Dinis.
