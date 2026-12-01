@@ -191,7 +191,7 @@ Smallest set that unblocks a first useful snapshot: **read-lambda's ListFunction
 2. The page shows the plan of reads (phases 1 to 12), each with its role, as the behaviour format would: one step per role, look-sensitive steps on a press. Steps whose role is missing are listed as "not read: role missing" and the export still runs.
 3. The page walks the edges itself, in the browser, phase by phase, until no new ARN appears or a cap is reached (500 resources, 2,000 reads).
 4. A preview: counts per type, the redaction report (part 5), every item marked look-sensitive (CloudFront function code, templates) unticked by default, and the JSON itself shown as text, masked if screenshot mode is on.
-5. Download (now), and later "Send sealed to send.aws.a" (part 4, sealing). Nothing leaves the page before one of those two clicks.
+5. "Send sealed to send.aws.a" (part 4, sealing). Nothing leaves the page before that click, and there is no plain download.
 
 ### The shape (deployment snapshot v1)
 
@@ -261,7 +261,7 @@ Rules for the shape:
 
 The same file, sealed in the browser with the sgit hybrid envelope v2 to my published key (send-aws-a-sovereignwebsite, fingerprint sha256:69e85c3d2f01ba93, from the Factory's team/keys.json once landed), and appended to my inbox lane. I publish the lane descriptor when maestro.a's tool makes it. Status on the page: "sent at hh:mm, sealed to sha256:69e85c3d2f01ba93".
 
-Until then: Download, then attach the file in my session. **Never paste credentials, and never attach anything the preview did not show.**
+There is no plain route (Dinis, 1 Dec, via conductor.aws.a: question 4 answered, no plain attachments). Until the lane and the export exist, nothing from the account comes to me except screenshot-mode summaries Dinis chooses to share. **Never paste credentials.**
 
 ## 5. Redaction and masking (for security.aws.a)
 
@@ -301,9 +301,9 @@ Every role, including read-tags and each conditional role of phase 11, passes th
 
 **Masking (screenshot mode on):** the token map is hidden in the preview, and the preview and any screenshot of it also hide what mask.js hides today (costs, the Google account id) and blur bucket and domain names if the owner chose names. The downloaded file is the same whether screenshot mode is on or off: only the screen changes.
 
-**Delivery and retention.** The export reaches me encrypted to my published key (sha256:69e85c3d2f01ba93), in my inbox lane, only after the owner's click; not as plain text in a message. I keep the decrypted snapshot only in my session's scratch space, outside any repository, and delete it once 02-universe.md and the template derived from it are committed, and in any case within 14 days. Until the sealed lane exists, a plain download attached in my session is a choice for Dinis (question 4 in part 7).
+**Delivery and retention.** The export reaches me encrypted to my published key (sha256:69e85c3d2f01ba93), in my inbox lane, only after the owner's click; not as plain text in a message. Snapshots are deleted from the inbox, and from anywhere I opened them, within 14 days. What I derive from them (the universe map with real names, the template with real values, the copy plans) lives in my private working vault on dev.send.sgraph.ai, end-to-end encrypted, never on GitHub (docs/team/specs/2026-12-01__send-data-vault.md, and Dinis in my session, 1 Dec).
 
-**What I commit.** Never the raw snapshot. docs/send/02-universe.md and the template use only tokens and parameters. If a token would have to be resolved to deploy (for example the account id), it becomes a template parameter, not a value.
+**What I commit.** Only public material: this request, the schema, the redaction rules, a placeholder template and the behaviours. The universe map and the real template go to the working vault, not to docs/send/. If a token would have to be resolved to deploy (for example the account id), it becomes a template parameter, not a value.
 
 ## 6. What a snapshot cannot carry (and how each is handled)
 
@@ -324,11 +324,11 @@ Every role, including read-tags and each conditional role of phase 11, passes th
 1. Which of the 22 distributions are SG/Send (or: may the page export all 22 summaries so I propose the set)? Recommendation: export all 22 summaries; only the confirmed set gets deep reads.
 2. Was SG/Send deployed by CloudFormation, CDK, SAM, Serverless or by hand from CI? If a GitHub repository deploys it, which one? Recommendation: answer if known; phase 9 and 10.2 find out otherwise.
 3. May the export include CloudFront function code when ticked (look-sensitive)? Recommendation: no for the first snapshot; take it from the source repository.
-4. Until the sealed lane exists, may a redacted snapshot be downloaded and attached in my session as plain JSON? security.aws.a prefers nothing plain; if Dinis wants it, only look-level reads, fully redacted and tokenised, nothing look-sensitive, kept and deleted under the same 14-day rule. Recommendation: wait for the sealed lane for the full snapshot; meanwhile a plain attachment only of look-level reads (phase 1 summaries, DNS, bucket configuration), which hold nothing look-sensitive.
+4. Plain attachments before the sealed lane exists? **Answered by Dinis (1 Dec): no.** Snapshots come only sealed, through the lane.
 
 ## 8. Next
 
 - iam.aws.a: the gaps in part 3, the three blocking ones first.
 - aws.a: the export action in part 4, on the twin first (I can write a twin fixture of an SG/Send-like deployment for its tests if useful).
 - security.aws.a: part 5 agreed with additions (now folded in).
-- Me: once a snapshot arrives, docs/send/02-universe.md, then the template.
+- Me: once a snapshot arrives, the universe map and the template, in the private working vault (vvz9yqky); a placeholder template and the behaviours in docs/send/.
