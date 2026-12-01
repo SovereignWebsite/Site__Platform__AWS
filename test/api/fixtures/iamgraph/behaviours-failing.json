@@ -1,0 +1,289 @@
+{
+ "v": 1,
+ "title": "Failing cases for IamGraph's check (dev.2.aws.a's test, not iam.aws.a's)",
+ "behaviours": [
+  {
+   "id": "too-long",
+   "name": "Holds too long",
+   "plain": "x",
+   "escalation": false,
+   "inputs": [
+    "zone"
+   ],
+   "steps": [
+    {
+     "n": 1,
+     "why": "a",
+     "role": "dns-edit-records",
+     "duration_seconds": 3600,
+     "demands": [
+      {
+       "actions": [
+        "route53:GetChange"
+       ],
+       "resource": "arn:aws:route53:::change/*"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "outside",
+   "name": "Outside its role",
+   "plain": "x",
+   "escalation": false,
+   "inputs": [
+    "zone"
+   ],
+   "steps": [
+    {
+     "n": 1,
+     "why": "a",
+     "role": "read-dns",
+     "duration_seconds": 900,
+     "demands": [
+      {
+       "actions": [
+        "route53:DeleteHostedZone",
+        "route53:ListHostedZones"
+       ],
+       "resource": "*"
+      }
+     ]
+    },
+    {
+     "n": 2,
+     "why": "b",
+     "role": "no-such-role",
+     "duration_seconds": 900,
+     "demands": []
+    }
+   ]
+  },
+  {
+   "id": "sneaky",
+   "name": "Escalates unmarked",
+   "plain": "x",
+   "escalation": false,
+   "inputs": [],
+   "steps": [
+    {
+     "n": 1,
+     "why": "a",
+     "role": "cfn-roles",
+     "duration_seconds": 900,
+     "demands": [
+      {
+       "actions": [
+        "iam:PutRolePolicy"
+       ],
+       "resource": "*"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "protected",
+   "name": "Names the platform",
+   "plain": "x",
+   "escalation": false,
+   "inputs": [],
+   "steps": [
+    {
+     "n": 1,
+     "why": "a",
+     "role": "dns-edit-records",
+     "duration_seconds": 900,
+     "demands": [
+      {
+       "actions": [
+        "route53:ChangeResourceRecordSets"
+       ],
+       "resource": "arn:aws:route53:::hostedzone/<zone>",
+       "conditions": {
+        "ForAllValues:StringEquals": {
+         "route53:ChangeResourceRecordSetsNormalizedRecordNames": [
+          "app.sovereignweb.site"
+         ]
+        }
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "cond-wider",
+   "name": "Wider condition",
+   "plain": "x",
+   "escalation": false,
+   "inputs": [],
+   "steps": [
+    {
+     "n": 1,
+     "why": "a",
+     "role": "read-dns",
+     "duration_seconds": 900,
+     "demands": [
+      {
+       "actions": [
+        "route53:ListHostedZones"
+       ],
+       "resource": "*",
+       "conditions": {
+        "StringEquals": {
+         "aws:RequestedRegion": [
+          "us-east-1"
+         ]
+        }
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "huge",
+   "name": "Too long for a session policy",
+   "plain": "x",
+   "escalation": false,
+   "inputs": [],
+   "steps": [
+    {
+     "n": 1,
+     "why": "a",
+     "role": "read-dns",
+     "duration_seconds": 900,
+     "demands": [
+      {
+       "actions": [
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones",
+        "route53:ListHostedZones"
+       ],
+       "resource": "*"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

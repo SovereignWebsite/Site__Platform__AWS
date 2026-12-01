@@ -1,0 +1,88 @@
+{
+ "ok": false,
+ "steps": [
+  {
+   "behaviour": "too-long",
+   "step": 1,
+   "role": "dns-edit-records",
+   "ok": false,
+   "reasons": [
+    "Step 1 asks for 60 minutes, longer than Edit DNS records allows"
+   ]
+  },
+  {
+   "behaviour": "outside",
+   "step": 1,
+   "role": "read-dns",
+   "ok": false,
+   "reasons": [
+    "Step 1 demands route53:DeleteHostedZone on *, which See DNS zones and records does not allow"
+   ]
+  },
+  {
+   "behaviour": "outside",
+   "step": 2,
+   "role": "no-such-role",
+   "ok": false,
+   "reasons": [
+    "Step 2 asks for no-such-role, which is not a role in this template"
+   ]
+  },
+  {
+   "behaviour": "sneaky",
+   "step": 1,
+   "role": "cfn-roles",
+   "ok": false,
+   "reasons": [
+    "Step 1 demands iam:PutRolePolicy on *, which CloudFormation's hands for roles-admin does not allow",
+    "Step 1 demands an escalation (Writes any permissions onto a role, user or group, including the caller's own or one it can use), which only a marked change-a-role behaviour may do"
+   ]
+  },
+  {
+   "behaviour": "protected",
+   "step": 1,
+   "role": "dns-edit-records",
+   "ok": false,
+   "reasons": [
+    "Step 1 names a record the platform protects (sovereignweb.site, *.sovereignweb.site)"
+   ]
+  },
+  {
+   "behaviour": "cond-wider",
+   "step": 1,
+   "role": "read-dns",
+   "ok": true,
+   "reasons": []
+  },
+  {
+   "behaviour": "huge",
+   "step": 1,
+   "role": "read-dns",
+   "ok": false,
+   "reasons": [
+    "Step 1's limits are too long for AWS (3203 of 2,048 characters)"
+   ]
+  }
+ ],
+ "role_edges": {
+  "read-s3-objects": [
+   "read-a-secret"
+  ],
+  "read-lambda": [
+   "read-a-secret"
+  ],
+  "read-logs": [
+   "read-a-secret"
+  ],
+  "roles-admin": [
+   "pass-to-cloudformation",
+   "change-what-runs",
+   "read-a-secret",
+   "cfn-macro-or-custom-resource"
+  ],
+  "cfn-roles": [
+   "put-inline-policy",
+   "detach-a-deny"
+  ]
+ }
+}

@@ -1,0 +1,110 @@
+{
+ "ok": true,
+ "steps": [
+  {
+   "behaviour": "read-bill",
+   "step": 1,
+   "role": "read-billing",
+   "ok": true,
+   "reasons": []
+  },
+  {
+   "behaviour": "read-dns",
+   "step": 1,
+   "role": "read-dns",
+   "ok": true,
+   "reasons": []
+  },
+  {
+   "behaviour": "read-dns",
+   "step": 2,
+   "role": "read-dns",
+   "ok": true,
+   "reasons": []
+  },
+  {
+   "behaviour": "edit-record",
+   "step": 1,
+   "role": "read-dns",
+   "ok": true,
+   "reasons": []
+  },
+  {
+   "behaviour": "edit-record",
+   "step": 2,
+   "role": "dns-edit-records",
+   "ok": true,
+   "reasons": []
+  },
+  {
+   "behaviour": "edit-record",
+   "step": 3,
+   "role": "read-activity",
+   "ok": true,
+   "reasons": []
+  },
+  {
+   "behaviour": "set-cors",
+   "step": 1,
+   "role": "read-s3-list",
+   "ok": true,
+   "reasons": []
+  },
+  {
+   "behaviour": "set-cors",
+   "step": 2,
+   "role": "s3-set-cors",
+   "ok": true,
+   "reasons": []
+  },
+  {
+   "behaviour": "set-cors",
+   "step": 3,
+   "role": "read-s3-list",
+   "ok": true,
+   "reasons": []
+  },
+  {
+   "behaviour": "change-role",
+   "step": 1,
+   "role": "read-iam",
+   "ok": true,
+   "reasons": []
+  },
+  {
+   "behaviour": "change-role",
+   "step": 2,
+   "role": "roles-admin",
+   "ok": true,
+   "reasons": []
+  },
+  {
+   "behaviour": "change-role",
+   "step": 3,
+   "role": "read-iam",
+   "ok": true,
+   "reasons": []
+  }
+ ],
+ "role_edges": {
+  "read-s3-objects": [
+   "read-a-secret"
+  ],
+  "read-lambda": [
+   "read-a-secret"
+  ],
+  "read-logs": [
+   "read-a-secret"
+  ],
+  "roles-admin": [
+   "pass-to-cloudformation",
+   "change-what-runs",
+   "read-a-secret",
+   "cfn-macro-or-custom-resource"
+  ],
+  "cfn-roles": [
+   "put-inline-policy",
+   "detach-a-deny"
+  ]
+ }
+}
