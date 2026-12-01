@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Applying template v3.1: AWS Platform Sovereign Website</title>
+<meta name="description" content="Click by click, the one console visit that installs template v3.1's small roles: what to check first, the two stacks, and the checks after.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="AWS Platform Sovereign Website">
+<meta property="og:locale" content="en_GB">
+<meta property="og:url" content="https://aws.platform.sovereignweb.site/apply/">
+<meta property="og:title" content="Applying template v3.1: AWS Platform Sovereign Website">
+<meta property="og:description" content="Click by click, the one console visit that installs template v3.1's small roles: what to check first, the two stacks, and the checks after.">
+<meta property="og:image" content="https://aws.platform.sovereignweb.site/assets/share/card-1200x630.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="AWS Platform Sovereign Website">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Applying template v3.1: AWS Platform Sovereign Website">
+<meta name="twitter:description" content="Click by click, the one console visit that installs template v3.1's small roles: what to check first, the two stacks, and the checks after.">
+<meta name="twitter:image" content="https://aws.platform.sovereignweb.site/assets/share/card-1200x630.jpg">
+<link rel="canonical" href="https://aws.platform.sovereignweb.site/apply/">
+<style>
+:root{--bg:#fbfaf7;--fg:#1d1d1b;--muted:#5d5c57;--accent:#2f6b4f;--line:#e4e1d8}
+@media (prefers-color-scheme:dark){:root{--bg:#141513;--fg:#ecebe6;--muted:#a8a69e;--accent:#7fc3a0;--line:#2c2d29}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:18px/1.6 system-ui,-apple-system,Segoe UI,sans-serif}
+main{max-width:44rem;margin:0 auto;padding:10vh 1rem 4rem}
+.skip{position:absolute;left:-999px}.skip:focus{left:1rem;top:1rem}
+.mark{font-size:.8rem;letter-spacing:.12em;text-transform:uppercase;color:var(--accent);font-weight:600}
+h1{font-size:clamp(2rem,6vw,3rem);line-height:1.1;margin:.4rem 0 1rem}
+p{color:var(--muted);margin:0 0 1rem}a{color:var(--accent)}
+footer{margin-top:3rem;padding-top:1rem;border-top:1px solid var(--line);font-size:.85rem;color:var(--muted)}
+/* The Sovereign Website credit on a customer's site: one small, muted control at the far top right that opens a
+   pop-up menu of the family links. Not a strip and not a menu bar: the site is about its owner (Dinis, 20 November
+   2026: "It needs to fundamentally be about the site and who is it about ... top right pop-up menu").
+   CSS only (details/summary), so no script and no CSP issue. It sits in the page's corner, above the owner's header;
+   a site whose own header uses that corner moves it with --family-top / --family-right.
+   To remove it, the owner sets one attribute: <html data-family-credit="off">. */
+.family-credit{--fam-fg:var(--family-fg,#5a5a5a);--fam-strong:var(--family-fg-strong,#111);--fam-bg:var(--family-bg,#fff);
+  position:absolute;top:var(--family-top,.4rem);right:var(--family-right,.75rem);z-index:50;font-size:.75rem;line-height:1.4}
+@media (prefers-color-scheme:dark){.family-credit{--fam-fg:var(--family-fg,#b5b5b5);--fam-strong:var(--family-fg-strong,#fff);--fam-bg:var(--family-bg,#1c1c1c)}}
+.family-credit summary{display:inline-flex;align-items:center;gap:.3rem;cursor:pointer;color:var(--fam-fg);list-style:none;min-height:24px;padding:.15rem .3rem;border-radius:4px}
+.family-credit summary::-webkit-details-marker{display:none}
+.family-credit summary::after{content:"";width:.35rem;height:.35rem;border:solid currentColor;border-width:0 1px 1px 0;transform:rotate(45deg) translateY(-2px)}
+.family-credit summary:hover,.family-credit summary:focus-visible,.family-credit[open] summary{color:var(--fam-strong)}
+.family-credit ul{position:absolute;right:0;top:100%;margin:.25rem 0 0;padding:.35rem 0;list-style:none;min-width:11rem;
+  background:var(--fam-bg);border:1px solid rgba(127,127,127,.3);border-radius:6px;box-shadow:0 4px 16px rgba(0,0,0,.12)}
+.family-credit a{display:block;padding:.3rem .8rem;min-height:24px;color:var(--fam-fg);text-decoration:none}
+.family-credit a:hover,.family-credit a:focus-visible{color:var(--fam-strong);background:rgba(127,127,127,.1)}
+.family-credit .family-gap{border-bottom:1px solid rgba(127,127,127,.25);padding-bottom:.3rem;margin-bottom:.3rem}
+[data-family-credit="off"] .family-credit{display:none}
+@media print{.family-credit{display:none}}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem 1.5rem;max-width:44rem;margin:0 auto;padding:2.2rem 1rem 0}
+.top .name{font-weight:600;color:var(--fg);text-decoration:none}
+.own{display:flex;gap:1rem;margin-left:auto;font-size:.95rem}
+.own a,.site-links a{color:var(--accent);font-weight:600}
+.site-links{display:flex;flex-wrap:wrap;gap:.25rem 1.25rem;margin-bottom:.8rem;font-size:.95rem}
+@media (max-width:40rem){.own{margin:0;width:100%}}
+h2{font-size:1.25rem;margin:2rem 0 .5rem}ol,ul.plain{color:var(--muted);padding-left:1.2rem}li{margin:.35rem 0}
+pre{background:rgba(127,127,127,.1);padding:.8rem 1rem;border-radius:6px;white-space:pre-wrap;font-size:.9rem;color:var(--fg)}
+code{font-size:.9em}main a,main code{overflow-wrap:anywhere}
+main.apply{max-width:46rem;padding-top:6vh}
+.step{border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:8px;padding:.8rem 1rem;margin:1rem 0}
+.step h3{margin:0 0 .4rem;font-size:1.05rem}.step p,.step li{color:var(--fg)}.step ol,.step ul{color:var(--fg)}
+.warn{border-left-color:#a14f00}.stop{font-weight:600}
+table{border-collapse:collapse;font-size:.9rem;width:100%}th,td{border-bottom:1px solid var(--line);padding:.35rem .4rem;text-align:left;vertical-align:top}
+th{font-size:.78rem;text-transform:uppercase;color:var(--muted)}td code{overflow-wrap:anywhere}
+.scroll{overflow-x:auto}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<details class="family-credit">
+  <summary>Sovereign Website</summary>
+  <ul>
+    <li><a href="/start/">Start here</a></li>
+    <li><a href="/agents/">Use with your AI</a></li>
+    <li class="family-gap"><a href="/admin/">How this site was made</a></li>
+    <li><a href="https://sovereignwebsite.ai/">Sovereign Website</a></li>
+    <li><a href="https://sovereignwebsite.org/">Principles</a></li>
+    <li><a href="https://sovereignwebsite.site/">Hosted</a></li>
+    <li><a href="https://hub.sovereignweb.site/">Hub</a></li>
+    <li><a href="https://agents.sovereignweb.site/">Agents</a></li>
+    <li><a href="https://vault.sovereignwebsite.site/">Vault</a></li>
+    <li><a href="https://agenticcells.ai/">AgentiCCells</a></li>
+    <li><a href="https://riskmandate.ai/">RiskMandate</a></li>
+    <li><a href="https://newsroom.sgit.ai/">Newsroom</a></li>
+  </ul>
+</details>
+<header class="top">
+  <a class="name" href="/">AWS Platform Sovereign Website</a>
+  <nav class="own" aria-label="This site">
+    <a href="/start/">Start here</a>
+    <a href="/agents/">Use with your AI</a>
+  </nav>
+</header>
+<main id="main" class="apply">
+<p class="mark">aws.platform.sovereignweb.site</p>
+<h1>Applying template v3.1</h1>
+<p class="lede">The one console visit that replaces template v2.2's two roles with v3.1's small ones. After it, everything is done from this site. Allow about 30 minutes, in one sitting. Each step says what you should see; if you see something else, stop there.</p>
+<p class="note">Templates as reviewed: iam.aws.a's commit 8303da4 on work/iam.aws.a (19 roles), agreed by security.aws.a (e5a81d4). The site already works with either template, so nothing here needs a site change on the day.</p>
+
+<h2>Before you start</h2>
+<div class="step"><h3>1. Advanced Protection on the admin account</h3>
+<p>The admin identity is the Google account that will use the roles-admin page, and only that page. Turn on Google's Advanced Protection for it at <a href="https://landing.google.com/advancedprotection/">landing.google.com/advancedprotection</a> (it needs passkeys or security keys). Do the same for the change identity if it is a separate account.</p></div>
+
+<div class="step"><h3>2. Note the three Google account IDs</h3>
+<p>Sign in to this site with each Google account in turn, with Screenshot mode off. Under your name the page shows "Google account ID", a long number. Note:</p>
+<ul><li><b>DailySub</b>: the account you use every day.</li><li><b>ChangeSub</b>: the account that approves changes (it may be the same as DailySub for now).</li><li><b>AdminSub</b>: the admin account. It must differ from both.</li></ul>
+<p>These are identifiers, not secrets, but they are not written in this repository.</p></div>
+
+<div class="step"><h3>3. Make the admin page's own Google sign-in client</h3>
+<p>In Google Cloud, in the project that holds this site's sign-in client, go to APIs and Services, Credentials, Create credentials, OAuth client ID, type Web application. Authorised JavaScript origin: <code>https://roles.aws.platform.sovereignweb.site</code> and nothing else. Copy its client ID: that is <b>AdminClientId</b>. It must differ from the site's client ID, <b>GoogleClientId</b>, which is the one in <a href="/config.js">config.js</a>.</p></div>
+
+<div class="step warn"><h3>4. Check that CloudTrail logs management events</h3>
+<p>The admin-use alarm hears roles-admin sign-ins only through a CloudTrail trail. In the AWS console, open CloudTrail, then Trails. You need a trail whose logging is on, that logs management events (read and write), and that is multi-region or in US East (N. Virginia).</p>
+<p class="stop">If there is none, stop here: adding a trail is a separate decision with a storage cost. Ask for cloudtrail.aws.a's proposal first.</p></div>
+
+<div class="step"><h3>5. Find the existing stack's region</h3>
+<p>Open CloudFormation and find the stack <code>sws-aws-platform</code> (switch regions with the selector at the top right if you do not see it). Its region is <b>PlatformRegion</b>, written like <code>us-east-1</code>. This site calls CloudFormation in us-east-1, so expect that.</p></div>
+
+<div class="step"><h3>6. Download the two templates</h3>
+<ul>
+<li><a href="/apply/foundation.json" download>foundation.json</a> (98 KB), SHA-256 <code>d6f9f7f772315d870bbb0d595b7f2eeabeb589839eebf439cde7272b966ad312</code></li>
+<li><a href="/apply/platform.json" download>platform.json</a> (12 KB), SHA-256 <code>032a2503ca7f2a9ebbccea7d51ea9dbdb320c1f3d546242e4a454c494b8854a0</code></li>
+</ul>
+<p>To check a file on a Mac: <code>shasum -a 256 foundation.json</code>. The hash must match the one above exactly.</p></div>
+
+<h2>The apply</h2>
+<div class="step"><h3>7. Create the foundation stack, in US East (N. Virginia)</h3>
+<ol>
+<li>Set the region selector to <b>US East (N. Virginia) us-east-1</b>. The template refuses any other region.</li>
+<li>CloudFormation, Stacks, Create stack, With new resources. Choose an existing template, Upload a template file, and pick foundation.json. The console keeps the file in an S3 bucket it makes for you, named <code>cf-templates-...</code>: that is normal, and is why a 98 KB template can be uploaded.</li>
+<li>Stack name: <code>sws-aws-platform-foundation</code>.</li>
+<li>Parameters, the seven values:
+<div class="scroll"><table><thead><tr><th>Parameter</th><th>Value</th></tr></thead><tbody>
+<tr><td>GoogleClientId</td><td>the site's client ID (step 3)</td></tr>
+<tr><td>AdminClientId</td><td>the admin page's client ID (step 3)</td></tr>
+<tr><td>DailySub</td><td>step 2</td></tr>
+<tr><td>ChangeSub</td><td>step 2</td></tr>
+<tr><td>AdminSub</td><td>step 2</td></tr>
+<tr><td>AlarmEmail</td><td>where the admin-use email should go</td></tr>
+<tr><td>PlatformRegion</td><td>step 5</td></tr>
+</tbody></table></div></li>
+<li>Stack options: leave the defaults.</li>
+<li>Review: tick that CloudFormation might create IAM resources with custom names, then Submit.</li>
+<li>Wait for <b>CREATE_COMPLETE</b> on the stack (the Events tab shows progress). It makes 19 roles, their boundaries, an EventBridge rule and an SNS topic.</li>
+</ol>
+<p>If it fails, it rolls itself back and nothing has changed. A Rule failure names its rule: <code>TwoClients</code> (the two client IDs are the same), <code>AdminIdentityIsSeparate</code> (AdminSub equals DailySub or ChangeSub), <code>FoundationInUsEast1</code> (wrong region).</p></div>
+
+<div class="step warn"><h3>8. Update the platform stack</h3>
+<ol>
+<li>Switch to PlatformRegion. Select <code>sws-aws-platform</code>, then Update, and replace the current template: Upload a template file, platform.json.</li>
+<li>Parameters: none. The old ones (GoogleClientId, GoogleSub) go away.</li>
+<li>Tick the IAM acknowledgement. On the review page, look at the change set preview before you submit. You should see exactly:
+<ul><li><b>Remove</b> PlatformRead and PlatformChange (AWS::IAM::Role): v2.2's two roles;</li><li><b>Add</b> 17 AWS::IAM::RolePolicy, one per everyday role.</li></ul>
+<p class="stop">Anything else (a Modify, a Replace, another resource type): cancel, and send a screenshot of the preview to aws.a.</p></li>
+<li>Submit, and wait for <b>UPDATE_COMPLETE</b>.</li>
+</ol>
+<p>If the update fails, CloudFormation rolls it back to v2.2 by itself, and this site carries on with v2.2's roles.</p></div>
+
+<h2>After the apply</h2>
+<div class="step"><h3>9. Confirm the alarm email</h3>
+<p>An email from AWS Notifications asks you to confirm the subscription to <code>sws-aws-platform-admin-use</code>, sent to AlarmEmail. Press Confirm subscription.</p></div>
+
+<div class="step"><h3>10. Check the site</h3>
+<p>Reload <a href="/">this site</a>. Accounts, Read this account: Template should say <b>v3.1 (small roles)</b>, and the Roles button lists v3.1's roles by their plain names. The three old plans on the Plans tab show "Not possible yet": they belonged to v2.2 and will be removed.</p></div>
+
+<div class="step"><h3>11. The sovereignweb.site check</h3>
+<p>Signed in with the change account: Stacks and DNS, Read stacks, then "After the v3.1 apply: check that sovereignweb.site is out of reach", Run the check. It must say <b>Passed: AWS refused it</b>. Anything else means Edit DNS records' boundary does not hold: tell security.aws.a, and do not use that role until it is fixed.</p></div>
+
+<div class="step"><h3>12. Test the alarm</h3>
+<p>Once the roles-admin page is live at roles.aws.platform.sovereignweb.site, sign in there once with the admin account. The alarm email must arrive within a few minutes. That also proves the trail from step 4 reaches EventBridge. Until it does, security.aws.a keeps risk R-029 at Low rather than closed.</p></div>
+
+<div class="step"><h3>13. Close-out</h3>
+<p>Tell security.aws.a the apply is done. It checks, read-only, that v2.2's roles are gone, that the live roles and boundaries match 8303da4, and that no extra policy or trusted principal is anywhere.</p></div>
+
+<h2>What changes for you</h2>
+<ul class="plain">
+<li>Every tab reads with its own small role; sensitive reads and every change are got on a press, for one tab or one plan only. <a href="/iam/">How we think about IAM</a> lists them all.</li>
+<li>Changing what a role can do is done on the roles-admin page, with the admin account, never from this site.</li>
+<li>Trust, boundaries and the foundation stack change only in the AWS console, as today.</li>
+</ul>
+<footer>
+<nav class="site-links" aria-label="About this site">
+  <a href="/start/">Start here</a>
+  <a href="/agents/">Use with your AI</a>
+  <a href="/admin/">How this site was made</a>
+  <a href="/policy/">How this site is governed</a>
+</nav>
+A sovereign website, made with the <a href="https://sovereignwebsite.org/">open pattern</a>. Source: <a href="https://github.com/SovereignWebsite/Site__Platform__AWS">github.com/SovereignWebsite/Site__Platform__AWS</a>.
+</footer>
+</main>
+</body>
+</html>

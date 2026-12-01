@@ -99,6 +99,12 @@ const fail = (m) => { throw new Error(m); };
   await pg.waitForSelector("#console-stacks .plan-card .status.bad >> text=Refused by the page rule for sovereignweb.site");
   if ((await pg.evaluate(() => window.__sts)).length !== before) fail("a role was asked for a sovereignweb.site plan");
 
+  // The after-apply check: Edit DNS records with no session policy is refused a sovereignweb.site record by its boundary.
+  await pg.click("#console-stacks summary:has-text('After the v3.1 apply')");
+  await pg.click("#console-stacks .apply-check button:has-text('Run the check')");
+  await pg.waitForSelector("#console-stacks .apply-check .status.ok >> text=Passed: AWS refused it");
+  const chk = (await pg.evaluate(() => window.__sts)).filter((x) => /dns-edit-records$/.test(x.role)).pop();
+  if (!/^plan-[0-9a-f]{6}-s1$/.test(chk.session) || chk.policy) throw new Error("the check must run without a session policy: " + JSON.stringify(chk));
   // While a change role is held, the line under the header says so (seen mid-plan by holding one directly).
   await pg.evaluate(() => Platform.assume(Platform.accounts()[0], "dns-create-zone", { plan: "abc123", step: 1, values: { domain: "x.example.org" } }));
   await pg.waitForSelector("#wallet-change:not([hidden]) >> text=Holding Create a DNS zone for one plan (plan-abc123-s1)");

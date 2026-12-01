@@ -213,6 +213,22 @@
     }
     // A plan card: lines before, lines after, a note, the role it runs as (design 12 section 4), and Approve, which
     // gets that role for this one plan (session plan-<id>-s1, its session policy), runs go(api) and drops the role.
+    function applyCheck(zone) {
+      var out = el("p", { class: "status", role: "status" }), go = el("button", { type: "button", class: "quiet", text: "Run the check" });
+      var name = "apply-check.sovereignweb.site.";
+      go.onclick = function () {
+        go.disabled = true; P.say(out, "Getting Edit DNS records for this check (no session policy), then asking Route 53 to create TXT " + name + " in " + zone.name + "...");
+        var pid = Roles.newPlanId();
+        Route53Changes(sender(acct, "dns-edit-records", { plan: pid, step: 1 })).changeRecords(zone.id, [{ action: "CREATE", record: { name: name, type: "TXT", ttl: 60, values: ["\"apply-check\""] } }], "after-apply check: must be refused")
+          .then(function () { P.say(out, "FAILED: AWS created the record. The boundary's deny does not hold: delete TXT " + name + " in " + zone.name + " now, and tell security.aws.a so the role is withdrawn until it is fixed." + P.dropPlan(pid), "bad"); },
+            function (e) {
+              var msg = /AccessDenied/.test(e.code || e.message) ? "Passed: AWS refused it (" + e.message + "). Edit DNS records can never change sovereignweb.site. Tell security.aws.a." : /InvalidChangeBatch/.test(e.code || e.message) ? "FAILED: the role was allowed to ask; Route 53 refused only because the name is outside this zone. The boundary's deny does not hold: tell security.aws.a." : "Not settled: " + e.message;
+              P.say(out, msg + P.dropPlan(pid), /^Passed/.test(msg) ? "ok" : "bad"); go.disabled = false;
+            });
+      };
+      return el("details", { class: "apply-check" }, [el("summary", { text: "After the v3.1 apply: check that sovereignweb.site is out of reach" }),
+        note("Edit DNS records is asked, without a session policy, to create TXT " + name + " in " + zone.name + ". Its boundary must refuse it. If AWS refuses, nothing changes. This is the live check security.aws.a asked for before the apply is closed."), go, out]);
+    }
     function planCard(box, title, before, after, notes, role, go) {
       box.textContent = "";
       var st = el("p", { class: "status" }), approve = el("button", { type: "button", class: "approve", text: "Approve: make this change" });
@@ -324,6 +340,10 @@
             });
           });
       };
+      // After the v3.1 apply (security.aws.a's live close-out, iam 79a9bd3): Edit DNS records itself, with no session
+      // policy, must be refused a record under sovereignweb.site, proving the boundary's deny against the real API.
+      // The normal page rule would stop the plan before AWS is asked, so this check has its own button.
+      if (P.edition(acct) === "v3.1" && z.items.length) dns.appendChild(applyCheck(z.items[0]));
       dns.appendChild(el("h4", { text: "Create a hosted zone" }));
       dns.appendChild(el("div", { class: "row dns-form" }, [dom, com, show]));
       dns.appendChild(plan);
