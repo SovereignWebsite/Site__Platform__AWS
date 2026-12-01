@@ -91,7 +91,7 @@
   }
 
   function select(id) {
-    state.sel = state.sel === id ? null : id; apply();
+    state.sel = state.sel === id ? null : id; apply(); writeHash();
     if (!state.sel) { panel.textContent = ""; panel.appendChild(O.el("p", {}, "Select a resource in the graph or the list.")); return; }
     var n = state.byId[id], words = state.words, how = words.how;
     panel.textContent = "";
@@ -123,14 +123,36 @@
     if (!lines.length) panel.appendChild(O.el("p", {}, "Nothing connects to it yet."));
   }
 
-  function start() {
+  // Addresses: /ontology/explore/#<node id>?pack=baseline|attack|surge (design 15). The hash is only ever compared
+  // with the loaded graph's ids and the three pack names; it is never written into the page as markup (R: design 15, 3).
+  var PACKS = { baseline: "twin-graph.json", attack: "twin-graph.attack.json", surge: "twin-graph.surge.json" };
+  function readHash() {
+    var h = decodeURIComponent(location.hash.slice(1)), q = h.indexOf("?pack="), id = q >= 0 ? h.slice(0, q) : h, p = q >= 0 ? h.slice(q + 6) : "";
+    return { id: id, pack: Object.prototype.hasOwnProperty.call(PACKS, p) ? PACKS[p] : null };
+  }
+  function writeHash() {
+    var name = Object.keys(PACKS).filter(function (k) { return PACKS[k] === pack.value; })[0];
+    history.replaceState(null, "", state.sel ? "#" + encodeURIComponent(state.sel) + (name !== "baseline" ? "?pack=" + name : "") : location.pathname);
+  }
+  function start(want) {
     Promise.all([O.load(pack.value), O.load("relation-readings.json"), O.load("type-labels.json")]).then(function (r) {
       state.g = r[0]; state.words = r[1]; state.labels = r[2]; state.sel = null; draw(); select(null);
+      if (want) {
+        if (state.byId[want]) select(want);
+        else { panel.textContent = ""; panel.appendChild(O.el("p", {}, "Not found in this graph.")); }
+      }
     }).catch(function (e) { O.fail(box, e); });
   }
-  pack.addEventListener("change", start);
+  pack.addEventListener("change", function () { start(state.sel); });
   filters.addEventListener("change", apply);
   find.addEventListener("input", apply);
   filters.addEventListener("submit", function (ev) { ev.preventDefault(); });
-  start();
+  function fromHash() {
+    var h = readHash();
+    if (h.id && h.id === state.sel && (!h.pack || h.pack === pack.value)) return;
+    if (h.pack) pack.value = h.pack;
+    start(h.id || null);
+  }
+  window.addEventListener("hashchange", fromHash);
+  fromHash();
 })();

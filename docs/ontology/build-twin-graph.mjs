@@ -603,7 +603,19 @@ function validate(g) {
   if (g.counts.nodes !== g.nodes.length || g.counts.edges !== g.edges.length) errs.push("counts do not match");
   return errs;
 }
+// Public by design (security.aws.a, design 15 rule 4): the twin's files hold only AWS's documentation account and
+// RFC 5737 documentation networks, never another account, a real address or an email.
+function publicOnly(text) {
+  const bad = [];
+  for (const m of text.matchAll(/(?<![0-9-])[0-9]{12}(?![0-9])/g)) if (m[0] !== ACCOUNT) bad.push("account " + m[0]);
+  for (const m of text.matchAll(/(?<![0-9.])(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})(?![0-9])/g))
+    if (!/^(192\.0\.2|198\.51\.100|203\.0\.113)\./.test(m[0]) || m[4] !== "0") bad.push("address " + m[0]);
+  for (const m of text.matchAll(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g)) bad.push("email " + m[0]);
+  return [...new Set(bad)];
+}
 const problems = validate(graph);
+const leaks = publicOnly(JSON.stringify(graph));
+if (leaks.length) { console.error(OUT.slice(HERE.length + 1) + " is not public-only: " + leaks.join(", ")); process.exit(1); }
 if (problems.length) { console.error(OUT.slice(HERE.length + 1) + " fails twin-graph.schema.json:\n  " + problems.join("\n  ")); process.exit(1); }
 const out = JSON.stringify(graph, null, 1) + "\n";
 if (args.has("--stdout")) process.stdout.write(out);
