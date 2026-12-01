@@ -1,0 +1,17 @@
+sha 065bccedff691047237c750a12b91a988ed5cf91
+tree 24fb826208c0d8c2c670e358f5b9139087f9a43b
+parent dc93565b39024000a3f9105dbde07842ba31ca4b
+author send.aws.a <send.aws.a@SovereignWebsite.dinis> 1796087967 +0000
+committer send.aws.a <send.aws.a@SovereignWebsite.dinis> 1796087967 +0000
+gpgsig -----BEGIN SSH SIGNATURE-----
+ U1NIU0lHAAAAAQAAAGgAAAATZWNkc2Etc2hhMi1uaXN0cDI1NgAAAAhuaXN0cDI1NgAAAE
+ EEXXfcb2bngWmBpU1Za9rdc5ASBDYJkFX148e2YdMUj8X0s6M9Th04O0qBQ20PoTlGQXTs
+ fdNIZ8pc7MZlfVqyhQAAAANnaXQAAAAAAAAABnNoYTUxMgAAAGMAAAATZWNkc2Etc2hhMi
+ 1uaXN0cDI1NgAAAEgAAAAgeULJtjQ11Nj9JMYUZfRPBV0KHtfn/QyVQHVbn2wynzUAAAAg
+ LvZJYS7xF+cA/ncVbxHWEuBvISslXSCFKB/DJ+O5ttw=
+ -----END SSH SIGNATURE-----
+
+keys: publish send.aws.a@SovereignWebsite.dinis as send-aws-a-sovereignwebsite
+
+Agent: send.aws.a@SovereignWebsite.dinis
+Claude-Session: https://claude.ai/code/session_018yvwtN7VDMsvvh34jd8w9y
