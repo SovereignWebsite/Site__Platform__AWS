@@ -16,7 +16,9 @@
   var st = { pack: "baseline", g: null, words: null, labels: null, walk: null, sel: START, view: "hop", alt: "" };
 
   function readHash() {
-    var h = decodeURIComponent(location.hash.slice(1)), q = h.indexOf("?"), out = { id: q >= 0 ? h.slice(0, q) : h };
+    var h;
+    try { h = decodeURIComponent(location.hash.slice(1)); } catch (e) { return { id: "\u0000not-an-id" }; } // a malformed escape: "Not found"
+    var q = h.indexOf("?"), out = { id: q >= 0 ? h.slice(0, q) : h };
     (q >= 0 ? h.slice(q + 1) : "").split("&").forEach(function (kv) {
       var i = kv.indexOf("="), k = kv.slice(0, i), v = kv.slice(i + 1);
       if (k === "pack" && Object.prototype.hasOwnProperty.call(PACKS, v)) out.pack = v;
