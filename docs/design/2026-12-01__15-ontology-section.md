@@ -106,6 +106,10 @@ Additions for a public page:
 - Everything from the files is set as text, never HTML. Counts and versions are read live.
 - The trust marks and the altitude words are the same strings as the Map console, from one shared file, so the two doors never disagree.
 - Accessibility as design 07: the list is the way in, and pictures are `aria-hidden` with "same as the list".
+- **Addresses are checked** (security.aws.a): `#<node id>` against the loaded graph's ids and `?pack=` against the fixed list (baseline, attack, surge) before use. Anything else shows "Not found in this graph", and the hash is never written as markup.
+- **The shared renderer never uses innerHTML**, enforced by a CI grep, because the app's Map draws real account data with it. The public pages load only the renderer and the data files, never the app's credential, sealed-store or AWS-call code.
+- **"open Map ↗"** opens with `rel="noopener"`.
+- **A CI check keeps the twin's files safe to copy**, as section 2.4 promises: only placeholder account ids (111122223333), documentation-range addresses (RFC 5737) and no real names or emails.
 
 ## 4. Build order (ontology.aws.a's suggestion kept)
 
