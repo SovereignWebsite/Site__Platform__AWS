@@ -432,3 +432,9 @@ python3 -I docs/iam/check_boundary_v3.py docs/iam/roles/foundation.json docs/iam
   - read-firehose is **look-sensitive** for now: got on a press, 900 s, never sealed. DescribeDeliveryStream returns full destination configs, and might return a credential (a Splunk HEC token, an HTTP endpoint key). If boto3.aws.a confirms from the API reference that it returns none, it goes back to look.
   - read-metrics stays look, but the page reads metrics on a press, as Costs does, because GetMetricData is billed.
   - Only the catalogue changed. The trust and boundary are the same for every look and look-sensitive role, so foundation.json and platform.json are unchanged.
+- **boto3.aws.a, note 27 (fc53d13): read-firehose stays look-sensitive.** DescribeDeliveryStream can return:
+  - a Splunk HECToken, when the stream holds the token itself;
+  - an HTTP endpoint's CommonAttributes values, often API keys;
+  - its Url, which can carry a key in the query string.
+
+  The page masks all three before showing anything (for aws.a). It does not return the HTTP AccessKey, the Redshift Password or Snowflake's key, and Secrets Manager setups return only the ARN. ListDeliveryStreams returns names only.

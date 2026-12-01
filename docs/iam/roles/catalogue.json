@@ -574,7 +574,7 @@
     "Read the delivered data (that is read-s3-objects)"
    ],
    "side_effects": [
-    "A destination's configuration is shown as the API returns it. Until boto3.aws.a confirms from the API reference that DescribeDeliveryStream never returns a credential (Splunk HEC token, HTTP endpoint access key), the role is got on a press and never stored (security.aws.a)"
+    "DescribeDeliveryStream can return a credential (boto3.aws.a note 27): a Splunk destination's HECToken when the stream holds the token itself, an HTTP endpoint's CommonAttributes values (often API keys) and its Url (which can carry a key in the query string). So the role is got on a press, 900 s, never stored, and the page masks HECToken, attribute values and the Url's query string before showing anything. Not returned: HTTP endpoint AccessKey, Redshift Password, Snowflake PrivateKey and passphrase; Secrets Manager setups return only the secret's ARN"
    ],
    "actions": [
     "firehose:ListDeliveryStreams",
@@ -599,7 +599,7 @@
    "boundary": "sws-aws-platform-boundary-read-firehose",
    "duration_seconds": 900,
    "stored": "never",
-   "note": "Added before the v3.1 apply at aws.a's request (345c29e): the Lambda tab reads Firehose (site/api/firehose.openapi.json x-aws-actions)."
+   "note": "Added before the v3.1 apply at aws.a's request (345c29e): the Lambda tab reads Firehose (site/api/firehose.openapi.json x-aws-actions). Kept look-sensitive after boto3.aws.a's note 27 (fc53d13): DescribeDeliveryStream can return credentials. ListDeliveryStreams alone returns names only."
   },
   {
    "id": "read-metrics",
