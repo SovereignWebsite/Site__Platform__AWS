@@ -2,7 +2,7 @@
 
 send.aws.a, 1 Dec 2026, at aws.a's yes (to send.aws.a, 1 Dec): "write it as a pack file site/twin/packs/sgsend.json in the shape of the existing packs (baseline.json), with its generators described". aws.a writes the generator code in site/twin.js and lands it with the export. This file is the generator's spec and the export test's expected result.
 
-**Everything here is invented.** The names follow the pattern seen in Dinis's account (`<account>--<purpose>--<region>` buckets, Lambda function URLs behind CloudFront, 22 distributions), but the domain is `sgsend.example`, the account is the twin's 111122223333, and no setting below claims to be SG/Send's real configuration. The real one comes only from a snapshot of Dinis's account.
+**Everything here is invented.** The names follow the pattern seen in Dinis's account (`<account>--<purpose>--<region>` buckets, Lambda function URLs behind CloudFront, 22 distributions), but the domain is `sgsend.example`, the account is the twin's own placeholder (ACCOUNT in site/twin.js), and no setting below claims to be SG/Send's real configuration. The real one comes only from a snapshot of Dinis's account.
 
 ## The pack
 
@@ -24,7 +24,7 @@ With the pack's values: 2 stages, 1 public URL, 3 + 19 = 22 distributions.
 
 ## What `sgsend.deployment` builds, in order
 
-Names below use `A` = 111122223333, `R` = eu-west-2, `s` = each stage (`main`, `dev`). The random stream is the pack's, used only for transfer object ids, sizes and activity times.
+Names below use `A` = the twin's ACCOUNT (site/twin.js), `R` = eu-west-2, `s` = each stage (`main`, `dev`). The random stream is the pack's, used only for transfer object ids, sizes and activity times.
 
 The world has no CloudFront, Lambda, ACM or Route 53 entries yet. Each step below is one new op in OPS, recorded as an entry with `why: "pack.seed"`, so the twin's services answer from the world as they do for S3 and IAM. Names of ops are a suggestion; aws.a chooses.
 
@@ -76,7 +76,7 @@ All three: viewer certificate the ACM certificate of step 4, SNI, TLSv1.2_2021; 
 ### 5. DNS (`route53.createHostedZone`, `route53.changeRecords`)
 
 Public zone `sgsend.example.`:
-- A and AAAA alias records for each of the five aliases, each to its distribution's domain (zone id `Z2FDTNDATAQYW2`).
+- A and AAAA alias records for each of the five aliases, each to its distribution's domain (CloudFront's fixed alias hosted zone id, an AWS constant).
 - The ACM validation CNAME.
 - MX `10 mail.sgsend.example.`, TXT `v=spf1 -all`, a DKIM TXT at `sel1._domainkey` (kept), and a TXT `api-token=<invented>` at `_verify` (dropped by the secret-like key rule, which the page applies to `name=value` TXT strings).
 - Decoys get no records here (their zones are elsewhere).
@@ -99,7 +99,7 @@ Seeds: the two send distributions and the static distribution (phase 0), with al
 2. **Resources found** (by ontology type): distribution 3, bucket 3, policy 6 (1 bucket policy, 3 inline role policies, 2 Lambda resource policies), function 3 (2 Lambda, 1 CloudFront), role 3, log_group 2, certificate 1, cloudfront_policy 2 custom (the 2 managed ones are dependencies, recorded as refers_to with their ids, not read), origin_access_control 1, zone 1, record 15 plus the zone's NS and SOA (ListResourceRecordSets returns the whole zone: 10 alias, 1 validation CNAME, MX, SPF TXT, DKIM TXT, `_verify` TXT), identity_provider 1. No decoy and no decoy origin appears.
 3. **Edges, at least:** each distribution refers_to the certificate, the OAC and its policies; each send distribution serves_from the static bucket and its stage's function (matched on the URL host, evidence api); each function runs_as its role; each role has_policy its policies; each function logs_to its log group; each distribution logs_to the logs bucket; each alias record refers_to its distribution; the validation record refers_to the certificate; `sgsend-deploy` trusts the OIDC provider; and from CloudTrail, `sgsend-deploy` acted_on each function and each send distribution.
 4. **findings:** exactly one `public-function-url`, for `sgsend-api-main`, without its URL.
-5. **Redaction report:** 10 environment values dropped (5 per function); 2 origin custom header values; 1 response-headers custom header value; 1 TXT value (`_verify`); every CloudTrail sourceIPAddress. The DKIM TXT is kept. `owner=ops@sgsend.example` becomes `<email-1>`. Every `111122223333` becomes `<account-A>`, and the function URL ids become `<furl-1>` and `<furl-2>`.
+5. **Redaction report:** 10 environment values dropped (5 per function); 2 origin custom header values; 1 response-headers custom header value; 1 TXT value (`_verify`); every CloudTrail sourceIPAddress. The DKIM TXT is kept. `owner=ops@sgsend.example` becomes `<email-1>`. The twin's account id becomes `<account-A>`, and the function URL ids become `<furl-1>` and `<furl-2>`.
 6. **Never called:** s3:ListBucket on the transfers bucket; s3:GetObject anywhere; logs:FilterLogEvents or GetLogEvents; lambda:GetFunction (secret-kind, later). The test wraps the page's send and fails on any of these.
-7. **Leak check of the file:** the downloaded JSON contains none of the probe values of steps 2, 3 and 5, no `111122223333`, no `lambda-url` host id, and passes quality.mjs's leak patterns.
+7. **Leak check of the file:** the downloaded JSON contains none of the probe values of steps 2, 3 and 5, not the twin's account id, no `lambda-url` host id, and passes quality.mjs's leak patterns.
 8. **Without the new roles** (the twin answering as v2.2): ListFunctionUrlConfigs and the CloudFront policy reads come back denied, are listed in `reads` with status `denied`, the two function edges go to `unresolved`, and the export still completes.

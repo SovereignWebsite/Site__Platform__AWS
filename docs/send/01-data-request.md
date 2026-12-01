@@ -228,7 +228,7 @@ Smallest set that unblocks a first useful snapshot: **read-lambda's ListFunction
       "name": "send.sgraph.ai",
       "tags": {},
       "config": { "DistributionConfig": { "Aliases": ["send.sgraph.ai"], "Origins": [] } },
-      "state": { "Status": "Deployed", "DomainName": "d111.cloudfront.net", "LastModifiedTime": "2026-11-20T10:00:00Z" },
+      "state": { "Status": "Deployed", "DomainName": "<dist-domain>", "LastModifiedTime": "2026-11-20T10:00:00Z" },
       "reads": [1, 4],
       "redacted": ["config.DistributionConfig.Origins[1].OriginCustomHeaders[*].HeaderValue"]
     }
