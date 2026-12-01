@@ -18,7 +18,7 @@
   "show_as": "AWS manages these",
   "never_flag": true
  },
- "scope": "roles only in v1.1 (users, access keys, resource policies, SCPs and evaluation are later, each with its own reads)",
+ "scope": "roles only in v1.1 (users, access keys, resource policies, SCPs and evaluation are later, each with its own reads). Users: listed with their ways to grant and their access keys' last 4 characters, no findings, in v1.1",
  "reads_v3_1": "read-iam holds every read here except U2's",
  "rules": [
   {
@@ -239,7 +239,8 @@
      ],
      "otherwise": "information"
     },
-    "boundary": "never exempts; show 'a boundary is present, not evaluated' (GetRole's PermissionsBoundary)"
+    "boundary": "never exempts; show 'a boundary is present, not evaluated' (GetRole's PermissionsBoundary)",
+    "scope_note": "v1.1 counts escalation actions only on statements with Resource * (or NotResource or NotAction). An escalation scoped to named resources, such as PutRolePolicy on the role's own ARN, is not an E1 finding; security.aws.a's escalation catalogue and the graph's escalation edges cover those. PassRole: a code-running action anywhere in the role's Allow statements, on any resource."
    },
    "see_also": "security.aws.a's escalation catalogue (docs/security/catalogue/escalation-catalogue.json) for the full edge list; E1 is the v1.1 subset Desk shows.",
    "examples": [
@@ -351,7 +352,11 @@
      "aud is not sts.amazonaws.com"
     ],
     "mistake_when": "a wildcard sub under StringEquals (matches nothing)",
-    "information_when": "repo:org/name:* (any branch or environment of one repository)"
+    "information_when": [
+     "repo:org/name:* (any branch or environment of one repository)",
+     "repo:org/* under StringLike (every repository of one owner): information, worded 'any repository of <owner> may become it'"
+    ],
+    "aud_missing": "left to T3, not reported twice; an aud present but not sts.amazonaws.com is a T2 finding"
    },
    "examples": [
     {
@@ -371,6 +376,12 @@
      "sub_operator": "StringEquals",
      "sub": "repo:acme/*",
      "mistake": true
+    },
+    {
+     "sub_operator": "StringLike",
+     "sub": "repo:acme/*",
+     "finding": false,
+     "information": true
     }
    ]
   },
@@ -431,7 +442,8 @@
    "detect": {
     "kind": "trust_other_account",
     "known_accounts": "<the platform's own list; nobody owns it yet>",
-    "pinned_by": "sts:ExternalId"
+    "pinned_by": "sts:ExternalId",
+    "input": "knownAccounts from the caller; with none, T4 reports nothing"
    },
    "note": "Shown only once the platform's list of its own accounts exists; until then Desk shows nothing for T4.",
    "examples": [
