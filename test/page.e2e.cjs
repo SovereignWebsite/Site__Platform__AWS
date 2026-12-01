@@ -132,6 +132,11 @@ const flip = (p) => { const q = JSON.parse(JSON.stringify(p)); if (flips++ % 2) 
   // Badges: every plan checks AWS; all three are waiting at first.
   // (the last-step plan cannot run yet: removing the Factory subject would leave none)
   await pg.waitForFunction(() => { const t = [...document.querySelectorAll("#plans .badge")].map((b) => b.textContent); return t.filter((x) => x === "Waiting for you").length === 2 && t.includes("Not possible yet"); });
+  // The checks read with v2.2's change role, but never keep it: only a plan step holds a change role (Dinis, 1 Dec).
+  await pg.waitForTimeout(300);
+  const heldAfterChecks = await pg.evaluate(() => Platform.held().filter((c) => /change/.test(c.role)).map((c) => c.key));
+  if (heldAfterChecks.length) throw new Error("change role kept after the plan checks: " + heldAfterChecks.join(", "));
+  if (!(await pg.evaluate(() => Platform.assume(Platform.accounts()[0], "dns-edit-records").then(() => "got", (e) => e.message))).includes("held only for a plan step")) throw new Error("a change role was got without a plan");
   await pg.click('li[data-plan="2026-11-22__iac-dns-trust"] button:has-text("Show the plan")');
   await pg.click('li[data-plan="2026-11-22__iac-dns-trust"] button.approve');
   await pg.waitForSelector("text=Applied and checked");
