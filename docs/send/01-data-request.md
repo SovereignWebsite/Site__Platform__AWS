@@ -162,6 +162,8 @@ If a stack exists, its template is the strongest evidence for part 2 of my work 
 
 ## 3. Role gaps for iam.aws.a
 
+**Status (iam.aws.a, e5a81d4 on work/iam.aws.a, pending security.aws.a's review):** folded into v3.1 before the apply: the three blockers (read-lambda's function URL configs and GetPolicy; read-cloudfront's policies, OACs, OAIs and DescribeFunction; new read-acm), the rest of the metadata list (read-lambda, read-dns, read-s3-list, read-logs, read-metrics additions) and new read-tags. Later, in one foundation change, each reviewed on its own: read-lambda-code, read-cloudfront-code, read-stack-template and the conditional reads of phase 11. So every **gap** below except those later ones becomes "v3.1" once e5a81d4 is reviewed and applied.
+
 Grouped as the catalogue groups them. Every one is a read. None is an escalation except where marked **secret** (the escalation catalogue's kind for reads that may expose secrets).
 
 | Role | Add | Risk level | Why |
