@@ -63,6 +63,9 @@ const fail = (m) => { throw new Error(m); };
   await pg.click("#console-lambda .console-controls button");
   await pg.waitForSelector("#console-lambda .console-body >> text=Functions in eu-west-2");
   if (!/See Lambda functions\s+for this tab/.test(await pg.textContent("#wallet-body"))) fail("See Lambda functions not in the wallet");
+  // Firehose: look-sensitive (a destination can hold a credential), got with the same press, for this tab only, 900 s.
+  if (!/See Firehose delivery streams\s+for this tab/.test(await pg.textContent("#wallet-body"))) fail("See Firehose delivery streams not held for this tab");
+  if ((await pg.evaluate(() => window.__sts)).some((x) => /read-firehose$/.test(x.role) && x.secs !== 900)) fail("read-firehose not 900 s");
 
   // DNS: a change runs as Edit DNS records for one plan, named plan-<id>-s1, then is dropped.
   await pg.click("#tab-stacks");
@@ -109,7 +112,7 @@ const fail = (m) => { throw new Error(m); };
   await pg.click("#tab-s3"); await pg.click("#s3-buckets button:has-text('demo-lambda-deps')");
   await pg.waitForTimeout(400);
   const sealed = await pg.evaluate(() => SealedStore.open("twin-session").then((x) => Object.values((x && x.creds) || {}).map((c) => c.id)));
-  if (!sealed.length || sealed.some((id) => !/^read-(billing|s3-list|stacks|dns|iam|firehose|metrics)$/.test(id))) fail("sealed " + JSON.stringify(sealed));
+  if (!sealed.length || sealed.some((id) => !/^read-(billing|s3-list|stacks|dns|iam|metrics)$/.test(id))) fail("sealed " + JSON.stringify(sealed));
 
   // Phone width: the wallet is a full-screen sheet, closed by its button; no sideways scroll.
   await pg.setViewportSize({ width: 375, height: 800 });

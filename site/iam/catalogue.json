@@ -560,7 +560,7 @@
    "id": "read-firehose",
    "area": "Firehose",
    "kind": "area",
-   "risk": "look",
+   "risk": "look-sensitive",
    "status": "v3",
    "name": "See Firehose delivery streams",
    "plain": "List Firehose delivery streams and see where each one delivers",
@@ -574,7 +574,7 @@
     "Read the delivered data (that is read-s3-objects)"
    ],
    "side_effects": [
-    "None beyond reading; a destination's configuration is shown as the API returns it"
+    "DescribeDeliveryStream can return a credential (boto3.aws.a note 27): a Splunk destination's HECToken when the stream holds the token itself, an HTTP endpoint's CommonAttributes values (often API keys) and its Url (which can carry a key in the query string). So the role is got on a press, 900 s, never stored, and the page drops HECToken, attribute values and the Url's query string as soon as the response is parsed, showing only \"set\" or \"not set\", so they never reach the DOM, the console or a log (security.aws.a). Not returned: HTTP endpoint AccessKey, Redshift Password, Snowflake PrivateKey and passphrase; Secrets Manager setups return only the secret's ARN"
    ],
    "actions": [
     "firehose:ListDeliveryStreams",
@@ -597,9 +597,9 @@
    ],
    "role_name": "sws-aws-platform-read-firehose",
    "boundary": "sws-aws-platform-boundary-read-firehose",
-   "duration_seconds": 3600,
-   "stored": "sealed store, for the hour",
-   "note": "Added before the v3.1 apply at aws.a's request (345c29e): the Lambda tab reads Firehose (site/api/firehose.openapi.json x-aws-actions)."
+   "duration_seconds": 900,
+   "stored": "never",
+   "note": "Added before the v3.1 apply at aws.a's request (345c29e): the Lambda tab reads Firehose (site/api/firehose.openapi.json x-aws-actions). Kept look-sensitive after boto3.aws.a's note 27 (fc53d13): DescribeDeliveryStream can return credentials. ListDeliveryStreams alone returns names only."
   },
   {
    "id": "read-metrics",
@@ -617,7 +617,8 @@
     "Read log lines (that is read-logs)"
    ],
    "side_effects": [
-    "CloudWatch charges GetMetricData by the number of metrics requested (see CloudWatch's public pricing); the Lambda tab asks for a few per refresh"
+    "CloudWatch charges GetMetricData by the number of metrics requested (see CloudWatch's public pricing); the Lambda tab asks for a few per refresh",
+    "The page reads metrics on a press, as Costs does, because each GetMetricData call is billed (security.aws.a)"
    ],
    "actions": [
     "cloudwatch:GetMetricData"
