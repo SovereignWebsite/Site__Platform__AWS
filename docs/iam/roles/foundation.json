@@ -307,7 +307,8 @@
         "s3:GetMetricsConfiguration",
         "s3:GetReplicationConfiguration",
         "s3:ListBucket",
-        "s3:ListTagsForResource"
+        "s3:ListTagsForResource",
+        "s3:GetAccountPublicAccessBlock"
        ],
        "Resource": "*"
       },
@@ -649,7 +650,21 @@
        "Effect": "Allow",
        "Action": [
         "lambda:ListFunctions",
-        "lambda:GetFunctionConfiguration"
+        "lambda:GetFunctionConfiguration",
+        "lambda:ListFunctionUrlConfigs",
+        "lambda:GetFunctionUrlConfig",
+        "lambda:GetPolicy",
+        "lambda:ListVersionsByFunction",
+        "lambda:ListAliases",
+        "lambda:ListTags",
+        "lambda:GetFunctionConcurrency",
+        "lambda:GetProvisionedConcurrencyConfig",
+        "lambda:GetFunctionEventInvokeConfig",
+        "lambda:ListEventSourceMappings",
+        "lambda:GetFunctionCodeSigningConfig",
+        "lambda:GetFunctionRecursionConfig",
+        "lambda:GetRuntimeManagementConfig",
+        "lambda:GetAccountSettings"
        ],
        "Resource": "*"
       },
@@ -817,7 +832,20 @@
        "Action": [
         "cloudfront:ListDistributions",
         "cloudfront:GetDistribution",
-        "cloudfront:ListFunctions"
+        "cloudfront:ListFunctions",
+        "cloudfront:GetCachePolicy",
+        "cloudfront:ListCachePolicies",
+        "cloudfront:GetOriginRequestPolicy",
+        "cloudfront:ListOriginRequestPolicies",
+        "cloudfront:GetResponseHeadersPolicy",
+        "cloudfront:ListResponseHeadersPolicies",
+        "cloudfront:GetOriginAccessControl",
+        "cloudfront:ListOriginAccessControls",
+        "cloudfront:GetCloudFrontOriginAccessIdentity",
+        "cloudfront:DescribeFunction",
+        "cloudfront:ListTagsForResource",
+        "cloudfront:ListRealtimeLogConfigs",
+        "cloudfront:GetMonitoringSubscription"
        ],
        "Resource": "*"
       },
@@ -985,7 +1013,10 @@
        "Action": [
         "route53:ListHostedZones",
         "route53:GetHostedZone",
-        "route53:ListResourceRecordSets"
+        "route53:ListResourceRecordSets",
+        "route53:ListTagsForResource",
+        "route53:GetDNSSEC",
+        "route53:ListQueryLoggingConfigs"
        ],
        "Resource": "*"
       },
@@ -1697,7 +1728,10 @@
        "Effect": "Allow",
        "Action": [
         "logs:DescribeLogGroups",
-        "logs:FilterLogEvents"
+        "logs:FilterLogEvents",
+        "logs:DescribeSubscriptionFilters",
+        "logs:DescribeMetricFilters",
+        "logs:ListTagsForResource"
        ],
        "Resource": "*"
       },
@@ -1821,6 +1855,342 @@
      "Ref": "ReadLogsBoundary"
     },
     "Description": "Read the lines of one log group",
+    "MaxSessionDuration": 3600,
+    "AssumeRolePolicyDocument": {
+     "Version": "2012-10-17",
+     "Statement": [
+      {
+       "Effect": "Allow",
+       "Principal": {
+        "Federated": "accounts.google.com"
+       },
+       "Action": "sts:AssumeRoleWithWebIdentity",
+       "Condition": {
+        "StringEquals": {
+         "accounts.google.com:aud": {
+          "Ref": "GoogleClientId"
+         },
+         "accounts.google.com:sub": [
+          {
+           "Ref": "DailySub"
+          },
+          {
+           "Ref": "ChangeSub"
+          }
+         ]
+        }
+       }
+      }
+     ]
+    }
+   }
+  },
+  "ReadAcmBoundary": {
+   "Type": "AWS::IAM::ManagedPolicy",
+   "Properties": {
+    "ManagedPolicyName": "sws-aws-platform-boundary-read-acm",
+    "Description": "The most sws-aws-platform-read-acm may ever do (P-IAM-003): List certificates and see each one's domains, status, expiry and validation",
+    "PolicyDocument": {
+     "Version": "2012-10-17",
+     "Statement": [
+      {
+       "Sid": "ACMReads",
+       "Effect": "Allow",
+       "Action": [
+        "acm:ListCertificates",
+        "acm:DescribeCertificate",
+        "acm:ListTagsForCertificate"
+       ],
+       "Resource": "*"
+      },
+      {
+       "Sid": "NeverIdentityOrTheCap",
+       "Effect": "Deny",
+       "Resource": "*",
+       "Action": [
+        "iam:Create*",
+        "iam:DeleteRole",
+        "iam:UpdateRole",
+        "iam:UpdateAssumeRolePolicy",
+        "iam:PassRole",
+        "iam:PutRolePermissionsBoundary",
+        "iam:DeleteRolePermissionsBoundary",
+        "iam:AttachRolePolicy",
+        "iam:DetachRolePolicy",
+        "iam:DeletePolicy",
+        "iam:DeletePolicyVersion",
+        "iam:SetDefaultPolicyVersion",
+        "iam:AddClientIDToOpenIDConnectProvider",
+        "iam:UpdateOpenIDConnectProviderThumbprint",
+        "organizations:*",
+        "account:*"
+       ]
+      },
+      {
+       "Sid": "NeverAssumeRoles",
+       "Effect": "Deny",
+       "Action": "sts:AssumeRole*",
+       "Resource": "*"
+      },
+      {
+       "Sid": "NeverRolesAdminItself",
+       "Effect": "Deny",
+       "Action": [
+        "iam:PutRolePolicy",
+        "iam:DeleteRolePolicy"
+       ],
+       "Resource": [
+        {
+         "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-roles-admin"
+        },
+        {
+         "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-cfn-roles"
+        }
+       ]
+      },
+      {
+       "Sid": "NeverTheFoundationStack",
+       "Effect": "Deny",
+       "Action": "cloudformation:*",
+       "Resource": {
+        "Fn::Sub": "arn:aws:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/sws-aws-platform-foundation/*"
+       }
+      },
+      {
+       "Sid": "NeverChangeSetsWithAServiceRole",
+       "Effect": "Deny",
+       "Action": "cloudformation:CreateChangeSet",
+       "Resource": "*",
+       "Condition": {
+        "Null": {
+         "cloudformation:RoleArn": "false"
+        }
+       }
+      },
+      {
+       "Sid": "NeverImports",
+       "Effect": "Deny",
+       "Action": "cloudformation:CreateChangeSet",
+       "Resource": "*",
+       "Condition": {
+        "Null": {
+         "cloudformation:ImportResourceTypes": "false"
+        }
+       }
+      },
+      {
+       "Sid": "NeverChangeSetsBeyondRolePolicies",
+       "Effect": "Deny",
+       "Action": "cloudformation:CreateChangeSet",
+       "Resource": "*",
+       "Condition": {
+        "ForAnyValue:StringNotEquals": {
+         "cloudformation:ResourceTypes": [
+          "AWS::IAM::RolePolicy"
+         ]
+        }
+       }
+      },
+      {
+       "Sid": "NeverChangeSetsWithoutResourceTypes",
+       "Effect": "Deny",
+       "Action": "cloudformation:CreateChangeSet",
+       "Resource": "*",
+       "Condition": {
+        "Null": {
+         "cloudformation:ResourceTypes": "true"
+        }
+       }
+      },
+      {
+       "Sid": "NeverChangeSets",
+       "Effect": "Deny",
+       "Action": [
+        "cloudformation:CreateChangeSet",
+        "cloudformation:ExecuteChangeSet"
+       ],
+       "Resource": "*"
+      }
+     ]
+    }
+   }
+  },
+  "ReadAcm": {
+   "Type": "AWS::IAM::Role",
+   "Properties": {
+    "RoleName": "sws-aws-platform-read-acm",
+    "PermissionsBoundary": {
+     "Ref": "ReadAcmBoundary"
+    },
+    "Description": "List certificates and see each one's domains, status, expiry and validation",
+    "MaxSessionDuration": 3600,
+    "AssumeRolePolicyDocument": {
+     "Version": "2012-10-17",
+     "Statement": [
+      {
+       "Effect": "Allow",
+       "Principal": {
+        "Federated": "accounts.google.com"
+       },
+       "Action": "sts:AssumeRoleWithWebIdentity",
+       "Condition": {
+        "StringEquals": {
+         "accounts.google.com:aud": {
+          "Ref": "GoogleClientId"
+         },
+         "accounts.google.com:sub": [
+          {
+           "Ref": "DailySub"
+          },
+          {
+           "Ref": "ChangeSub"
+          }
+         ]
+        }
+       }
+      }
+     ]
+    }
+   }
+  },
+  "ReadTagsBoundary": {
+   "Type": "AWS::IAM::ManagedPolicy",
+   "Properties": {
+    "ManagedPolicyName": "sws-aws-platform-boundary-read-tags",
+    "Description": "The most sws-aws-platform-read-tags may ever do (P-IAM-003): Find resources by their tags, across services",
+    "PolicyDocument": {
+     "Version": "2012-10-17",
+     "Statement": [
+      {
+       "Sid": "TagsReads",
+       "Effect": "Allow",
+       "Action": [
+        "tag:GetResources",
+        "tag:GetTagKeys",
+        "tag:GetTagValues"
+       ],
+       "Resource": "*"
+      },
+      {
+       "Sid": "NeverIdentityOrTheCap",
+       "Effect": "Deny",
+       "Resource": "*",
+       "Action": [
+        "iam:Create*",
+        "iam:DeleteRole",
+        "iam:UpdateRole",
+        "iam:UpdateAssumeRolePolicy",
+        "iam:PassRole",
+        "iam:PutRolePermissionsBoundary",
+        "iam:DeleteRolePermissionsBoundary",
+        "iam:AttachRolePolicy",
+        "iam:DetachRolePolicy",
+        "iam:DeletePolicy",
+        "iam:DeletePolicyVersion",
+        "iam:SetDefaultPolicyVersion",
+        "iam:AddClientIDToOpenIDConnectProvider",
+        "iam:UpdateOpenIDConnectProviderThumbprint",
+        "organizations:*",
+        "account:*"
+       ]
+      },
+      {
+       "Sid": "NeverAssumeRoles",
+       "Effect": "Deny",
+       "Action": "sts:AssumeRole*",
+       "Resource": "*"
+      },
+      {
+       "Sid": "NeverRolesAdminItself",
+       "Effect": "Deny",
+       "Action": [
+        "iam:PutRolePolicy",
+        "iam:DeleteRolePolicy"
+       ],
+       "Resource": [
+        {
+         "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-roles-admin"
+        },
+        {
+         "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-cfn-roles"
+        }
+       ]
+      },
+      {
+       "Sid": "NeverTheFoundationStack",
+       "Effect": "Deny",
+       "Action": "cloudformation:*",
+       "Resource": {
+        "Fn::Sub": "arn:aws:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/sws-aws-platform-foundation/*"
+       }
+      },
+      {
+       "Sid": "NeverChangeSetsWithAServiceRole",
+       "Effect": "Deny",
+       "Action": "cloudformation:CreateChangeSet",
+       "Resource": "*",
+       "Condition": {
+        "Null": {
+         "cloudformation:RoleArn": "false"
+        }
+       }
+      },
+      {
+       "Sid": "NeverImports",
+       "Effect": "Deny",
+       "Action": "cloudformation:CreateChangeSet",
+       "Resource": "*",
+       "Condition": {
+        "Null": {
+         "cloudformation:ImportResourceTypes": "false"
+        }
+       }
+      },
+      {
+       "Sid": "NeverChangeSetsBeyondRolePolicies",
+       "Effect": "Deny",
+       "Action": "cloudformation:CreateChangeSet",
+       "Resource": "*",
+       "Condition": {
+        "ForAnyValue:StringNotEquals": {
+         "cloudformation:ResourceTypes": [
+          "AWS::IAM::RolePolicy"
+         ]
+        }
+       }
+      },
+      {
+       "Sid": "NeverChangeSetsWithoutResourceTypes",
+       "Effect": "Deny",
+       "Action": "cloudformation:CreateChangeSet",
+       "Resource": "*",
+       "Condition": {
+        "Null": {
+         "cloudformation:ResourceTypes": "true"
+        }
+       }
+      },
+      {
+       "Sid": "NeverChangeSets",
+       "Effect": "Deny",
+       "Action": [
+        "cloudformation:CreateChangeSet",
+        "cloudformation:ExecuteChangeSet"
+       ],
+       "Resource": "*"
+      }
+     ]
+    }
+   }
+  },
+  "ReadTags": {
+   "Type": "AWS::IAM::Role",
+   "Properties": {
+    "RoleName": "sws-aws-platform-read-tags",
+    "PermissionsBoundary": {
+     "Ref": "ReadTagsBoundary"
+    },
+    "Description": "Find resources by their tags, across services",
     "MaxSessionDuration": 3600,
     "AssumeRolePolicyDocument": {
      "Version": "2012-10-17",
@@ -2030,7 +2400,8 @@
        "Sid": "MetricData",
        "Effect": "Allow",
        "Action": [
-        "cloudwatch:GetMetricData"
+        "cloudwatch:GetMetricData",
+        "cloudwatch:DescribeAlarms"
        ],
        "Resource": "*"
       },
@@ -3432,6 +3803,22 @@
    "Value": {
     "Fn::GetAtt": [
      "ReadLogs",
+     "Arn"
+    ]
+   }
+  },
+  "ReadAcmArn": {
+   "Value": {
+    "Fn::GetAtt": [
+     "ReadAcm",
+     "Arn"
+    ]
+   }
+  },
+  "ReadTagsArn": {
+   "Value": {
+    "Fn::GetAtt": [
+     "ReadTags",
      "Arn"
     ]
    }

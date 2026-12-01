@@ -48,7 +48,8 @@
         "s3:GetMetricsConfiguration",
         "s3:GetReplicationConfiguration",
         "s3:ListBucket",
-        "s3:ListTagsForResource"
+        "s3:ListTagsForResource",
+        "s3:GetAccountPublicAccessBlock"
        ],
        "Resource": "*"
       },
@@ -98,7 +99,21 @@
        "Effect": "Allow",
        "Action": [
         "lambda:ListFunctions",
-        "lambda:GetFunctionConfiguration"
+        "lambda:GetFunctionConfiguration",
+        "lambda:ListFunctionUrlConfigs",
+        "lambda:GetFunctionUrlConfig",
+        "lambda:GetPolicy",
+        "lambda:ListVersionsByFunction",
+        "lambda:ListAliases",
+        "lambda:ListTags",
+        "lambda:GetFunctionConcurrency",
+        "lambda:GetProvisionedConcurrencyConfig",
+        "lambda:GetFunctionEventInvokeConfig",
+        "lambda:ListEventSourceMappings",
+        "lambda:GetFunctionCodeSigningConfig",
+        "lambda:GetFunctionRecursionConfig",
+        "lambda:GetRuntimeManagementConfig",
+        "lambda:GetAccountSettings"
        ],
        "Resource": "*"
       }
@@ -120,7 +135,20 @@
        "Action": [
         "cloudfront:ListDistributions",
         "cloudfront:GetDistribution",
-        "cloudfront:ListFunctions"
+        "cloudfront:ListFunctions",
+        "cloudfront:GetCachePolicy",
+        "cloudfront:ListCachePolicies",
+        "cloudfront:GetOriginRequestPolicy",
+        "cloudfront:ListOriginRequestPolicies",
+        "cloudfront:GetResponseHeadersPolicy",
+        "cloudfront:ListResponseHeadersPolicies",
+        "cloudfront:GetOriginAccessControl",
+        "cloudfront:ListOriginAccessControls",
+        "cloudfront:GetCloudFrontOriginAccessIdentity",
+        "cloudfront:DescribeFunction",
+        "cloudfront:ListTagsForResource",
+        "cloudfront:ListRealtimeLogConfigs",
+        "cloudfront:GetMonitoringSubscription"
        ],
        "Resource": "*"
       }
@@ -142,7 +170,10 @@
        "Action": [
         "route53:ListHostedZones",
         "route53:GetHostedZone",
-        "route53:ListResourceRecordSets"
+        "route53:ListResourceRecordSets",
+        "route53:ListTagsForResource",
+        "route53:GetDNSSEC",
+        "route53:ListQueryLoggingConfigs"
        ],
        "Resource": "*"
       }
@@ -236,7 +267,54 @@
        "Effect": "Allow",
        "Action": [
         "logs:DescribeLogGroups",
-        "logs:FilterLogEvents"
+        "logs:FilterLogEvents",
+        "logs:DescribeSubscriptionFilters",
+        "logs:DescribeMetricFilters",
+        "logs:ListTagsForResource"
+       ],
+       "Resource": "*"
+      }
+     ]
+    }
+   }
+  },
+  "ReadAcmPolicy": {
+   "Type": "AWS::IAM::RolePolicy",
+   "Properties": {
+    "RoleName": "sws-aws-platform-read-acm",
+    "PolicyName": "grant",
+    "PolicyDocument": {
+     "Version": "2012-10-17",
+     "Statement": [
+      {
+       "Sid": "ACMReads",
+       "Effect": "Allow",
+       "Action": [
+        "acm:ListCertificates",
+        "acm:DescribeCertificate",
+        "acm:ListTagsForCertificate"
+       ],
+       "Resource": "*"
+      }
+     ]
+    }
+   }
+  },
+  "ReadTagsPolicy": {
+   "Type": "AWS::IAM::RolePolicy",
+   "Properties": {
+    "RoleName": "sws-aws-platform-read-tags",
+    "PolicyName": "grant",
+    "PolicyDocument": {
+     "Version": "2012-10-17",
+     "Statement": [
+      {
+       "Sid": "TagsReads",
+       "Effect": "Allow",
+       "Action": [
+        "tag:GetResources",
+        "tag:GetTagKeys",
+        "tag:GetTagValues"
        ],
        "Resource": "*"
       }
@@ -277,7 +355,8 @@
        "Sid": "MetricData",
        "Effect": "Allow",
        "Action": [
-        "cloudwatch:GetMetricData"
+        "cloudwatch:GetMetricData",
+        "cloudwatch:DescribeAlarms"
        ],
        "Resource": "*"
       }

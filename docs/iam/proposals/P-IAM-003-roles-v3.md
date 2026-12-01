@@ -438,3 +438,21 @@ python3 -I docs/iam/check_boundary_v3.py docs/iam/roles/foundation.json docs/iam
   - its Url, which can carry a key in the query string.
 
   The page masks all three before showing anything (for aws.a). It does not return the HTTP AccessKey, the Redshift Password or Snowflake's key, and Secrets Manager setups return only the ARN. ListDeliveryStreams returns names only.
+
+**send.aws.a's reads for mapping the SG/Send deployment** (docs/send/01-data-request.md part 3, work/send.aws.a 88e92b0), **folded into v3.1 before the apply.** New actions on an existing role need its boundary changed, and new roles need the foundation, so anything left out now costs another console visit. Every action below is checked against cfn-lint's IAM data.
+- **read-lambda (look-sensitive):**
+  - adds ListFunctionUrlConfigs and GetFunctionUrlConfig, which find the distribution-to-function edge;
+  - adds GetPolicy, ListVersionsByFunction, ListAliases, ListTags, GetFunctionConcurrency, GetProvisionedConcurrencyConfig, GetFunctionEventInvokeConfig, ListEventSourceMappings, GetFunctionCodeSigningConfig, GetFunctionRecursionConfig, GetRuntimeManagementConfig and GetAccountSettings.
+
+  ListVersionsByFunction returns environment variables too, so the same drop-at-parse rule applies.
+- **read-cloudfront (look-sensitive):** cache, origin-request and response-headers policies (Get and List), origin access controls and identities, DescribeFunction (metadata, not code), ListTagsForResource, ListRealtimeLogConfigs and GetMonitoringSubscription.
+- **read-dns:** ListTagsForResource, GetDNSSEC, ListQueryLoggingConfigs.
+- **read-s3-list:** GetAccountPublicAccessBlock.
+- **read-logs:** DescribeSubscriptionFilters, DescribeMetricFilters, ListTagsForResource.
+- **read-metrics:** DescribeAlarms.
+- **New look roles:**
+  - read-acm: ListCertificates, DescribeCertificate, ListTagsForCertificate. No ACM read returns a private key.
+  - read-tags: tag:GetResources, GetTagKeys, GetTagValues.
+- **Later, recorded with reasons:** read-lambda-code, read-cloudfront-code and read-stack-template are secret-kind and look-sensitive; each needs security.aws.a's own review, and code download is a real grant. The conditional reads (ECR, WAF, KMS, secrets metadata, messaging, EventBridge, API Gateway, ELB, DynamoDB) come only if the map shows an edge. Both groups go together in one later foundation change.
+
+That makes 19 roles in v3.1. cfn-lint and both checkers are clean, and no new escalation edges appear. **security.aws.a reviews this before the apply.**
