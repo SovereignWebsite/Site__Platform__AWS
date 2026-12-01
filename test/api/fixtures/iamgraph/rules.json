@@ -240,7 +240,12 @@
      "otherwise": "information"
     },
     "boundary": "never exempts; show 'a boundary is present, not evaluated' (GetRole's PermissionsBoundary)",
-    "scope_note": "v1.1 counts escalation actions only on statements with Resource * (or NotResource or NotAction). An escalation scoped to named resources, such as PutRolePolicy on the role's own ARN, is not an E1 finding; security.aws.a's escalation catalogue and the graph's escalation edges cover those. PassRole: a code-running action anywhere in the role's Allow statements, on any resource."
+    "self_or_reachable": {
+     "rule": "Any grant-kind action (security.aws.a's escalation catalogue, kinds grant and identity, and iam:PassRole) whose Resource covers the principal's own ARN, a pattern that matches it (such as role/sws-aws-platform-*), or any role the principal can assume or pass, is an E1 finding at critical severity, whatever else the statement is scoped to. A condition such as aws:CalledVia does not exempt it: a role that can write its own policy is account admin (R-029).",
+     "severity": "critical",
+     "matching": "the statement's Resource and NotResource patterns, matched as AWS matches ARNs, against the principal's own role ARN and the ARNs of roles it can assume (sts:AssumeRole) or pass (iam:PassRole)"
+    },
+    "resource_star_rule": "Statements with Resource * (or NotResource or NotAction) and an escalation action are E1 as before."
    },
    "see_also": "security.aws.a's escalation catalogue (docs/security/catalogue/escalation-catalogue.json) for the full edge list; E1 is the v1.1 subset Desk shows.",
    "examples": [
@@ -275,6 +280,38 @@
       }
      ],
      "finding": true
+    },
+    {
+     "principal": "arn:aws:iam::123456789012:role/sws-aws-platform-change",
+     "statement": {
+      "Sid": "ThePlatformRolesThroughCloudFormationOnly",
+      "Effect": "Allow",
+      "Action": [
+       "iam:GetRole",
+       "iam:PutRolePolicy",
+       "iam:DeleteRolePolicy",
+       "iam:UpdateAssumeRolePolicy"
+      ],
+      "Resource": "arn:aws:iam::123456789012:role/sws-aws-platform-*",
+      "Condition": {
+       "ForAnyValue:StringEquals": {
+        "aws:CalledVia": "cloudformation.amazonaws.com"
+       }
+      }
+     },
+     "finding": true,
+     "severity": "critical",
+     "why": "v2.2's change role can write its own policy (R-029); the condition does not exempt it"
+    },
+    {
+     "principal": "arn:aws:iam::123456789012:role/app",
+     "statement": {
+      "Effect": "Allow",
+      "Action": "iam:PutRolePolicy",
+      "Resource": "arn:aws:iam::123456789012:role/other-team-role"
+     },
+     "finding": false,
+     "why": "scoped to a role that is neither itself nor one it can assume or pass"
     }
    ]
   },
@@ -349,14 +386,15 @@
      "no token.actions.githubusercontent.com:sub condition",
      "sub is * or repo:*",
      "an owner prefix without its slash (repo:org* also matches org-evil)",
-     "aud is not sts.amazonaws.com"
+     "aud is not sts.amazonaws.com",
+     "repo:<owner>/* under StringLike (every current and future repository of one owner, and anyone who can push to one): severity medium, worded 'any repository of <owner> may become it'"
     ],
     "mistake_when": "a wildcard sub under StringEquals (matches nothing)",
     "information_when": [
-     "repo:org/name:* (any branch or environment of one repository)",
-     "repo:org/* under StringLike (every repository of one owner): information, worded 'any repository of <owner> may become it'"
+     "repo:org/name:* (any branch or environment of one repository)"
     ],
-    "aud_missing": "left to T3, not reported twice; an aud present but not sts.amazonaws.com is a T2 finding"
+    "aud_missing": "left to T3, not reported twice; an aud present but not sts.amazonaws.com is a T2 finding",
+    "owner_wide_severity": "medium"
    },
    "examples": [
     {
@@ -380,8 +418,8 @@
     {
      "sub_operator": "StringLike",
      "sub": "repo:acme/*",
-     "finding": false,
-     "information": true
+     "finding": true,
+     "severity": "medium"
     }
    ]
   },

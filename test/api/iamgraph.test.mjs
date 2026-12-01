@@ -131,6 +131,8 @@ const inv = plain(g.inventory(account, { now: Date.parse("2026-12-01T00:00:00Z")
 if (process.env.SHOW) console.log(inv.map((x) => [x.name, x.waysToGrant, x.findings.map((f) => f.rule + ":" + f.level + ":" + f.detail)]));
 ok(inv.length === twinRoles.length && inv.every((x) => x.kind === "role" && typeof x.waysToGrant === "number"), "inventory: one row per twin role");
 ok(inv.every((x, i) => i === 0 || inv[i - 1].waysToGrant >= x.waysToGrant), "sorted: ways to grant first");
+const chg = inv.find((x) => x.name === "sws-aws-platform-change"), chgE1 = chg && chg.findings.find((f) => f.rule === "E1");
+ok(chgE1 && chgE1.severity === "critical" && /on itself/.test(chgE1.detail), "the twin's change role can write its own policy: E1 critical (R-029)");
 ok(inv.some((x) => x.site === false) && inv.every((x) => Array.isArray(x.findings) && x.findings.every((f) => f.rule && f.severity && f.level && f.plain)), "roles outside the catalogue are marked site false; findings are rule objects");
 const users = plain(g.inventory({ users: [{ name: "ci", keys: [{ id: "AKIAEXAMPLEKEYABCD", lastUsed: "2026-10-01" }], statements: [{ Effect: "Allow", Action: "iam:PassRole", Resource: "*" }, { Effect: "Allow", Action: "ec2:RunInstances", Resource: "*" }] }, { name: "quiet" }] }));
 ok(users[0].name === "ci" && users[0].keys[0].last4 === "ABCD" && !JSON.stringify(users).includes("AKIAEXAMPLE") && users[0].waysToGrant >= 1, "a user's key shows its last 4 characters only; ways to grant counted");
@@ -140,7 +142,7 @@ ok(users[1].lastUsed === null, "never used in IAM's window: null, sorted before 
 const NOW = Date.parse("2026-12-01T00:00:00Z"), rules = files.rules.rules;
 const OIDC = "arn:aws:iam::" + A + ":oidc-provider/token.actions.githubusercontent.com";
 function roleFor(rule, ex) {
-  const r = { name: "x", statements: ex.statements || (ex.statement ? [ex.statement] : []), attached: ex.attached || [] };
+  const r = { name: "x", arn: ex.principal, statements: ex.statements || (ex.statement ? [ex.statement] : []), attached: ex.attached || [] };
   if (ex.role) { const lu = ex.role.RoleLastUsed || {}; r.lastUsed = lu.LastUsedDate ? { when: lu.LastUsedDate === "<10 days ago>" ? new Date(NOW - 10 * 86400000).toISOString() : lu.LastUsedDate } : null; }
   else r.lastUsed = { when: new Date(NOW).toISOString() };
   if (ex.trust) r.trust = ex.trust;
@@ -154,6 +156,7 @@ for (const rule of rules) {
   for (const ex of rule.examples || []) {
     const fs = plain(g.findings(roleFor(rule, ex), { now: NOW, knownAccounts: ex.known, account: A })).filter((f) => f.rule === rule.id);
     const lv = (l) => fs.some((f) => f.level === l);
+    if (ex.severity) ok(fs.some((f) => f.level === "finding" && f.severity === ex.severity), rule.id + " example at severity " + ex.severity + ", got " + JSON.stringify(fs.map((f) => f.severity)));
     const want = ex.mistake ? "mistake" : ex.finding ? "finding" : ex.information ? "information" : null;
     ok(want ? lv(want) : !lv("finding"), rule.id + " example " + JSON.stringify(ex).slice(0, 120) + " -> " + (want || "no finding") + ", got " + JSON.stringify(fs.map((f) => f.level)));
     if (ex.finding === false) ok(!lv("finding"), rule.id + ": a non-finding example raises no finding");
@@ -166,6 +169,14 @@ ok(!plain(g.findings({ name: "x", trust: { Principal: { AWS: "arn:aws:iam::99999
 const e1 = plain(g.findings({ name: "x", lastUsed: { when: "2026-11-30" }, boundary: { type: "Policy", arn: "arn:aws:iam::" + A + ":policy/b" }, statements: [{ Effect: "Allow", Action: "iam:*", Resource: "*" }] }, { now: NOW })).find((f) => f.rule === "E1");
 ok(e1 && e1.level === "finding" && /a boundary is present, not evaluated/.test(e1.detail) && e1.evidence === "claimed" && /^The policy says/.test(e1.plain), "E1: iam:* matches as AWS does; a boundary never exempts and is named; claimed wording");
 ok(!plain(g.findings({ name: "x", lastUsed: { when: "2026-11-30" }, statements: [{ Effect: "Allow", Action: "iam:PutRolePolicy", Resource: "arn:aws:iam::" + A + ":role/one" }] }, { now: NOW })).some((f) => f.rule === "E1"), "E1 is for actions on *: a single named resource raises nothing");
+const R2 = "arn:aws:iam::" + A + ":role/";
+const reach = plain(g.inventory({ roles: [
+  { name: "hopper", arn: R2 + "hopper", lastUsed: { when: "2026-11-30" }, statements: [{ Effect: "Allow", Action: "sts:AssumeRole", Resource: R2 + "target" }, { Effect: "Allow", Action: "iam:AttachRolePolicy", Resource: R2 + "target" }] },
+  { name: "target", arn: R2 + "target", lastUsed: { when: "2026-11-30" }, statements: [] },
+  { name: "neighbour", arn: R2 + "neighbour", lastUsed: { when: "2026-11-30" }, statements: [{ Effect: "Allow", Action: "iam:AttachRolePolicy", Resource: R2 + "target" }] }] }, { now: NOW }));
+const hop = reach.find((x) => x.name === "hopper").findings.find((f) => f.rule === "E1");
+ok(hop && hop.severity === "critical" && hop.detail.includes(R2 + "target"), "E1: a grant on a role it can assume is critical (" + (hop && hop.detail) + ")");
+ok(!reach.find((x) => x.name === "neighbour").findings.some((f) => f.rule === "E1"), "E1: a grant on a role it can neither be, assume nor pass is no finding");
 const sl = plain(g.inventory({ roles: [{ name: "AWSServiceRoleForSupport", path: "/aws-service-role/support.amazonaws.com/", serviceLinked: true, lastUsed: null, statements: [{ Effect: "Allow", Action: "*", Resource: "*" }] }, { name: "wide", lastUsed: null, statements: [{ Effect: "Allow", Action: "*", Resource: "*" }] }] }, { now: NOW }));
 ok(sl[0].name === "wide" && sl[1].serviceLinked && sl[1].findings.length === 0 && sl[1].waysToGrant === 0 && sl[1].managedNote === "AWS manages these", "roles AWS manages: never flagged, shown as AWS manages these, last");
 ok(sl[0].findings.some((f) => f.rule === "W1") && sl[0].findings.some((f) => f.rule === "U1"), "a wide unused role: W1 and U1");

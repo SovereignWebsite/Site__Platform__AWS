@@ -22,6 +22,7 @@
 //   (4) g.grantedVsUsed(roleId, events, { dataEvents }) -> { role, window, used, never, cannotTell, inferred, refused }
 //   (5) g.inventory({ roles, users }, { now, knownAccounts }) -> rows, ways to grant first, then worst finding, then unused
 //   g.findings(role, opts)        -> [{ rule, name, severity, evidence, plain, level, detail }]   rules v1.1 for one role
+//                                    (role.arn for E1's self case; opts.roles: the account's role ARNs, for reachable roles)
 //   g.rules()                     -> [{ id, name, severity, evidence, available }]
 //   role ref = { id, name, risk, mark }: mark L look, S look sensitive, C change, W change wide, A admin.
 //
@@ -410,10 +411,23 @@
       if (lst(st.Action).some(function (p) { return fnmatch(a, str(p).toLowerCase()); })) return true;
       return lst(st.NotAction).length > 0 && !lst(st.NotAction).some(function (p) { return fnmatch(a, str(p).toLowerCase()); });
     }
-    function finding(rule, level, detail) {
-      return { rule: rule.id, name: str(rule.name), severity: level === "information" ? "information" : str(rule.severity), evidence: str(rule.evidence),
+    function finding(rule, level, detail, severity) {
+      return { rule: rule.id, name: str(rule.name), severity: level === "information" ? "information" : str(severity || rule.severity), evidence: str(rule.evidence),
         plain: str(rule.plain), level: level, detail: detail ? cap(detail) : null };
     }
+    // Grant-kind actions for E1's self_or_reachable: the escalation catalogue's grant and identity kinds, and iam:PassRole.
+    var GRANT_ACTIONS = (function () {
+      var a = ["iam:PassRole"], seen = { "iam:passrole": 1 };
+      entries.forEach(function (e) { if (e.kind === "grant" || e.kind === "identity") lst(e.actions).forEach(function (x) { str(x).split("|").forEach(function (y) { y = y.trim(); if (y && !seen[y.toLowerCase()]) { seen[y.toLowerCase()] = 1; a.push(y); } }); }); });
+      return a;
+    })();
+    // A statement's Resource covers an ARN as AWS matches it (NotResource covers what it does not name).
+    function resourceCovers(st, arn) {
+      if (lst(st.Resource).length) return lst(st.Resource).some(function (p) { return covers(str(p).replace(/\$\{[^}]*\}/g, "*"), arn); });
+      if (lst(st.NotResource).length) return !lst(st.NotResource).some(function (p) { return covers(str(p), arn); });
+      return false;
+    }
+    function st0Cond(stmts) { return stmts.some(function (st) { return st.Condition && Object.keys(st.Condition).length; }); }
     function days(when, now) { var t = Date.parse(str(when)); return isNaN(t) ? null : (now - t) / 86400000; }
     function rulesFor(r, opts) {
       if (!rulesDoc) return [];
@@ -445,6 +459,22 @@
           var held = lst(d.action_any).filter(function (a) { return wideSt.some(function (st) { return policyHolds(st, a); }); });
           var bnote = r.boundary ? "; a boundary is present, not evaluated" : "";
           if (held.length) out.push(finding(rule, "finding", held.join(", ") + bnote));
+          // self_or_reachable (R-029): a grant-kind action whose Resource covers the role's own ARN, or a role it can
+          // assume or pass, is critical whatever else scopes it; conditions (aws:CalledVia) do not exempt it. Roles it can
+          // reach are the known account roles (opts.roles, the inventory's) its sts:AssumeRole or iam:PassRole cover.
+          if (d.self_or_reachable) {
+            var self = str(r.arn), known = lst(opts.roles).map(str).filter(function (a) { return a && a !== self; });
+            var reach = known.filter(function (arn) { return stmts.some(function (st) {
+              return (policyHolds(st, "sts:AssumeRole") || policyHolds(st, "iam:PassRole")) && resourceCovers(st, arn); }); });
+            var hits = [];
+            stmts.forEach(function (st) {
+              var acts = GRANT_ACTIONS.filter(function (a) { return policyHolds(st, a); });
+              if (!acts.length) return;
+              var targets = (self && resourceCovers(st, self) ? ["itself"] : []).concat(reach.filter(function (arn) { return resourceCovers(st, arn); }));
+              if (targets.length) hits.push(acts.join(", ") + " on " + targets.join(", ") + (st.Sid ? " (" + st.Sid + ")" : ""));
+            });
+            if (hits.length) out.push(finding(rule, "finding", "May grant to " + hits.join("; ") + (st0Cond(stmts) ? "; a condition does not exempt it" : "") + bnote, d.self_or_reachable.severity || "critical"));
+          }
           var pr = d.pass_role;
           if (pr && wideSt.some(function (st) { return policyHolds(st, pr.action); })) {
             var withRun = lst(pr.finding_only_with_any_of).filter(function (a) { return stmts.some(function (st) { return policyHolds(st, a); }); });
@@ -471,7 +501,7 @@
                 else if (v === "*" || v === "repo:*") out.push(finding(rule, "finding", "sub " + v + ": any repository"));
                 else if (/^repo:[^/]*[*?]/.test(v)) out.push(finding(rule, "finding", "sub " + v + ": an owner prefix without its slash also matches other owners"));
                 else if (/^repo:[^/*?]+\/[^/*?:]+:\*$/.test(v)) out.push(finding(rule, "information", "sub " + v + ": any branch or environment of one repository"));
-                else if (/^repo:[^/*?]+\/\*$/.test(v)) out.push(finding(rule, "information", "any repository of " + v.slice(5, -2) + " may become it"));
+                else if (/^repo:[^/*?]+\/\*$/.test(v)) out.push(finding(rule, "finding", "any repository of " + v.slice(5, -2) + " may become it", d.owner_wide_severity || "medium"));
               });
             });
             auds.forEach(function (c) { if (c.values.some(function (v) { return v !== "sts.amazonaws.com"; })) out.push(finding(rule, "finding", "aud is " + c.values.join(", ") + ", not sts.amazonaws.com")); });
@@ -511,7 +541,7 @@
         if (!r || typeof r.name !== "string") return;
         var site = byRoleName[r.name], managed = !!r.serviceLinked || str(r.path).indexOf(SKIP.role_path || "/aws-service-role/") === 0;
         var paths = managed ? { paths: [] } : escalationPaths({ name: r.name, statements: lst(r.statements) });
-        var fs = managed ? [] : rulesFor(r, opts);
+        var fs = managed ? [] : rulesFor(r, Object.assign({}, opts, { roles: opts.roles || lst(account.roles).map(function (x) { return x && x.arn; }).filter(Boolean) }));
         rows.push({ name: cap(r.name), kind: "role", arn: cap(r.arn), lastUsed: r.lastUsed && r.lastUsed.when ? str(r.lastUsed.when) : null,
           keys: [], waysToGrant: paths.paths.length, grants: paths.paths.map(function (x) { return x.entry.id; }), site: !!site,
           role: site ? ref(site.id) : null, serviceLinked: managed, managedNote: managed ? str(SKIP.show_as || "AWS manages these") : null, findings: fs });
