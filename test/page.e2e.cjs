@@ -18,7 +18,7 @@ const jwt = b64({ alg: "none" }) + "." + b64({ sub: "111222333444555", email: "o
 const K = "token.actions.githubusercontent.com:sub";
 let policy = { Version: "2012-10-17", Statement: [{ Effect: "Allow", Principal: { Federated: "arn:aws:iam::000000000000:oidc-provider/token.actions.githubusercontent.com" }, Action: "sts:AssumeRoleWithWebIdentity",
   Condition: { StringEquals: { "token.actions.githubusercontent.com:aud": "sts.amazonaws.com" }, "ForAnyValue:StringEquals": { [K]: ["repo:SovereignWebsite@358722364/SovereignWebsite__Factory@1464324035:environment:apply"] } } }] };
-const calls = [], sessions = []; let stsDenied = 0; let flips = 0, csDetails = "<Details><member><Target><Attribute>Properties</Attribute><Name>Policies</Name></Target></member></Details>"; let zipServed = 0;
+const calls = [], sessions = []; let stsDenied = 0, csNext = false; let flips = 0, csDetails = "<Details><member><Target><Attribute>Properties</Attribute><Name>Policies</Name></Target></member></Details>"; let zipServed = 0;
 const gz = fs.readFileSync(path.join(__dirname, "fixtures/trail.json.gz")), zipf = fs.readFileSync(path.join(__dirname, "fixtures/plain.zip"));
 const flip = (p) => { const q = JSON.parse(JSON.stringify(p)); if (flips++ % 2) { const c = q.Statement[0].Condition; q.Statement[0].Condition = Object.fromEntries(Object.entries(c).reverse()); q.Statement[0] = Object.fromEntries(Object.entries(q.Statement[0]).reverse()); } return q; };
 (async () => {
@@ -84,7 +84,7 @@ const flip = (p) => { const q = JSON.parse(JSON.stringify(p)); if (flips++ % 2) 
     const x = (body) => ok(r, body, "text/xml");
     if (A === "GetTemplate") return x("<R><TemplateBody>AWSTemplateFormatVersion: &quot;2010-09-09&quot;\nold: v1</TemplateBody></R>");
     if (A === "CreateChangeSet") { seen.cs = Object.fromEntries(b); return x("<R><Id>cs</Id></R>"); }
-    if (A === "DescribeChangeSet") return x("<R><Status>CREATE_COMPLETE</Status><Changes><member><ResourceChange><Action>Modify</Action><LogicalResourceId>PlatformRead</LogicalResourceId><ResourceType>AWS::IAM::Role</ResourceType><Replacement>False</Replacement>" + csDetails + "</ResourceChange></member></Changes></R>");
+    if (A === "DescribeChangeSet") return x("<R><Status>CREATE_COMPLETE</Status><Changes><member><ResourceChange><Action>Modify</Action><LogicalResourceId>PlatformRead</LogicalResourceId><ResourceType>AWS::IAM::Role</ResourceType><Replacement>False</Replacement>" + csDetails + "</ResourceChange></member></Changes>" + (csNext ? "<NextToken>page-2</NextToken>" : "") + "</R>");
     if (A === "ExecuteChangeSet" || A === "DeleteChangeSet") return x("<R/>");
     if (A === "DescribeStacks") return x("<R><StackStatus>UPDATE_COMPLETE</StackStatus></R>");
   });
@@ -109,6 +109,7 @@ const flip = (p) => { const q = JSON.parse(JSON.stringify(p)); if (flips++ % 2) 
   await pg.click("text=Read this account");
   await pg.waitForSelector("text=Cost this month so far", { timeout: 5000 }).catch(async () => { const d = new Date(); if (d.getUTCDate() !== 1) throw new Error("read: " + await pg.textContent("#accounts")); });
   // The vault: a refresh keeps the session and the account; nothing readable is stored.
+  const beforeReload = sessions.length;
   await pg.reload();
   await pg.waitForSelector("#restored:not([hidden])", { timeout: 5000 });
   await pg.waitForTimeout(300); if (await pg.evaluate(() => window.__prompts)) throw new Error("prompted although the session was restored");
@@ -119,6 +120,14 @@ const flip = (p) => { const q = JSON.parse(JSON.stringify(p)); if (flips++ % 2) 
   if (asText.includes("ASIATEST") || asText.includes(jwt.split(".")[1]) || asText.includes("000000000000")) throw new Error("plaintext in the sealed store");
   const ls = await pg.evaluate(() => JSON.stringify(localStorage)); if (ls.includes("000000000000")) throw new Error("account in localStorage");
   await pg.click("#tab-plans");
+  // A token restored from the sealed store gets look roles only (security.aws.a): the plans cannot even be checked
+  // with the change role, and Show the plan refuses, until a fresh sign-in.
+  await pg.waitForFunction(() => [...document.querySelectorAll("#plans .badge")].filter((b) => b.textContent === "Not possible yet").length === 3);
+  await pg.click('li[data-plan="2026-11-22__iac-dns-trust"] button:has-text("Show the plan")');
+  await pg.waitForSelector('li[data-plan="2026-11-22__iac-dns-trust"] .status.bad >> text=needs a fresh Google sign-in');
+  if (sessions.slice(beforeReload).some((x) => /sws-aws-platform-change$/.test(x))) throw new Error("a change role was got with a restored token: " + sessions.slice(beforeReload).join(" | "));
+  if ((await pg.evaluate(() => window.__prompts)) !== 1) throw new Error("Google was not asked for a fresh sign-in on the press");
+  await pg.evaluate((t) => window.__cb({ credential: t }), jwt);
   // Badges: every plan checks AWS; all three are waiting at first.
   // (the last-step plan cannot run yet: removing the Factory subject would leave none)
   await pg.waitForFunction(() => { const t = [...document.querySelectorAll("#plans .badge")].map((b) => b.textContent); return t.filter((x) => x === "Waiting for you").length === 2 && t.includes("Not possible yet"); });
@@ -159,8 +168,14 @@ const flip = (p) => { const q = JSON.parse(JSON.stringify(p)); if (flips++ % 2) 
   await pg.waitForSelector("text=Refused: this page does not execute a change set");
   if (await pg.$("text=2. Approve: execute the change set")) throw new Error("a refused change set was offered");
   if (calls.includes("cfn:ExecuteChangeSet") || !calls.includes("cfn:DeleteChangeSet")) throw new Error("refused change set: " + calls.join(" "));
+  // A change set longer than one answer is refused, never judged in part (security.aws.a), even if its first page is clean.
+  csDetails = "<Details><member><Target><Attribute>Properties</Attribute><Name>Description</Name></Target></member></Details>"; csNext = true;
+  await pg.click('li[data-plan="2026-11-23__platform-template-v2"] button:has-text("Show the plan")');
+  await pg.click("text=1. Approve: ask AWS what this will change");
+  await pg.waitForSelector("text=more changes than one answer holds");
+  if (await pg.$("text=2. Approve: execute the change set")) throw new Error("a paged change set was offered");
+  csNext = false;
   // One that only changes a role's description is offered and runs, step 2 in its own session.
-  csDetails = "<Details><member><Target><Attribute>Properties</Attribute><Name>Description</Name></Target></member></Details>";
   await pg.click('li[data-plan="2026-11-23__platform-template-v2"] button:has-text("Show the plan")');
   await pg.click("text=1. Approve: ask AWS what this will change");
   await pg.click("text=2. Approve: execute the change set");

@@ -6,7 +6,7 @@
   "use strict";
   var cfg = window.SITE_CONFIG || {};
   var $ = function (id) { return document.getElementById(id); };
-  var mem = { idToken: null, claims: null, creds: {}, editions: {} }; // creds[account/id(/plan)] = { ..., expiration }; editions[account] = "v3.1" | "v2.2"
+  var mem = { idToken: null, claims: null, creds: {}, editions: {}, restored: false }; // creds[account/id(/plan)] = { ..., expiration }; editions[account] = "v3.1" | "v2.2"
   var STORE = "sws-aws-accounts";
 
   function say(el, text, cls) { el.textContent = text; el.className = "status " + (cls || ""); }
@@ -71,13 +71,16 @@
       // without a role id is dropped, and the role is simply asked for again.
       Object.keys(s.creds || {}).forEach(function (k) { var c = s.creds[k]; if (c && c.id && !c.plan && !c.tab && Roles.storable(c.id) && c.expiration - now > 60 * 1000) mem.creds[k] = c; });
       changed();
-      if (s.idToken && decodeJwt(s.idToken).exp * 1000 - now > 60 * 1000) showSignedIn(s.idToken, true);
+      if (s.idToken && !TWIN && decodeJwt(s.idToken).exp * 1000 - now > 60 * 1000) showSignedIn(s.idToken, true);
       else if (Object.keys(mem.creds).length) { $("who").textContent = "Your Google sign-in has expired; AWS credentials still valid are kept until they end. Sign in again for new ones."; $("step1-done").hidden = false; renderAccounts(); }
     }).catch(function () {});
   }
   function onGoogle(resp) { showSignedIn(resp.credential, false); persist(); }
   function showSignedIn(token, restored) {
     mem.idToken = token;
+    // A token restored from the sealed store gets look roles only (security.aws.a): change, look-sensitive and plan
+    // roles need a fresh sign-in, so a reload alone never lets the page change AWS.
+    mem.restored = !!restored;
     mem.claims = decodeJwt(token);
     $("restored").hidden = !restored;
     $("signed-out-hero").hidden = true;
@@ -163,6 +166,11 @@
     var key = credKey(acct, id, opts), c = mem.creds[key];
     if (c && c.expiration - Date.now() > 5 * 60 * 1000) { if (opts.tab) c.tab = opts.tab; return Promise.resolve(c); }
     if (!mem.idToken) return Promise.reject(new Error("Sign in with Google first."));
+    if (mem.restored && (opts.plan || !Roles.storable(id))) {
+      // Ask Google once for a fresh token (with auto-select it may need no click); the role is got on the next press.
+      if (!opts.quiet && !TWIN && window.google && google.accounts) google.accounts.id.prompt();
+      return Promise.reject(new Error("refused: " + Roles.label(id) + " needs a fresh Google sign-in, not one restored from this device. Google has been asked; once you are signed in again, press again."));
+    }
     if (pending[key]) return pending[key]; // one STS call for callers asking at the same time
     var p = assumeNow(acct, id, key, opts);
     pending[key] = p;
@@ -404,7 +412,7 @@
   // Each plan checks AWS when shown: Waiting for you (it would change something) or Done (AWS already holds
   // what it asks for). Done plans move to the history below.
   function checkPlan(plan, acct) {
-    return assume(acct, plan.role).then(function (c) {
+    return assume(acct, plan.role, { quiet: true }).then(function (c) {
       if (plan.action === "cloudformation.update_stack") {
         return Promise.all([
           cfn(c, { Action: "GetTemplate", StackName: plan.stack, TemplateStage: "Original" }).then(function (d) { return xmlText(d, "TemplateBody"); }),
@@ -565,6 +573,8 @@
             out.appendChild(el("h4", { text: "AWS says this will change" })); out.appendChild(list);
             // The narrower refusal (security.aws.a, 2b.3): never offered while it touches either role's rights.
             var refused = Plans.refuseChangeSet(after, changes);
+            // One page of changes only: a change set too long for one answer is refused, never judged in part.
+            if (xmlText(d, "NextToken")) refused.push("AWS's change set has more changes than one answer holds; the page judges whole change sets only");
             if (refused.length) {
               cfn(c, { Action: "DeleteChangeSet", StackName: plan.stack, ChangeSetName: name }).catch(function () { /* it expires on its own */ });
               out.appendChild(el("ul", {}, refused.map(function (w) { return el("li", { text: w }); })));
