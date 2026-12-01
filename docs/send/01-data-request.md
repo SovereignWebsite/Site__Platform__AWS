@@ -322,7 +322,7 @@ Every role, including read-tags and each conditional role of phase 11, passes th
 1. Which of the 22 distributions are SG/Send (or: may the page export all 22 summaries so I propose the set)? Recommendation: export all 22 summaries; only the confirmed set gets deep reads.
 2. Was SG/Send deployed by CloudFormation, CDK, SAM, Serverless or by hand from CI? If a GitHub repository deploys it, which one? Recommendation: answer if known; phase 9 and 10.2 find out otherwise.
 3. May the export include CloudFront function code when ticked (look-sensitive)? Recommendation: no for the first snapshot; take it from the source repository.
-4. Until the sealed lane exists, may a redacted snapshot be downloaded and attached in my session as plain JSON? security.aws.a asks for encryption to my key. Recommendation: wait for the sealed lane for the full snapshot; meanwhile a plain attachment only of look-level reads (phase 1 summaries, DNS, bucket configuration), which hold nothing look-sensitive.
+4. Until the sealed lane exists, may a redacted snapshot be downloaded and attached in my session as plain JSON? security.aws.a prefers nothing plain; if Dinis wants it, only look-level reads, fully redacted and tokenised, nothing look-sensitive, kept and deleted under the same 14-day rule. Recommendation: wait for the sealed lane for the full snapshot; meanwhile a plain attachment only of look-level reads (phase 1 summaries, DNS, bucket configuration), which hold nothing look-sensitive.
 
 ## 8. Next
 
