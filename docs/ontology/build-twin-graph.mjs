@@ -19,6 +19,7 @@ import { execFileSync } from "node:child_process";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gunzipSync, inflateRawSync } from "node:zlib";
+import { createHash } from "node:crypto";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, "..", "..");
@@ -32,7 +33,7 @@ if (args.has("--all")) {
   const packs = Object.keys(JSON.parse(execFileSync(process.execPath, [fileURLToPath(import.meta.url), "--list-packs"]).toString()));
   let failed = false;
   for (const p of packs) {
-    try { process.stdout.write(execFileSync(process.execPath, [fileURLToPath(import.meta.url), "--pack", p, ...argv.filter((a) => a !== "--all")]).toString()); }
+    try { process.stdout.write(execFileSync(process.execPath, [fileURLToPath(import.meta.url), "--pack", p, ...argv.filter((a) => a !== "--all")], { stdio: ["ignore", "pipe", "pipe"] }).toString()); }
     catch (e) { process.stderr.write(String(e.stderr || e.message)); failed = true; }
   }
   process.exit(failed ? 1 : 0);
@@ -49,6 +50,11 @@ globalThis.fetch = (u) => {
   return Promise.resolve(new Response(readFileSync(join(SITE, url.pathname.slice(1)))));
 };
 (0, eval)(twinSrc);
+// Privacy (Dinis Cruz, 23 Nov 2026 ~11:15 UTC, recorded in docs/data design 01): keep only the network of an
+// address (/24, /48), never the address or a keyed hash. data.aws.a's own truncation, so both agree.
+(0, eval)(readFileSync(join(SITE, "data", "extract.js"), "utf8"));
+const NET = (ip) => globalThis.LogExtract.network(ip);
+const KIND = (ua) => globalThis.LogExtract.agentKind(ua);
 const twin = globalThis.AwsTwin;
 if (args.has("--list-packs")) { process.stdout.write(JSON.stringify(twin.packs)); process.exit(0); }
 if (twin.pack() !== PACK) { console.error("no such demo pack in site/twin.js: " + PACK + " (have: " + Object.keys(twin.packs).join(", ") + ")"); process.exit(2); }
@@ -74,18 +80,21 @@ function node(id, type, altitude, label, extra = {}) {
 }
 function edge(from, rel, to, evidence, source) {
   const k = from + "\u0000" + rel + "\u0000" + to;
-  if (!edges.has(k)) edges.set(k, { from, rel, to, evidence, source });
+  // The same link from two sources keeps the stronger evidence (an API answer beats a template, and so on).
+  const RANK = ["api", "template", "content", "naming", "comment", "curated"];
+  const old = edges.get(k);
+  if (!old || RANK.indexOf(evidence) < RANK.indexOf(old.evidence)) edges.set(k, { from, rel, to, evidence, source });
   return k;
 }
 const ids = {
-  account: "twin:account/" + ACCOUNT,
-  region: (r) => "twin:region/" + r,
+  account: "urn:sws:account:" + ACCOUNT,
+  region: (r) => "urn:sws:region:" + r,
   bucket: (b) => "arn:aws:s3:::" + b,
   object: (b, k) => "arn:aws:s3:::" + b + "/" + k,
   prefix: (b, p) => "arn:aws:s3:::" + b + "/" + p + "*",
   role: (n) => "arn:aws:iam::" + ACCOUNT + ":role/" + n,
-  vault: (v) => "twin:vault/" + v,
-  site: "twin:site/demo",
+  vault: (v) => "urn:sws:vault:" + v,
+  site: "urn:sws:site:demo",
 };
 node(ids.account, "account", "A2", ACCOUNT, { note: "the example account AWS uses in its own documentation; synthetic" });
 function region(r, evidence, source) { node(ids.region(r), "region", "A2", r); edge(ids.region(r), "in", ids.account, evidence, source); return ids.region(r); }
@@ -150,11 +159,11 @@ for (const v of vaults) {
 }
 
 // CloudFront logs: the key names the distribution; the lines name the paths and visitors
-const DIST = (name) => "twin:cloudfront/distribution/" + name;
-const STREAM = "twin:firehose/deliverystream/unnamed-cloudfront-logs";
+const DIST = (name) => "urn:sws:cloudfront-distribution:" + name;
 const vaultPath = /^\/vault\/([^/]+)\/files/;
 const visitors = new Set();
 const perVault = {}; // vault -> requests for its paths
+const countries = {}; // country -> requests (a field the stream's processor adds to each line)
 const byIp = {}; // address -> { requests, refused, agents, files, vaults, first, last, paths }
 let requests = 0;
 for (const o of objectsOf[B.logs]) {
@@ -162,11 +171,15 @@ for (const o of objectsOf[B.logs]) {
   const lines = text(gunzipSync(await get(B.logs, o.key))).trim().split("\n").map((l) => JSON.parse(l));
   requests += lines.length;
   lines.forEach((l) => {
-    visitors.add(l.c_ip);
-    const a = (byIp[l.c_ip] = byIp[l.c_ip] || { requests: 0, refused: 0, agents: new Set(), files: new Set(), vaults: new Set(), paths: new Set(), first: l.timestamp, last: l.timestamp });
-    a.requests++; if (l.sc_status >= 400) a.refused++;
-    a.agents.add(l.cs_user_agent); a.files.add(o.key); a.paths.add(l.cs_uri_stem);
-    const v = /^\/vault\/([^/?]+)/.exec(l.cs_uri_stem)?.[1]; if (v) { a.vaults.add(v); perVault[v] = (perVault[v] || 0) + 1; }
+    visitors.add(l.c_ip); // only counted; the address itself is never written
+    const net = NET(l.c_ip);
+    const a = (byIp[net] = byIp[net] || { requests: 0, refused: 0, agents: new Set(), files: new Set(), vaults: new Set(), paths: new Set(), first: l.timestamp, last: l.timestamp });
+    a.requests++; if (l.sc_status >= 400 && l.sc_status < 500) a.refused++; // 4xx only: a 5xx is the site failing, not the client refused
+    a.agents.add(KIND(l.cs_user_agent)); a.files.add(o.key); a.paths.add(l.cs_uri_stem);
+    const v = /^\/vault\/([^/?]+)/.exec(l.cs_uri_stem)?.[1]; if (v) a.vaults.add(v);
+    // Prefer the vault_id the processor wrote into the line; fall back to the path for lines without it.
+    const vid = "vault_id" in l ? l.vault_id : v; if (vid) perVault[vid] = (perVault[vid] || 0) + 1;
+    if (l.country) countries[l.country] = (countries[l.country] || 0) + 1;
     if (l.timestamp < a.first) a.first = l.timestamp; if (l.timestamp > a.last) a.last = l.timestamp;
   });
   const times = lines.map((l) => l.timestamp).sort();
@@ -178,25 +191,55 @@ for (const o of objectsOf[B.logs]) {
   const seen = new Set(lines.map((l) => vaultPath.exec(l.cs_uri_stem)?.[1]).filter((v) => v && nodes.has(ids.vault(v))));
   [...seen].sort().forEach((v) => edge(ids.object(B.logs, o.key), "refers_to", ids.vault(v), "content", "log lines (cs_uri_stem /vault/" + v + "/files)"));
 }
-Object.assign(nodes.get(ids.bucket(B.logs)), { requests, visitors: visitors.size });
+Object.assign(nodes.get(ids.bucket(B.logs)), { requests, visitors: visitors.size },
+  Object.keys(countries).length ? { countries: Object.fromEntries(Object.entries(countries).sort()) } : {});
 for (const [v, n] of Object.entries(perVault)) if (nodes.has(ids.vault(v))) Object.assign(nodes.get(ids.vault(v)), { requests: n, share_of_requests: +(n / requests).toFixed(3) });
-// An address stands out as an actor when most of what it asks for is refused (4xx): a rule on the data, no list
-// of known bad addresses. Normal visitors stay a count on the bucket, not a node each.
-for (const [ip, a] of Object.entries(byIp).sort()) {
-  if (a.requests < 10 || a.refused / a.requests < 0.8) continue;
-  const aid = "twin:actor/ip/" + ip;
-  node(aid, "actor", "A4", ip + " (refused " + a.refused + " of " + a.requests + ")", {
-    ocsf_class: "HTTP Activity", src_ip: ip, requests: a.requests, refused: a.refused, first: a.first, last: a.last,
-    user_agents: [...a.agents].sort(), distinct_paths: a.paths.size, rule: "at least 10 requests, at least 80% refused (4xx)" });
-  [...a.files].sort().forEach((f) => edge(aid, "seen_in", ids.object(B.logs, f), "content", "log lines (c_ip " + ip + ")"));
-  [...a.vaults].sort().filter((v) => nodes.has(ids.vault(v))).forEach((v) => edge(aid, "targeted", ids.vault(v), "content", "log lines (c_ip " + ip + ", paths under /vault/" + v + ")"));
+// A network stands out as an actor when most of what it asks for is refused (4xx): a rule on the data, no list
+// of known bad addresses. Normal visitors stay a count on the bucket, not a node each. Counted per network
+// (/24, /48), as privacy requires; the agent is kept as its kind (browser, script, scanner), not the raw string.
+for (const [net, a] of Object.entries(byIp).sort()) {
+  if (!net || a.requests < 10 || a.refused / a.requests < 0.8) continue;
+  const aid = "urn:sws:actor-net:" + net;
+  node(aid, "actor", "A4", net + " (refused " + a.refused + " of " + a.requests + ")", {
+    ocsf_class: "HTTP Activity", src_net: net, requests: a.requests, refused: a.refused, first: a.first, last: a.last,
+    agent_kinds: [...a.agents].sort(), distinct_paths: a.paths.size, rule: "per network: at least 10 requests, at least 80% refused (4xx)" });
+  [...a.files].sort().forEach((f) => edge(aid, "seen_in", ids.object(B.logs, f), "content", "log lines (network " + net + ")"));
+  [...a.vaults].sort().filter((v) => nodes.has(ids.vault(v))).forEach((v) => edge(aid, "targeted", ids.vault(v), "content", "log lines (network " + net + ", paths under /vault/" + v + ")"));
 }
-for (const d of [...nodes.values()].filter((n) => n.type === "distribution")) {
+for (const d of [...nodes.values()].filter((n) => n.type === "distribution"))
   if (/Served from S3 through CloudFront/.test(text(await get(B.site, "index.html")))) edge(d.id, "serves_from", ids.bucket(B.site), "content", "index.html ('Served from S3 through CloudFront')");
-  if (/CloudFront logs delivered by Firehose/.test(twinSrc)) {
-    node(STREAM, "stream", "A2", "(unnamed) CloudFront logs stream", { cfn_type: "AWS::KinesisFirehose::DeliveryStream", inferred: true, note: "no Firehose API in the twin" });
-    edge(d.id, "logs_to", STREAM, "comment", "site/twin.js comment 'CloudFront logs delivered by Firehose'");
-    edge(STREAM, "writes_to", ids.bucket(B.logs), "comment", "site/twin.js comment 'CloudFront logs delivered by Firehose'");
+
+// ---- Lambda and Firehose (read APIs) ----
+const runsAs = new Map(); // role name -> what names it, for the IAM step below
+const LAMBDA = "https://lambda.eu-west-2.amazonaws.com/2015-03-31/functions/";
+const functions = JSON.parse(text((await call(LAMBDA)).bytes)).Functions || [];
+for (const f of functions) {
+  const r = /^arn:aws:lambda:([a-z0-9-]+):/.exec(f.FunctionArn)[1];
+  node(f.FunctionArn, "function", "A2", f.FunctionName, { cfn_type: "AWS::Lambda::Function", runtime: f.Runtime, handler: f.Handler, memory: f.MemorySize, timeout: f.Timeout, code_bytes: f.CodeSize, code_sha256: f.CodeSha256, modified: f.LastModified, description: f.Description });
+  edge(f.FunctionArn, "in", region(r, "api", "Lambda ListFunctions (FunctionArn)"), "api", "Lambda ListFunctions (FunctionArn)");
+  if (f.Role) { const rn = f.Role.split(":role/")[1]; node(ids.role(rn), "role", "A4", rn, { cfn_type: "AWS::IAM::Role" }); edge(f.FunctionArn, "runs_as", ids.role(rn), "api", "Lambda ListFunctions (Role)"); runsAs.set(rn, "Lambda ListFunctions (" + f.FunctionName + ")"); }
+}
+const FH = "https://firehose.eu-west-2.amazonaws.com/";
+const fh = async (target, body) => JSON.parse(text((await call(FH, { method: "POST", headers: { "x-amz-target": "Firehose_20150804." + target }, body: JSON.stringify(body) })).bytes));
+for (const name of (await fh("ListDeliveryStreams", {})).DeliveryStreamNames || []) {
+  const d = (await fh("DescribeDeliveryStream", { DeliveryStreamName: name })).DeliveryStreamDescription;
+  const r = /^arn:aws:firehose:([a-z0-9-]+):/.exec(d.DeliveryStreamARN)[1];
+  node(d.DeliveryStreamARN, "stream", "A2", name, { cfn_type: "AWS::KinesisFirehose::DeliveryStream", status: d.DeliveryStreamStatus, stream_type: d.DeliveryStreamType });
+  edge(d.DeliveryStreamARN, "in", region(r, "api", "Firehose DescribeDeliveryStream (ARN)"), "api", "Firehose DescribeDeliveryStream (ARN)");
+  for (const dest of d.Destinations || []) {
+    const s3d = dest.ExtendedS3DestinationDescription || dest.S3DestinationDescription; if (!s3d) continue;
+    const bucket = s3d.BucketARN.replace("arn:aws:s3:::", "");
+    Object.assign(nodes.get(d.DeliveryStreamARN), { s3_prefix: s3d.Prefix, compression: s3d.CompressionFormat, buffer_seconds: s3d.BufferingHints?.IntervalInSeconds });
+    edge(d.DeliveryStreamARN, "writes_to", ids.bucket(bucket), "api", "Firehose DescribeDeliveryStream (BucketARN)");
+    if (s3d.RoleARN) { const rn = s3d.RoleARN.split(":role/")[1]; node(ids.role(rn), "role", "A4", rn, { cfn_type: "AWS::IAM::Role" }); edge(d.DeliveryStreamARN, "runs_as", ids.role(rn), "api", "Firehose DescribeDeliveryStream (RoleARN)"); runsAs.set(rn, "Firehose DescribeDeliveryStream (" + name + ")"); }
+    for (const pr of s3d.ProcessingConfiguration?.Enabled ? s3d.ProcessingConfiguration.Processors || [] : []) {
+      const arn = (pr.Parameters || []).find((x) => x.ParameterName === "LambdaArn")?.ParameterValue?.replace(/:\$LATEST$/, "");
+      if (arn) edge(d.DeliveryStreamARN, "transforms_with", arn, "api", "Firehose DescribeDeliveryStream (ProcessingConfiguration)");
+    }
+    // The distribution's log files sit under this stream's prefix in this bucket: the stream carries its logs.
+    if (nodes.has(ids.bucket(bucket))) for (const dist of [...nodes.values()].filter((n) => n.type === "distribution"))
+      if ((objectsOf[bucket] || []).some((o) => o.key.startsWith(s3d.Prefix || "") && o.key.includes("/" + dist.label + "-")))
+        edge(dist.id, "logs_to", d.DeliveryStreamARN, "naming", "log files named after " + dist.label + " sit under the stream's prefix " + (s3d.Prefix || "(none)"));
   }
 }
 
@@ -215,16 +258,17 @@ function unzip(buf) {
   return out;
 }
 for (const o of objectsOf[B.deps].filter((o) => o.key.endsWith(".zip"))) {
-  const files = unzip(await get(B.deps, o.key));
+  const buf = await get(B.deps, o.key);
+  const files = unzip(buf);
+  Object.assign(nodes.get(ids.object(B.deps, o.key)), { entries: Object.keys(files).length });
+  // A function whose CodeSha256 is this zip's SHA-256 runs this code: AWS's own identity for a deployment package.
+  const sha = createHash("sha256").update(buf).digest("base64");
+  const f = functions.find((x) => x.CodeSha256 === sha);
+  if (f) { edge(ids.object(B.deps, o.key), "packages", f.FunctionArn, "api", "Lambda CodeSha256 equals the zip's SHA-256"); continue; }
   const meta = Object.entries(files).find(([n]) => n.endsWith(".dist-info/METADATA"));
   const name = meta && /^Name:\s*(.+)$/m.exec(meta[1])[1].trim();
-  if (!name) continue;
-  const cfg = files["config.json"] ? JSON.parse(files["config.json"]) : {};
-  const fid = cfg.region ? "arn:aws:lambda:" + cfg.region + ":" + ACCOUNT + ":function:" + name : "twin:lambda/function/" + name;
-  node(fid, "function", "A2", name, { cfn_type: "AWS::Lambda::Function", inferred: true, note: "no Lambda API in the twin; inferred from its dependency zip", memory: cfg.memory, timeout: cfg.timeout });
-  Object.assign(nodes.get(ids.object(B.deps, o.key)), { entries: Object.keys(files).length });
-  edge(ids.object(B.deps, o.key), "packages", fid, "naming", "zip name and dist-info METADATA (Name: " + name + ")");
-  if (cfg.region) edge(fid, "in", region(cfg.region, "content", "config.json in the zip"), "content", "config.json in the zip (region)");
+  const byName = name && functions.find((x) => x.FunctionName === name);
+  if (byName) edge(ids.object(B.deps, o.key), "packages", byName.FunctionArn, "naming", "zip name and dist-info METADATA (Name: " + name + "); CodeSha256 differs");
 }
 
 // ---- stack and its template ----
@@ -232,7 +276,7 @@ const CFN = "https://cloudformation.eu-west-2.amazonaws.com/";
 const stacks = tag(text((await call(CFN, { method: "POST", body: form({ Action: "DescribeStacks" }) })).bytes), "member").map((m) => ({ name: tag(m, "StackName")[0], status: tag(m, "StackStatus")[0] }));
 const tmpl = unesc(tag(text((await call(CFN, { method: "POST", body: form({ Action: "GetTemplate" }) })).bytes), "TemplateBody")[0] || "");
 const STACK = (n) => "arn:aws:cloudformation:eu-west-2:" + ACCOUNT + ":stack/" + n;
-const GOOGLE = "twin:idp/accounts.google.com";
+const GOOGLE = "urn:sws:idp:accounts.google.com";
 for (const s of stacks) {
   node(STACK(s.name), "stack", "A2", s.name, { cfn_type: "AWS::CloudFormation::Stack", status: s.status, note: "a real stack ARN ends in a stack id; the twin has none" });
   edge(STACK(s.name), "in", region("eu-west-2", "api", "CloudFormation DescribeStacks (endpoint region)"), "api", "CloudFormation DescribeStacks (endpoint region)");
@@ -256,7 +300,7 @@ for (const s of stacks) {
 }
 
 // ---- CloudTrail: the files hold records; records name who acted and on what ----
-const TRAIL = (n) => "twin:cloudtrail/trail/" + n;
+const TRAIL = (n) => "urn:sws:cloudtrail-trail:" + n;
 const tm = /^aws-cloudtrail-logs-\d{12}-(.+)$/.exec(B.trail);
 if (tm) {
   node(TRAIL(tm[1]), "trail", "A2", tm[1], { cfn_type: "AWS::CloudTrail::Trail", inferred: true, note: "no CloudTrail API in the twin; named by its bucket" });
@@ -268,9 +312,9 @@ for (const o of objectsOf[B.trail]) {
   const rr = /\/CloudTrail\/([a-z0-9-]+)\//.exec(o.key);
   if (rr) edge(ids.object(B.trail, o.key), "in", region(rr[1], "content", "CloudTrail key path"), "content", "CloudTrail key path (AWSLogs/<account>/CloudTrail/<region>/)");
   for (const r of JSON.parse(text(gunzipSync(await get(B.trail, o.key)))).Records) {
-    const eid = "twin:event/cloudtrail/" + r.eventID;
+    const eid = "urn:sws:cloudtrail-event:" + r.eventID;
     const target = r.requestParameters?.key ? r.requestParameters.key : r.requestParameters?.roleName || "";
-    node(eid, "event", "A1", r.eventSource.split(".")[0] + " " + r.eventName + (target ? " " + target : ""), { ocsf_class: "API Activity", time: r.eventTime, src_ip: r.sourceIPAddress, read_only: r.readOnly });
+    node(eid, "event", "A1", r.eventSource.split(".")[0] + " " + r.eventName + (target ? " " + target : ""), { ocsf_class: "API Activity", time: r.eventTime, src_net: NET(r.sourceIPAddress) || undefined, read_only: r.readOnly });
     edge(ids.object(B.trail, o.key), "records", eid, "content", "CloudTrail Records");
     const issuer = r.userIdentity?.sessionContext?.sessionIssuer;
     if (issuer?.type === "Role") { roleNames.add(issuer.userName); edge(eid, "acted_as", ids.role(issuer.userName), "content", "CloudTrail userIdentity.sessionContext.sessionIssuer"); }
@@ -279,6 +323,14 @@ for (const o of objectsOf[B.trail]) {
     const p = r.requestParameters || {};
     if (p.bucketName && p.key) edge(eid, "acted_on", ids.object(p.bucketName, p.key), "content", "CloudTrail requestParameters (bucketName, key)");
     if (p.roleName) { roleNames.add(p.roleName); edge(eid, "acted_on", ids.role(p.roleName), "content", "CloudTrail requestParameters.roleName"); }
+    // The caller's address is an actor too (design 03 refinement 6): it acted on what the event acted on, so an
+    // address links to everything it touched, in CloudTrail as in the CloudFront logs.
+    const net = NET(r.sourceIPAddress); // a service name (s3.amazonaws.com) has no network and makes no actor
+    if (net) {
+      const aid = node("urn:sws:actor-net:" + net, "actor", "A4", net, { src_net: net });
+      if (p.bucketName && p.key) edge(aid, "acted_on", ids.object(p.bucketName, p.key), "content", "CloudTrail sourceIPAddress (network " + net + ")");
+      if (p.roleName) edge(aid, "acted_on", ids.role(p.roleName), "content", "CloudTrail sourceIPAddress (network " + net + ")");
+    }
     events.push(eid);
   }
 }
@@ -291,15 +343,25 @@ for (const rn of [...roleNames].sort()) {
   const rid = ids.role(rn);
   if (r.status === 404) {
     // Named somewhere but not in IAM: the platform roles live only in the template until the stack is applied.
-    const known = nodes.get(rid);
-    node(rid, "role", "A4", rn, known ? { iam: "not in the twin's IAM (GetRole: NoSuchEntity); declared in the template" } : { dangling: true, note: "named in the data; GetRole says NoSuchEntity" });
+    const by = runsAs.get(rn) || (nodes.get(rid)?.logical_id ? "the stack's template" : "the data");
+    node(rid, "role", "A4", rn, { dangling: true, note: "named by " + by + "; IAM GetRole says NoSuchEntity" });
     continue;
   }
   node(rid, "role", "A4", rn, { cfn_type: "AWS::IAM::Role" });
   edge(rid, "in", ids.account, "api", "IAM GetRole");
+  // Attached managed policies, where IAM answers ListAttachedRolePolicies (an api edge beats the template's).
+  const ap = await call(IAM, { method: "POST", body: form({ Action: "ListAttachedRolePolicies", RoleName: rn }) });
+  if (ap.status === 200) for (const arn of tag(text(ap.bytes), "PolicyArn")) {
+    node(arn, "policy", "A2", arn.split("/").pop(), { cfn_type: "AWS::IAM::ManagedPolicy", aws_managed: arn.startsWith("arn:aws:iam::aws:") });
+    edge(rid, "has_policy", arn, "api", "IAM ListAttachedRolePolicies");
+  }
   const doc = JSON.parse(decodeURIComponent(tag(text(r.bytes), "AssumeRolePolicyDocument")[0]));
   for (const st of doc.Statement) {
     const fed = st.Principal?.Federated;
+    if (fed === "accounts.google.com") {
+      node(GOOGLE, "identity_provider", "A4", "accounts.google.com", { note: "web identity federation; no IAM resource" });
+      edge(rid, "trusts", GOOGLE, "api", "IAM GetRole (trust policy Principal Federated accounts.google.com)");
+    }
     if (fed && fed.endsWith("oidc-provider/" + GH)) {
       node(fed, "identity_provider", "A4", GH, { cfn_type: "AWS::IAM::OIDCProvider" });
       edge(rid, "trusts", fed, "api", "IAM GetRole (trust policy Principal)");
@@ -308,7 +370,7 @@ for (const rn of [...roleNames].sort()) {
         // repo:<owner>@<id>/<repo>@<id>:environment:<env>  (GitHub's immutable-id form)
         const m = /^repo:([^@/]+)(?:@\d+)?\/([^@:]+)(?:@\d+)?:(.+)$/.exec(sub);
         if (!m) continue;
-        const pid = "twin:github/" + m[1] + "/" + m[2] + ":" + m[3];
+        const pid = "urn:sws:github-subject:" + m[1] + "/" + m[2] + ":" + m[3];
         node(pid, "external_principal", "A4", m[2] + " (" + m[3].replace(":", " ") + ")", { subject: sub });
         edge(rid, "allows_subject", pid, "api", "IAM GetRole (trust policy condition " + GH + ":sub)");
       }
@@ -317,11 +379,12 @@ for (const rn of [...roleNames].sort()) {
 }
 
 // ---- curated: what no file says on its own, asserted by the ontologist and marked so ----
-const VRF = "twin:function/visitor-reads-vault-files";
+const VRF = "urn:sws:business-function:visitor-reads-vault-files";
 node(VRF, "business_function", "A5", "A visitor reads a vault's files");
 edge(VRF, "part_of", ids.site, "curated", "ontology rule: the demo site serves the vaults' files");
 for (const n of [...nodes.values()].filter((n) => n.type === "vault")) edge(VRF, "refers_to", n.id, "curated", "ontology rule: the function is about each vault");
-for (const id of [ids.bucket(B.site), ids.bucket(B.logs), STREAM, ...[...nodes.values()].filter((n) => n.type === "distribution").map((n) => n.id)])
+const streamsToLogs = [...edges.values()].filter((e) => e.rel === "writes_to" && e.to === ids.bucket(B.logs)).map((e) => e.from);
+for (const id of [ids.bucket(B.site), ids.bucket(B.logs), ...streamsToLogs, ...[...nodes.values()].filter((n) => n.type === "distribution").map((n) => n.id)])
   if (nodes.has(id)) edge(id, "part_of", ids.site, "curated", "ontology rule: the demo site's serving and logging path");
 
 // ---- write ----
@@ -331,13 +394,52 @@ for (const e of edgeList) for (const end of [e.from, e.to]) if (!nodes.has(end))
   // An edge to something not seen: keep it, and say so on a stub node.
   node(end, "unknown", "A2", end, { dangling: true, note: "named by an edge; not found in the twin" }); nodeList.push(nodes.get(end));
 }
+// Trust (R-020, design 03): what AWS answered is verified, what a file claims is claimed. A node is verified if
+// any verified edge names it. The backend is the mode the graph was read in; this builder reads only the twin.
+const TRUST = { api: "verified", template: "verified", content: "claimed", naming: "claimed", comment: "claimed", curated: "curated" };
+const BACKEND = "twin";
+for (const [i, e] of edgeList.entries()) edgeList[i] = { from: e.from, rel: e.rel, to: e.to, evidence: e.evidence, trust: TRUST[e.evidence], source: e.source };
+const verifiedIds = new Set(edgeList.filter((e) => e.trust === "verified").flatMap((e) => [e.from, e.to]));
+// Not verified: curated only when every edge naming the node is curated (a person's word, nothing else);
+// a curated edge touching a node known from files does not vouch for its existence, so that node stays claimed.
+const claimedIds = new Set(edgeList.filter((e) => e.trust === "claimed").flatMap((e) => [e.from, e.to]));
+for (const n of nodeList) { n.trust = verifiedIds.has(n.id) ? "verified" : claimedIds.has(n.id) ? "claimed" : "curated"; n.backend = BACKEND; }
 const counts = { nodes: nodeList.length, edges: edgeList.length, by_evidence: {} };
 edgeList.forEach((e) => { counts.by_evidence[e.evidence] = (counts.by_evidence[e.evidence] || 0) + 1; });
 const graph = {
   about: "The twin's synthetic account " + ACCOUNT + " as a graph, demo pack '" + twin.pack() + "'. Generated by docs/ontology/build-twin-graph.mjs from site/twin.js and the stack's template as the twin serves it; do not edit by hand. All data synthetic. Schema and terms: 2026-11-23__01-resource-ontology.md.",
+  backend: BACKEND,
   evidence_levels: ["api", "template", "content", "naming", "comment", "curated"],
   counts, nodes: nodeList, edges: edgeList,
 };
+// Check the graph against twin-graph.schema.json (its enums, required fields and id form) and the rules a
+// schema cannot state: unique ids, every edge end a node, counts that add up. A failure stops the write.
+function validate(g) {
+  const S = JSON.parse(readFileSync(join(HERE, "twin-graph.schema.json"), "utf8")).$defs, errs = [];
+  const idRe = new RegExp(S.node.properties.id.pattern), seen = new Set();
+  for (const n of g.nodes) {
+    for (const k of S.node.required) if (!(k in n)) errs.push("node " + n.id + ": missing " + k);
+    if (!idRe.test(n.id)) errs.push("node " + n.id + ": id is neither an ARN nor urn:sws:");
+    if (seen.has(n.id)) errs.push("node " + n.id + ": duplicate id"); seen.add(n.id);
+    if (!S.node_type.enum.includes(n.type)) errs.push("node " + n.id + ": unknown type " + n.type);
+    if (!S.altitude.enum.includes(n.altitude)) errs.push("node " + n.id + ": unknown altitude " + n.altitude);
+    if (!S.trust.enum.includes(n.trust)) errs.push("node " + n.id + ": unknown trust " + n.trust);
+    if (n.backend !== g.backend) errs.push("node " + n.id + ": backend " + n.backend + " differs from the graph's " + g.backend);
+  }
+  for (const e of g.edges) {
+    for (const k of S.edge.required) if (!(k in e)) errs.push("edge " + e.from + " " + e.rel + ": missing " + k);
+    for (const k of Object.keys(e)) if (!(k in S.edge.properties)) errs.push("edge " + e.from + " " + e.rel + ": unexpected field " + k);
+    if (!S.relation.enum.includes(e.rel)) errs.push("edge " + e.from + ": unknown relation " + e.rel);
+    if (!S.evidence.enum.includes(e.evidence)) errs.push("edge " + e.from + " " + e.rel + ": unknown evidence " + e.evidence);
+    if (!S.trust.enum.includes(e.trust)) errs.push("edge " + e.from + " " + e.rel + ": unknown trust " + e.trust);
+    for (const end of [e.from, e.to]) if (!seen.has(end)) errs.push("edge " + e.from + " " + e.rel + " " + e.to + ": no node " + end);
+  }
+  if (!S.backend.enum.includes(g.backend)) errs.push("graph: unknown backend " + g.backend);
+  if (g.counts.nodes !== g.nodes.length || g.counts.edges !== g.edges.length) errs.push("counts do not match");
+  return errs;
+}
+const problems = validate(graph);
+if (problems.length) { console.error(OUT.slice(HERE.length + 1) + " fails twin-graph.schema.json:\n  " + problems.join("\n  ")); process.exit(1); }
 const out = JSON.stringify(graph, null, 1) + "\n";
 if (args.has("--stdout")) process.stdout.write(out);
 else if (args.has("--check")) {

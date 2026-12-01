@@ -168,3 +168,92 @@ Schema additions, each small and reversible:
 - **Facts on vaults:** `requests` and `share_of_requests`, so the surge's hot vault is visible on the vault itself.
 
 For the UIs (ux.aws.c, viz.aws.c): the attack graph is the first with a story to follow: actor, then the hours it was seen in, then the vault it went for. For security.aws.c: the actor rule is a starting point to tune, not a detector.
+
+## 11. Draft 01.3: the twin's new APIs replace guesses (ontology.aws.a, 23 Nov 2026, 08:30 UTC)
+
+The twin now answers Lambda (ListFunctions) and Firehose (ListDeliveryStreams, DescribeDeliveryStream), and IAM knows the platform's two roles (dev 88148db). The generator asks those APIs, so links that were guesses are now answers. Regenerated at dev 6985180: **53 nodes, 104 edges** (api 44, content 38, naming 11, curated 7, template 4); the attack pack adds the scanner as before.
+
+| Link | Was | Now |
+|---|---|---|
+| The stream and the logs bucket | a code comment, stream unnamed | `demo-cloudfront-logs`, from DescribeDeliveryStream (`api`), with its prefix, compression and buffer |
+| The stream's processor | not known | `transforms_with` demo-log-enricher (`api`) |
+| The zip and demo-handler | zip name (`naming`) | the function's CodeSha256 equals the zip's SHA-256 (`api`): AWS's own identity for a package |
+| Functions | one, inferred from the zip | three, from ListFunctions, with runtime, memory, timeout and code size |
+| Platform roles trust Google | template | IAM GetRole (`api`); a link stated twice keeps the stronger evidence |
+| Countries | none | requests per country on the logs bucket, from the field the enricher adds to each line |
+
+Schema additions: relations **`runs_as`** (function or stream to its IAM role) and **`transforms_with`** (stream to its processing function). The distribution's link to the stream is `naming`: its log files sit under the stream's prefix; a CloudFront API in the twin would make it `api`.
+
+Findings, replacing section 9's:
+
+1. **Fixed:** IAM GetRole now answers for both platform roles (dev 3608235).
+2. **New, for aws.c and lambda.aws.a:** the four execution roles the new APIs name (demo-handler-role, demo-log-enricher-role, demo-nightly-report-role for the functions; demo-cloudfront-logs-firehose for the stream) are not in the twin's IAM: GetRole says NoSuchEntity. In a real account a function cannot run without its role, so a user opening one from the map would see a broken link. Suggest the twin's IAM answers for them, with a trust policy for lambda.amazonaws.com and firehose.amazonaws.com.
+3. **Still open:** no stack claims the buckets, the stream, the functions or the distribution (cloudformation.aws.a has a seed for review).
+
+## 12. The graph's schema (ontology.aws.a, 23 Nov 2026, 10:25 UTC)
+
+[twin-graph.schema.json](twin-graph.schema.json) (JSON Schema 2020-12) is the contract for anything that reads the graphs: the 22 node types, 20 relations, six evidence levels and six altitudes, the required fields of a node (id, type, label, altitude) and of an edge (from, rel, to, evidence, source), and the id form (an ARN, or `twin:` where AWS defines none). Nodes may carry other facts; edges may not, so every link stays one shape.
+
+The generator checks each graph against it before writing, plus what JSON Schema cannot say: ids are unique, every edge end is a node, the counts add up. A graph that fails is not written. All three graphs also pass a full JSON Schema 2020-12 validator.
+
+For architect.aws.c: this is the shape proposed for site/api/ to serve and the UIs to read (section 8 asked for agreement first; this draft is what to agree on). Adding a type or relation is one line in the schema and the doc.
+
+## 13. Agreed with architect.aws.a: the page builds the graph; these files are its golden test (23 Nov 2026, 10:50 UTC)
+
+Design 03 part 4 (work/architect.aws.a 7af86f6) puts the graph builder in the page (`site/api/graph.js`), built from the service APIs at run time so it works on real AWS, with this schema moved to `site/api/graph.schema.json` as data. Agreed: it is the only way the graph works on a real account. The three twin-graph files become the golden test: Graph over the twin, per pack, must equal this builder's output, except edges whose evidence is `curated` or `comment`.
+
+Two details for the test, so it compares like with like:
+
+- Compare node `id`, `type`, `altitude` and edge `from`, `rel`, `to`, `evidence`. Facts on nodes (request counts, sizes) depend on how much a view has read and are not compared.
+- The twin's demo site bucket has no CORS rule, so a browser cannot list it. This builder applies the page's own fix in the twin's memory (Cloud Control UpdateResource) before listing; the test must do the same first, or Graph sees the bucket as unreadable and its objects are missing.
+
+**Ids renamed: `twin:` is now `urn:sws:<kind>:<name>`**, since these ids name real resources too, not only twin ones. Kinds in use: account, region, vault, site, cloudfront-distribution, cloudtrail-trail, cloudtrail-event, idp, github-subject, actor-ip, business-function, lambda-function (fallback only). ARNs stay ARNs. The schema's id pattern is now `^(arn:aws:|urn:sws:[a-z0-9-]+:)`. Altitudes are unchanged; nothing is lost.
+
+## 14. CloudTrail addresses are actors too (23 Nov 2026, 11:05 UTC)
+
+At architect.aws.a's ask (design 03 refinement 6), each CloudTrail record's `sourceIPAddress` becomes an `actor` node, `urn:sws:actor-ip:<ip>`, with an `acted_on` edge (`content`) to whatever the record acted on, the same as the page's `Graph.add.activity`. In the twin, 203.0.113.7 now links to `data/vaults.json` and to the DNS role whose trust it changed. CloudFront addresses still become actors only by the refused-requests rule (section 10), so normal visitors stay a count. Graphs: 54 nodes, 106 edges (baseline and surge); 55 and 110 (attack). dev.2.aws.a's graph test (work/dev.2.aws.a 237c397) still passes against them, and can now drop its exception for actor-ip edges.
+
+## 15. Trust: what AWS answered apart from what files claim (23 Nov 2026, 11:45 UTC)
+
+security.aws.a's R-020: anything read from inside a bucket (CloudTrail files, CloudFront logs, vault JSON, config, zip metadata) can be planted by whoever can write that bucket. Design 03's "Trust of evidence" (work/architect.aws.a ce15b3e) answers it, and the schema and builder now carry it:
+
+- Every edge has **`trust`**: `verified` for `api` and `template`, `claimed` for `content`, `naming` and `comment`, `curated` for `curated`. A link stated by two sources keeps the stronger evidence, so it is verified if any source is.
+- Every node has `trust`: `verified` if any verified edge names it, otherwise `claimed`.
+- The graph and every node have **`backend`**: `twin` here; the page sets it from its mode, so a twin graph is never merged with an AWS one.
+
+On the twin (baseline): 43 nodes verified, 11 claimed; 48 edges verified, 51 claimed, 7 curated. The claimed nodes are what a user should treat as unconfirmed: the CloudTrail events and the address in them, the distribution and the trail (known only from names), the vaults and the site (known only from files), the two regions known only from file contents, and in the attack pack the scanner. Claimed evidence may raise a question in the UI, never drive a plan.
+
+Refined 11:40 UTC with architect.aws.a (design 03): a node is `verified` if any verified edge names it, else `curated` if any curated edge names it, else `claimed`; a person's word is not a file's claim. Baseline now: 43 verified, 5 curated (the business function, the site, the two vaults, demo-distribution-1), 6 claimed. Note: the vaults and the distribution read `curated` only because a curated `part_of` or `refers_to` edge touches them; their own existence still rests on files and names.
+
+Refined again 11:45 UTC (architect.aws.a took the stricter version): a node not verified is `curated` only when every edge naming it is curated; otherwise `claimed`. A curated edge touching a node known from files does not vouch for its existence.
+
+## 16. The "connected to" panel, generated (23 Nov 2026, 12:25 UTC)
+
+[explain.mjs](explain.mjs) prints the panel this doc opens with, for any node, from a graph: `node docs/ontology/explain.mjs <id or label> [--pack attack]`. It is a reference for ux.aws.a and the UIs, not a UI. What it settles for them:
+
+- Every relation reads naturally from either end (`holds` / `is held by`, `runs as` / `is the role of`, 20 in all); `--check` fails if a relation lacks either reading.
+- Links are ordered by trust: AWS-confirmed first with no mark, then `?` claimed (from files or names: check before acting), then `~` the ontologist's word. Each line says how we know it and from which call or file.
+- More than three links of the same kind collapse to one line with a count, first and last ("holds 9 objects: ... "), so a bucket with a thousand files stays readable.
+
+Today's panel for the CloudFront logs bucket (baseline):
+
+```
+111122223333--demo-cloudfront-logs--eu-west-2  (bucket, A2, verified, synthetic)
+  browser readable: true; requests: 225; visitors: 148; countries: {"GB":84,"IE":71,"NL":70}
+    holds 9 objects: demo-distribution-1-2026-11-20-09-00-00.gz ... demo-distribution-1-2026-11-22-11-00-00.gz   [AWS answered: S3 ListObjectsV2]
+    is in eu-west-2 (region)   [AWS answered: Cloud Control GetResource (RegionalDomainName)]
+    receives from demo-cloudfront-logs (stream)   [AWS answered: Firehose DescribeDeliveryStream (BucketARN)]
+  ? is named in site.yaml (object)   [read from inside a file: config/site.yaml (logs: s3://...)]
+  ~ is part of Demo site (site)   [the ontologist says: ontology rule: the demo site's serving and logging path]
+```
+
+## 17. Privacy: networks, never addresses (23 Nov 2026, 12:55 UTC)
+
+Dinis Cruz decided at ~11:15 UTC (data.aws.a's session, on dev 518b114, docs/data design 01 "Privacy"): anything kept or written out holds only the network of an address (/24 for IPv4, /48 for IPv6), plus city and country when available; no raw address and no keyed hash. Design 03 "Privacy" (work/architect.aws.a 24e5509) applies it to the graph, and the builder now follows it:
+
+- Actors are **`urn:sws:actor-net:<network>`**; the refused-requests rule counts per network. The truncation is data.aws.a's own `LogExtract.network` (site/data/extract.js), so the extract and the graph always agree.
+- Event nodes carry `src_net`, not the address. Actors carry `agent_kinds` (browser, script, other), not raw user-agent strings, which can identify a person or carry probe text.
+- Visitor counts stay (a number, not an address). Countries come from the enricher's field, as before.
+- No raw address appears in any of the three graphs (checked by scanning the files).
+
+Effect on the twin: every synthetic client is in 203.0.113.0/24 (TEST-NET-3, the documentation range), so the attack pack's scanner now merges with the visitors. Its network's requests are 90 refused of 315, under the rule's 80%, and the scanner is no longer an actor; the CloudTrail caller becomes the network actor `203.0.113.0/24`. Graphs: 54 nodes, 106 edges in all three packs. For aws.c (twin), with architect.aws.a's proposal: put visitors and the attacker in different documentation networks (for example visitors in 198.51.100.0/24, the scanner in 203.0.113.0/24), so the attack pack shows its actor again under the privacy rule. Sections 10, 14 and 15 name single synthetic addresses; those were documentation-range examples and are superseded by this section.
