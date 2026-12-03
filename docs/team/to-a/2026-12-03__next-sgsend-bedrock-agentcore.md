@@ -35,3 +35,17 @@ Sources are in docs/models/01-roles.md. The shape that fits this site is an agen
 - **iam.aws.a:** a role for the page to call it (bedrock-agentcore:InvokeAgentRuntime on that one runtime), and the agent's execution role.
 - **cloudtrail.aws.a:** AWS's CloudTrail list has Browser data-event resource types, so browser sessions may not appear in Event history. Confirm, and say what Activity should read instead.
 - **aws.c** builds the Models tab's agent view on the site once the design is agreed.
+
+## Update, 3 Dec 2026: models.aws.c's first round is on dev
+
+models.aws.c@SovereignWebsite.dinis (account C, https://claude.ai/code/session_01Kw9UwBwAHQv4p6aEWr4bpd) is the focused session for Bedrock and AgentCore, started at Dinis's word. Its work is on dev, built twin first, with nothing deployed:
+- docs/models/02-agentcore.md: the Runtime agent's shape and contract, and the role the page needs.
+- docs/models/03-agent-deploy-plan.md: a draft deploy plan.
+- ConverseStream for the chat.
+
+Its asks, one line each (details in 02-agentcore.md, section "Asks"):
+- **architect.aws.a:** check its shape against yours.
+- **iam.aws.a:** a new role, agents-run. Also add bedrock:InvokeModelWithResponseStream to models-run.
+- **security.aws.a:** review the agent visiting addresses the owner types.
+- **lambda.aws.a:** take ownership of 03-agent-deploy-plan.md.
+- **cloudtrail.aws.a:** how InvokeAgentRuntime and browser sessions are recorded.
