@@ -180,3 +180,12 @@ body.no-accounts #step4 > .toolbar, body.no-accounts .console-controls, body.no-
 .role-line { margin: .3rem 0 .6rem; }
 @media (max-width: 640px) { .wallet-panel { position: fixed; inset: 0; width: auto; border-radius: 0; overflow: auto; } }
 .wallet-head { justify-content: space-between; align-items: center; } .wallet-head h3 { margin: 0; }
+.chat-card textarea { width: 100%; box-sizing: border-box; margin: .3rem 0; }
+.chat-card select { max-width: 100%; }
+.chat-card input[type=number] { width: 6rem; }
+.chat-log { display: flex; flex-direction: column; gap: .5rem; margin: .6rem 0; max-height: 28rem; overflow: auto; }
+.chat-log:empty { display: none; }
+.chat-turn { padding: .5rem .8rem; border-left: 3px solid var(--muted); }
+.chat-turn.assistant { border-left-color: var(--accent); }
+.chat-who { font-size: .8rem; color: var(--muted); }
+.chat-text { white-space: pre-wrap; overflow-wrap: anywhere; }

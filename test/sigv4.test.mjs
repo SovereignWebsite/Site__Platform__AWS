@@ -19,3 +19,13 @@ const s3 = await ctx.SigV4.sign(
 const want3 = "f0e8bdb87c964420e857bd35b5d6ed310bd44f0170aba48dd91039c6036bdb41";
 if (!s3.authorization.endsWith("Signature=" + want3)) { console.error("FAIL s3", s3.authorization); process.exit(1); }
 console.log("OK (sigv4 s3 get-object)");
+// The canonical path: every service but S3 encodes the path as sent, so a segment already encoded on the wire is
+// encoded again (AWS's SigV4 documentation: "Each path segment must be URI-encoded twice (except for Amazon S3)").
+const cp = ctx.SigV4.canonicalPath;
+const cases = [
+  ["/model/anthropic.example-v1%3A0/converse", "bedrock", "/model/anthropic.example-v1%253A0/converse"],
+  ["/model/anthropic.example-v1%3A0/converse", "s3", "/model/anthropic.example-v1%3A0/converse"],
+  ["/2015-03-31/functions/demo-handler/configuration", "lambda", "/2015-03-31/functions/demo-handler/configuration"],
+  ["/", "service", "/"], ["/a%20b", "s3", "/a%20b"]];
+for (const [p, s, w] of cases) if (cp(p, s) !== w) { console.error("FAIL canonicalPath", p, s, cp(p, s), "want", w); process.exit(1); }
+console.log("OK (sigv4 canonical path, " + cases.length + " cases)");

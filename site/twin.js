@@ -1814,7 +1814,12 @@
     var target = hdr(init, "x-amz-target");
     if (svc === "s3" || /\.s3\./.test("." + host)) return; // data events: not returned by LookupEvents
     if (svc === "cloudtrail") return;                       // reading the trail is not noted, so the view does not fill itself
-    if (target) name = target.split(".").pop();
+    if (svc === "bedrock" || svc === "bedrock-runtime") {
+      var bp = new URL(url).pathname;
+      name = bp === "/foundation-models" ? "ListFoundationModels" : bp === "/inference-profiles" ? "ListInferenceProfiles" : /\/converse$/.test(bp) ? "Converse" : null;
+      if (name === "Converse") params = { modelId: decodeURIComponent(bp.split("/")[2]) };
+      svc = "bedrock";
+    } else if (target) name = target.split(".").pop();
     else if (body && /Action=/.test(body)) { var q = new URLSearchParams(body); name = q.get("Action"); if (q.get("RoleArn")) params = { roleArn: q.get("RoleArn") }; if (q.get("RoleName")) params = { roleName: q.get("RoleName") }; if (q.get("StackName")) params = { stackName: q.get("StackName") }; }
     else { var path = new URL(url).pathname; name = ((init.method || "GET").toUpperCase() === "GET" ? "Get" : "Change") + " " + path.split("/").filter(Boolean).slice(-1)[0]; }
     if (!name) return;
@@ -1845,6 +1850,61 @@
       return { EventId: e.id, EventName: e.name, ReadOnly: String(e.readOnly), AccessKeyId: e.record.userIdentity.type === "AssumedRole" ? "ASIATWIN" : "", EventTime: e.time / 1000,
         EventSource: e.source, Username: e.user, Resources: [], CloudTrailEvent: JSON.stringify(e.record) };
     }), NextToken: from + max < list.length ? String(from + max) : undefined });
+  }
+
+  // ---- Bedrock (3 Dec 2026): ListFoundationModels and ListInferenceProfiles on bedrock.<region>, Converse on
+  // bedrock-runtime.<region>, REST JSON. The models are the twin's own (provider "Twin", ids twin.*): no real model is
+  // named or run. Converse answers with a fixed, clearly synthetic reply and token counts by words, and for v2.2's
+  // change role or a v3 role twin-roles.js allows bedrock:InvokeModel; v2.2's read role is refused, as IAM would.
+  var BR_MODELS = [
+    { modelId: "twin.echo-small-v1", modelName: "Twin Echo Small", providerName: "Twin", inputModalities: ["TEXT"], outputModalities: ["TEXT"], responseStreamingSupported: true, inferenceTypesSupported: ["ON_DEMAND"], modelLifecycle: { status: "ACTIVE" } },
+    { modelId: "twin.echo-large-v1", modelName: "Twin Echo Large", providerName: "Twin", inputModalities: ["TEXT", "IMAGE"], outputModalities: ["TEXT"], responseStreamingSupported: true, inferenceTypesSupported: ["INFERENCE_PROFILE"], modelLifecycle: { status: "ACTIVE" } },
+    { modelId: "twin.echo-legacy-v0", modelName: "Twin Echo Legacy", providerName: "Twin", inputModalities: ["TEXT"], outputModalities: ["TEXT"], responseStreamingSupported: false, inferenceTypesSupported: ["ON_DEMAND"], modelLifecycle: { status: "LEGACY" } },
+    { modelId: "twin.picture-v1", modelName: "Twin Picture", providerName: "Twin", inputModalities: ["TEXT"], outputModalities: ["IMAGE"], responseStreamingSupported: false, inferenceTypesSupported: ["ON_DEMAND"], modelLifecycle: { status: "ACTIVE" } }];
+  function brErr(type, message, status) { return new Response(JSON.stringify({ message: message }), { status: status, headers: { "content-type": "application/json", "x-amzn-errortype": type + ":http://internal.amazon.com/coral/com.amazon.bedrock/" } }); }
+  function brOk(o) { return new Response(JSON.stringify(o), { status: 200, headers: { "content-type": "application/json" } }); }
+  function bedrock(url, init, region) {
+    if (!signed(init)) return brErr("UnrecognizedClientException", "The security token included in the request is invalid.", 403);
+    var u = new URL(url), method = (init.method || "GET").toUpperCase();
+    var models = BR_MODELS.map(function (m) { var o = JSON.parse(JSON.stringify(m)); o.modelArn = "arn:aws:bedrock:" + region + "::foundation-model/" + m.modelId; return o; });
+    if (method === "GET" && u.pathname === "/foundation-models") return brOk({ modelSummaries: models });
+    if (method === "GET" && u.pathname === "/inference-profiles") {
+      var all = [{ inferenceProfileId: "eu.twin.echo-large-v1", inferenceProfileName: "EU Twin Echo Large", description: "Routes Twin Echo Large across the twin's EU regions", status: "ACTIVE", type: "SYSTEM_DEFINED",
+        models: ["eu-west-1", "eu-west-2", "eu-central-1"].map(function (r) { return { modelArn: "arn:aws:bedrock:" + r + "::foundation-model/twin.echo-large-v1" }; }) },
+        { inferenceProfileId: "us.twin.echo-large-v1", inferenceProfileName: "US Twin Echo Large", description: "Routes Twin Echo Large across the twin's US regions", status: "ACTIVE", type: "SYSTEM_DEFINED",
+        models: ["us-east-1", "us-east-2", "us-west-2"].map(function (r) { return { modelArn: "arn:aws:bedrock:" + r + "::foundation-model/twin.echo-large-v1" }; }) }];
+      all.forEach(function (p) { p.inferenceProfileArn = "arn:aws:bedrock:" + region + ":" + ACCOUNT + ":inference-profile/" + p.inferenceProfileId; });
+      var max = +(u.searchParams.get("maxResults") || 1000), from = +(u.searchParams.get("nextToken") || 0);
+      return brOk({ inferenceProfileSummaries: all.slice(from, from + max), nextToken: from + max < all.length ? String(from + max) : undefined });
+    }
+    return brErr("UnknownOperationException", "The twin answers two Bedrock reads only: ListFoundationModels and ListInferenceProfiles. Twin mode never calls real AWS.", 404);
+  }
+  function bedrockRuntime(url, init, region, body) {
+    if (!signed(init)) return brErr("UnrecognizedClientException", "The security token included in the request is invalid.", 403);
+    var u = new URL(url), m = /^\/model\/([^/]+)\/converse$/.exec(u.pathname);
+    if ((init.method || "GET").toUpperCase() !== "POST" || !m) return brErr("UnknownOperationException", "The twin answers one Bedrock runtime call only: Converse. Twin mode never calls real AWS.", 404);
+    if (!/Credential=ASIATWINCHANGE/.test(hdr(init, "authorization") || "") && !(v3Of(init) && v3Of(init).id)) return brErr("AccessDeniedException", "User: the read role is not authorized to perform: bedrock:InvokeModel (the twin, as IAM would answer).", 403);
+    var id = decodeURIComponent(m[1]), base = id.replace(/^(eu|us)\./, "");
+    var mod = BR_MODELS.filter(function (x) { return x.modelId === base; })[0];
+    if (!mod || (id !== base && mod.inferenceTypesSupported.indexOf("INFERENCE_PROFILE") < 0)) return brErr("ValidationException", "The provided model identifier is invalid.", 400);
+    if (id === base && mod.inferenceTypesSupported.indexOf("ON_DEMAND") < 0) return brErr("ValidationException", "Invocation of model ID " + id + " with on-demand throughput isn't supported. Retry your request with the ID or ARN of an inference profile that contains this model.", 400);
+    if (mod.outputModalities.indexOf("TEXT") < 0) return brErr("ValidationException", "This model doesn't support the Converse API.", 400);
+    var q; try { q = JSON.parse(body || "{}"); } catch (e) { return brErr("ValidationException", "Malformed input request, please reformat your input and try again.", 400); }
+    var msgs = q.messages || [];
+    if (!msgs.length || msgs[0].role !== "user") return brErr("ValidationException", "A conversation must start with a user message. Try again with a conversation that starts with a user message.", 400);
+    for (var i = 1; i < msgs.length; i++) if (msgs[i].role === msgs[i - 1].role) return brErr("ValidationException", "A conversation must alternate between user and assistant roles. Make sure the conversation alternates between user and assistant roles and try again.", 400);
+    if (msgs[msgs.length - 1].role !== "user") return brErr("ValidationException", "A conversation must end with a user message.", 400);
+    var ic = q.inferenceConfig || {}, maxT = ic.maxTokens === undefined ? 512 : +ic.maxTokens;
+    if (!(maxT >= 1)) return brErr("ValidationException", "1 validation error detected: Value at 'inferenceConfig.maxTokens' failed to satisfy constraint: Member must have value greater than or equal to 1", 400);
+    var words = function (t) { return String(t || "").split(/\s+/).filter(Boolean); };
+    var textOf = function (mm) { return (mm.content || []).map(function (c) { return c.text || ""; }).join(" "); };
+    var inTok = msgs.reduce(function (n, mm) { return n + words(textOf(mm)).length; }, 0) + (q.system || []).reduce(function (n, s) { return n + words(s.text).length; }, 0);
+    var last = words(textOf(msgs[msgs.length - 1]));
+    var out = ("Twin reply (synthetic: no model ran, nothing was charged). " + mod.modelName + " in " + region + " read " + msgs.length + " message" + (msgs.length === 1 ? "" : "s") +
+      (q.system && q.system.length ? " and a system prompt" : "") + ". Your last message had " + last.length + " words: \"" + last.slice(0, 24).join(" ") + (last.length > 24 ? " ..." : "") + "\"").split(" ");
+    var stop = "end_turn"; if (out.length > maxT) { out = out.slice(0, maxT); stop = "max_tokens"; }
+    return brOk({ output: { message: { role: "assistant", content: [{ text: out.join(" ") }] } }, stopReason: stop,
+      usage: { inputTokens: inTok, outputTokens: out.length, totalTokens: inTok + out.length }, metrics: { latencyMs: 180 + Math.round(lag() * 400) } });
   }
 
   function answer(url, init, host) {
@@ -1880,6 +1940,8 @@
       else if (host === "cloudfront.amazonaws.com") p = cloudfront(url, init, customerOf(init) || ACCOUNT);
       else if (host === "route53.amazonaws.com") p = route53(url, init);
       else if (/^cloudtrail\.[a-z0-9-]+\.amazonaws\.com$/.test(host)) p = cloudtrail((hdr(init, "x-amz-target") || "").split(".").pop(), body, init);
+      else if (/^bedrock\.[a-z0-9-]+\.amazonaws\.com$/.test(host)) p = bedrock(url, init, host.split(".")[1]);
+      else if (/^bedrock-runtime\.[a-z0-9-]+\.amazonaws\.com$/.test(host)) p = bedrockRuntime(url, init, host.split(".")[1], body);
       else p = xmlErr("NotImplemented", "The twin does not answer " + host + " yet. Twin mode never calls real AWS.", 501);
     } catch (e) { p = xmlErr("InternalFailure", e.message, 500); }
     return Promise.resolve(p).then(function (r) { return new Promise(function (res) { setTimeout(function () { res(r); }, 60 + lag() * 120); }); });

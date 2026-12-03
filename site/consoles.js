@@ -1,8 +1,9 @@
-// The consoles: Costs, Stacks and DNS, IAM roles, Lambda and Firehose, CloudFront, one tab each.
+// The consoles: Costs, Stacks and DNS, IAM roles, Lambda and Firehose, CloudFront, Activity, Models, one tab each.
 // Dinis Cruz, 27 Nov 2026: "allow me to access all that functionality and features in that simulated environment
 // (with ability to also shift to live data for the features that already support it)".
 // Every view reads through the API layer (site/api/), over one send: assume the read role, sign with SigV4, deliver
-// through AwsTransport (the twin answers in twin mode; AWS otherwise). Reads only: nothing here can change AWS.
+// through AwsTransport (the twin answers in twin mode; AWS otherwise). Reads, except DNS changes (a plan the owner
+// approves) and the Models chat (each message runs a model, billed by AWS, after the owner presses Send).
 // Live AWS: only services checked to answer this site from a browser (CORS) are read live; the others say so and
 // offer the twin. Text from AWS reaches the page by textContent only.
 (function () {
@@ -11,8 +12,8 @@
   var TWIN = !!(window.AwsTransport && AwsTransport.isTwin());
   var REGIONS = ["eu-west-2", "eu-west-1", "us-east-1", "us-east-2", "us-west-2", "eu-central-1", "ap-southeast-2"];
   // Which services answer a browser on live AWS, as far as checked (CORS). The rest work in the twin only for now.
-  var LIVE = { ce: true, budgets: true, cloudformation: true, iam: true, route53: false, lambda: false, firehose: false, logs: false, cloudfront: false, cloudtrail: false };
-  var NAMES = { route53: "Route 53", lambda: "Lambda", firehose: "Firehose", logs: "CloudWatch Logs", cloudfront: "CloudFront", cloudtrail: "CloudTrail" };
+  var LIVE = { ce: true, budgets: true, cloudformation: true, iam: true, route53: false, lambda: false, firehose: false, logs: false, cloudfront: false, cloudtrail: false, bedrock: false };
+  var NAMES = { route53: "Route 53", lambda: "Lambda", firehose: "Firehose", logs: "CloudWatch Logs", cloudfront: "CloudFront", cloudtrail: "CloudTrail", bedrock: "Bedrock" };
   // The browser check (Dinis, 28 Nov 2026: "set up the CORS check for the twin-only services"): one read call per
   // service with the read role. A service that answers at all (even "access denied") allows this site from a browser;
   // one the browser blocks fails with a TypeError and no answer. A service seen to answer is read live in this
@@ -132,6 +133,7 @@
     var line = el("p", { class: "small role-line", "data-role": opts.role }, [el("span", { class: "role-mark role-" + m.level, text: "(" + m.mark + ") " + m.word }),
       document.createTextNode(sensitive ? " This tab needs " + r.name + ", which " + String((r.side_effects || [""])[0]).replace(/^./, function (x) { return x.toLowerCase(); }) + ". " + load.textContent + " gets it, for this tab only (900 s, never kept after a reload)."
         : " Reads with " + r.name + (opts.roleNote ? ". " + opts.roleNote : ".") + (opts.also ? " Also " + opts.also + "." : ""))]);
+    if (!Roles.get(opts.role)) line = el("p", { class: "small role-line", "data-role": opts.role, text: "Needs " + opts.role + ", a role not in the catalogue yet." });
     if (head.nextSibling) head.parentNode.insertBefore(line, head.nextSibling); else head.parentNode.appendChild(line);
     var f = { sec: sec, sel: sel, reg: reg, load: load, st: st, body: body, loaded: false, gen: 0, role: opts.role, tab: opts.tab, sensitive: sensitive };
     f.fill = function () {
@@ -537,13 +539,100 @@
       });
     } });
 
-  var all = [costs, stacks, iam, lambda, cloudfront, activity].filter(Boolean);
+  // ---- Models: Amazon Bedrock. Dinis Cruz, 3 Dec 2026: "I would like to be able to invoke AWS LLMs from the browser".
+  // Lists the models and inference profiles of a region with read-models (look); the chat runs the chosen one with
+  // Converse and models-run (a change role, held for one message at a time). Both roles are proposed to iam.aws.a
+  // (docs/models/01-roles.md): until the catalogue has them, the tab says so and calls nothing. The conversation lives in this page only: AWS
+  // keeps nothing between calls, so each message sends the whole conversation again (and is billed for it).
+  var chat = { messages: [], key: null };
+  function modelLabel(o) { return o.kind === "profile" ? o.name + " (inference profile " + o.id + ")" : o.provider + " " + o.name + " (" + o.id + ")"; }
+  function chatCard(f, acct, region, options) {
+    var card = el("div", { class: "card chat-card" });
+    var key = acct.id + "|" + region; if (chat.key !== key) { chat.messages = []; chat.key = key; }
+    var pick = el("select", { "aria-label": "Model" }, options.map(function (o, i) { return el("option", { value: String(i), text: modelLabel(o) }); }));
+    var pref = options.map(function (o) { return /anthropic|claude/i.test(o.provider + " " + o.id); }).indexOf(true);
+    if (chat.pick != null && chat.pick < options.length) pick.value = String(chat.pick); else if (pref >= 0) pick.value = String(pref);
+    pick.onchange = function () { chat.pick = +pick.value; };
+    var system = el("textarea", { rows: "2", placeholder: "Instructions for the model (optional)", "aria-label": "System prompt" });
+    if (chat.system) system.value = chat.system;
+    var input = el("textarea", { rows: "4", placeholder: "Your message", "aria-label": "Your message" });
+    var maxT = el("input", { type: "number", min: "1", max: "8192", value: String(chat.maxTokens || 1024), "aria-label": "Most tokens in the reply" });
+    var send = el("button", { type: "button", text: TWIN ? "Send (twin: no model runs)" : "Send: runs the model, billed by AWS" });
+    var clear = el("button", { type: "button", class: "quiet", text: "Clear the conversation" });
+    var log = el("div", { class: "chat-log", "aria-live": "polite" }), st = el("p", { class: "status", role: "status" });
+    function turn(role, text, meta) {
+      log.appendChild(el("div", { class: "chat-turn " + role }, [el("div", { class: "chat-who", text: role === "user" ? "You" : "Model" }), el("div", { class: "chat-text", text: text })].concat(meta ? [el("div", { class: "small", text: meta })] : [])));
+    }
+    chat.messages.forEach(function (m) { turn(m.role || m.message.role, m.text || (m.message.content || []).map(function (c) { return c.text || ""; }).join("\n")); });
+    var tot = { input: 0, output: 0 };
+    send.onclick = function () {
+      var text = input.value.trim(); if (!text) return P.say(st, "Write a message first.", "bad");
+      var o = options[+pick.value], n = Math.max(1, Math.min(8192, parseInt(maxT.value, 10) || 1024));
+      chat.system = system.value.trim(); chat.maxTokens = n;
+      chat.messages.push({ role: "user", text: text }); turn("user", text); input.value = "";
+      send.disabled = true; P.say(st, "Asking " + o.name + "...");
+      // A change role is held only for a plan step (design 12): each message is one, under its own session name.
+      BedrockApi(sender(acct, "models-run", { plan: Roles.newPlanId(), step: 1 })).converse(region, o.id, { messages: chat.messages, system: chat.system || undefined, maxTokens: n }).then(function (r) {
+        chat.messages.push({ message: r.message }); tot.input += r.usage.input; tot.output += r.usage.output;
+        turn("assistant", r.text || "(no text in the reply)", "Stopped: " + (r.stopReason || "unknown") + ". Tokens in " + r.usage.input + ", out " + r.usage.output + ". " + r.latencyMs + " ms.");
+        P.say(st, (TWIN ? "Twin reply. " : "") + "This conversation so far: " + tot.input + " tokens in, " + tot.output + " out." + (r.stopReason === "max_tokens" ? " The reply hit the token limit you set." : ""), "ok");
+      }, function (e) {
+        chat.messages.pop(); log.removeChild(log.lastChild); input.value = text; // the turn did not happen: put it back
+        var m = (e && e.message) || String(e);
+        var hint = /AccessDenied/.test(m) ? " Either the role may not run this model, or the account has not used this model before (a third-party model's first call starts its AWS Marketplace subscription: make it once in the AWS console)." :
+          /on-demand throughput/.test(m) ? " Pick this model's inference profile instead." : "";
+        P.say(st, m + hint, "bad");
+      }).then(function () { send.disabled = false; });
+    };
+    clear.onclick = function () { chat.messages = []; log.textContent = ""; tot = { input: 0, output: 0 }; P.say(st, "Cleared.", "ok"); };
+    card.appendChild(h3("Chat with a model"));
+    card.appendChild(note(TWIN ? "The twin answers with a synthetic reply: no model runs and nothing is charged." :
+      "Each message runs the model in " + region + ". AWS bills the account for the tokens in (the whole conversation, every time) and out; the limit below caps the reply. Prices: aws.amazon.com/bedrock/pricing."));
+    card.appendChild(el("div", { class: "row" }, [pick]));
+    card.appendChild(system); card.appendChild(log); card.appendChild(input);
+    card.appendChild(el("div", { class: "row" }, [send, el("label", { text: "Most tokens in the reply " }), maxT, clear]));
+    card.appendChild(st);
+    card.appendChild(note("Nothing is kept: the conversation lives in this page until you clear it or leave. What you type goes to AWS Bedrock in this account."));
+    return card;
+  }
+  var models = frame("console-models", { regional: true, region: "us-east-1", button: "Read models", role: "read-models", tab: "models", show: function (f, acct, send, region, live) {
+    if (!Roles.usable("read-models") || !Roles.usable("models-run")) {
+      f.body.appendChild(el("div", { class: "card" }, [el("p", { text: "Not yet: Models needs two roles that are not in the role catalogue yet. See models (read-models) lists Bedrock's models and inference profiles; Run a model (models-run) runs one message at a time, billed by AWS per token. They are proposed to iam.aws.a for the next template; once Dinis applies it, this tab lists and chats." })]));
+      return "Waits for its roles.";
+    }
+    if (needsTwin(["bedrock"])) { twinOnly(f.body, ["bedrock"], f); return "Twin only for now."; }
+    var api = BedrockApi(send);
+    return Promise.all([api.models(region), drain(function (n) { return api.profiles(region, { next: n }); })]).then(function (x) {
+      if (!live()) return;
+      var ms = x[0].items, ps = x[1].items;
+      var text = function (m) { return m.output.indexOf("TEXT") >= 0 && m.lifecycle !== "LEGACY"; };
+      var options = ps.filter(function (p) { return p.status === "ACTIVE"; }).map(function (p) {
+        var base = ms.filter(function (m) { return p.models.some(function (a) { return a.split("/").pop() === m.id; }); })[0];
+        return base && !text(base) ? null : { kind: "profile", id: p.id, name: p.name, provider: base ? base.provider : "" };
+      }).filter(Boolean).concat(ms.filter(function (m) { return text(m) && m.onDemand; }).map(function (m) { return { kind: "model", id: m.id, name: m.name, provider: m.provider }; }));
+      if (needsTwin(["bedrock-runtime"])) twinOnly(f.body, ["bedrock-runtime"], f);
+      else if (options.length) f.body.appendChild(chatCard(f, acct, region, options));
+      else f.body.appendChild(note("No text model in " + region + " can be called on demand or through an inference profile."));
+      f.body.appendChild(h3("Models in " + region + " (" + ms.length + ")"));
+      f.body.appendChild(ms.length ? table([{ h: "Provider", get: function (m) { return m.provider; } }, { h: "Model", get: function (m) { return m.name; } }, { h: "Id", get: function (m) { return m.id; } },
+        { h: "In, out", get: function (m) { return m.input.join(" ").toLowerCase() + " to " + m.output.join(" ").toLowerCase(); } },
+        { h: "Called", get: function (m) { return [m.onDemand ? "on demand" : "", m.viaProfile ? "through a profile" : ""].filter(Boolean).join(", "); } },
+        { h: "Status", get: function (m) { return (m.lifecycle || "").toLowerCase(); } }], ms) : note("No models listed in " + region + "."));
+      f.body.appendChild(h3("Inference profiles (" + ps.length + ")"));
+      f.body.appendChild(note("A profile spreads calls to one model over several regions; some models are called only through one."));
+      f.body.appendChild(ps.length ? table([{ h: "Profile", get: function (p) { return p.id; } }, { h: "Name", get: function (p) { return p.name; } }, { h: "Status", get: function (p) { return (p.status || "").toLowerCase(); } },
+        { h: "Regions", get: function (p) { return p.models.map(function (a) { return a.split(":")[3]; }).filter(function (r, i, all) { return r && all.indexOf(r) === i; }).join(", "); } }], ps) : note("No inference profiles in " + region + "."));
+      return "Read " + ms.length + " models and " + ps.length + " inference profiles.";
+    });
+  } });
+
+  var all = [costs, stacks, iam, lambda, cloudfront, activity, models].filter(Boolean);
   // Called by app.js whenever accounts or sign-in change; and on opening a tab in the twin, the view reads itself.
   function render() {
     all.forEach(function (f) { f.sec.hidden = !P.signedIn(); f.fill(); });
   }
   function opened(name) {
-    var f = { costs: costs, stacks: stacks, iam: iam, lambda: lambda, cloudfront: cloudfront, activity: activity }[name];
+    var f = { costs: costs, stacks: stacks, iam: iam, lambda: lambda, cloudfront: cloudfront, activity: activity, models: models }[name];
     // Look-sensitive tabs never read on arrival: their Load button is the press that gets the role (design 12).
     if (f && TWIN && P.signedIn() && !f.loaded && !f.sensitive && P.accounts().length) f.run();
   }

@@ -114,6 +114,7 @@
   <button type="button" role="tab" id="tab-lambda" data-tab="lambda" aria-controls="console-lambda">Lambda</button>
   <button type="button" role="tab" id="tab-cloudfront" data-tab="cloudfront" aria-controls="console-cloudfront">CloudFront</button>
   <button type="button" role="tab" id="tab-activity" data-tab="activity" aria-controls="console-activity">Activity</button>
+  <button type="button" role="tab" id="tab-models" data-tab="models" aria-controls="console-models">Models</button>
   <button type="button" role="tab" id="tab-feedback" data-tab="feedback" aria-controls="feedback">Feedback</button>
   <button type="button" role="tab" id="tab-about" data-tab="about" aria-controls="about">How it works</button>
 </nav>
@@ -217,6 +218,13 @@
   <div class="console-body"></div>
 </section>
 
+<section class="panel console" id="console-models" data-panel="models" role="tabpanel" aria-labelledby="tab-models" hidden>
+  <div class="panel-head"><h2>Models</h2><p class="small">Amazon Bedrock: the models and inference profiles this account can use in a region, and a chat with one of them from this page. Listing is a read; each message you send runs the model with the change role and is billed to the account by AWS, per token.</p></div>
+  <div class="row console-controls"></div>
+  <p class="status" role="status"></p>
+  <div class="console-body"></div>
+</section>
+
 <section class="panel" id="feedback" data-panel="feedback" role="tabpanel" aria-labelledby="tab-feedback" hidden>
   <div class="panel-head"><h2>Feedback</h2><p class="small">Tell the agents what to fix or build next, and share parts of your account so they know what is there. Nothing is sent until you press Send.</p></div>
   <div class="feedback-body"></div>
@@ -271,6 +279,7 @@ A sovereign website, made with the <a href="https://sovereignwebsite.org/">open 
 <script src="api/logs-api.js"></script>
 <script src="api/cloudfront-api.js"></script>
 <script src="api/cloudtrail-api.js"></script>
+<script src="api/bedrock-api.js"></script>
 <script src="billing.js"></script>
 <script src="consoles.js"></script>
 <script src="feedback.js"></script>

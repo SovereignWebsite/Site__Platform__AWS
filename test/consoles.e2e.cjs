@@ -103,8 +103,11 @@ const fail = (m) => { throw new Error(m); };
   await pg.click("#console-lambda button:has-text('demo-cloudfront-logs')");
   await pg.click("#console-lambda button:has-text('Open its files in the S3 browser')");
   await pg.waitForSelector("#s3-list >> text=2026/");
+  // Models: waits for its two roles (proposed to iam.aws.a), says so, and calls nothing
+  await pg.click("#tab-models"); await pg.click("#console-models .console-controls button");
+  await pg.waitForSelector("#console-models .console-body >> text=Not yet: Models needs two roles");
   if (errors.length) fail("page errors: " + errors.join(" | "));
   if (outside.length) fail("the twin reached outside the page: " + [...new Set(outside)].join(", "));
-  console.log("OK (consoles: costs, stacks and DNS, IAM roles, Lambda with runs and Firehose, CloudFront; details open; nothing left the page)");
+  console.log("OK (consoles: costs, stacks and DNS, IAM roles, Lambda with runs and Firehose, CloudFront, Activity, Models waiting for its roles, Feedback; details open; nothing left the page)");
   await br.close(); srv.close();
 })().catch((e) => { console.error("FAIL", e.message); process.exit(1); });

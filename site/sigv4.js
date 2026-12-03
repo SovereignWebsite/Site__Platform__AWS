@@ -34,6 +34,13 @@
     }).map(function (kv) { return kv[0] + "=" + kv[1]; }).join("&");
   }
 
+  // The canonical URI: S3 encodes each path segment once; every other service encodes the path as sent, so a segment
+  // already percent-encoded on the wire (a Bedrock model id with ":" sent as %3A) is encoded again (%253A).
+  // A segment with no "%" comes out the same either way.
+  function canonicalPath(pathname, service) {
+    return pathname.split("/").map(function (s) { return service === "s3" ? uriEncode(decodeURIComponent(s)) : uriEncode(s); }).join("/") || "/";
+  }
+
   // req: { method, url, headers: {}, body: string }; creds: { accessKeyId, secretAccessKey, sessionToken }
   // Returns the headers to send (including Authorization). amzDate is for tests only.
   function sign(req, creds, region, service, amzDate) {
@@ -52,7 +59,7 @@
       names = Object.keys(headers).sort();
       var canonHeaders = names.map(function (n) { return n + ":" + headers[n].replace(/\s+/g, " ") + "\n"; }).join("");
       signed = names.join(";");
-      var path = u.pathname.split("/").map(function (s) { return uriEncode(decodeURIComponent(s)); }).join("/") || "/";
+      var path = canonicalPath(u.pathname, service);
       var canon = [req.method, path, canonicalQuery(u.search), canonHeaders, signed, bodyHash].join("\n");
       return sha256(canon);
     }).then(function (canonHash) {
@@ -72,5 +79,5 @@
     });
   }
 
-  root.SigV4 = { sign: sign };
+  root.SigV4 = { sign: sign, canonicalPath: canonicalPath };
 })(typeof window !== "undefined" ? window : globalThis);
