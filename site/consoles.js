@@ -12,8 +12,8 @@
   var TWIN = !!(window.AwsTransport && AwsTransport.isTwin());
   var REGIONS = ["eu-west-2", "eu-west-1", "us-east-1", "us-east-2", "us-west-2", "eu-central-1", "ap-southeast-2"];
   // Which services answer a browser on live AWS, as far as checked (CORS). The rest work in the twin only for now.
-  var LIVE = { ce: true, budgets: true, cloudformation: true, iam: true, route53: false, lambda: false, firehose: false, logs: false, cloudfront: false, cloudtrail: false, bedrock: false };
-  var NAMES = { route53: "Route 53", lambda: "Lambda", firehose: "Firehose", logs: "CloudWatch Logs", cloudfront: "CloudFront", cloudtrail: "CloudTrail", bedrock: "Bedrock" };
+  var LIVE = { ce: true, budgets: true, cloudformation: true, iam: true, route53: false, lambda: false, firehose: false, logs: false, cloudfront: false, cloudtrail: false, bedrock: false, "bedrock-agentcore": false };
+  var NAMES = { route53: "Route 53", lambda: "Lambda", firehose: "Firehose", logs: "CloudWatch Logs", cloudfront: "CloudFront", cloudtrail: "CloudTrail", bedrock: "Bedrock", "bedrock-agentcore": "AgentCore" };
   // The browser check (Dinis, 28 Nov 2026: "set up the CORS check for the twin-only services"): one read call per
   // service with the read role. A service that answers at all (even "access denied") allows this site from a browser;
   // one the browser blocks fails with a TypeError and no answer. A service seen to answer is read live in this
@@ -572,11 +572,21 @@
       chat.messages.push({ role: "user", text: text }); turn("user", text); input.value = "";
       send.disabled = true; P.say(st, "Asking " + o.name + "...");
       // A change role is held only for a plan step (design 12): each message is one, under its own session name.
-      BedrockApi(sender(acct, "models-run", { plan: Roles.newPlanId(), step: 1 })).converse(region, o.id, { messages: chat.messages, system: chat.system || undefined, maxTokens: n }).then(function (r) {
+      // ConverseStream when the model streams and this browser reads a reply as it arrives: the text shows as it is
+      // written. Otherwise Converse. Either way one message is one plan step under its own session name.
+      var api = BedrockApi(sender(acct, "models-run", { plan: Roles.newPlanId(), step: 1, values: { model: o.id } })), live = null;
+      var q = { messages: chat.messages, system: chat.system || undefined, maxTokens: n };
+      if (o.streaming && typeof ReadableStream === "function" && window.AwsEventStream) q.onText = function (soFar) {
+        if (!live) { turn("assistant", ""); live = log.lastChild.querySelector(".chat-text"); }
+        live.textContent = soFar;
+      };
+      (q.onText ? api.converseStream(region, o.id, q) : api.converse(region, o.id, q)).then(function (r) {
         chat.messages.push({ message: r.message }); tot.input += r.usage.input; tot.output += r.usage.output;
-        turn("assistant", r.text || "(no text in the reply)", "Stopped: " + (r.stopReason || "unknown") + ". Tokens in " + r.usage.input + ", out " + r.usage.output + ". " + r.latencyMs + " ms.");
+        if (live) log.removeChild(live.parentNode);
+        turn("assistant", r.text || "(no text in the reply)", (r.streamed ? "Streamed. " : "") + "Stopped: " + (r.stopReason || "unknown") + ". Tokens in " + r.usage.input + ", out " + r.usage.output + ". " + r.latencyMs + " ms.");
         P.say(st, (TWIN ? "Twin reply. " : "") + "This conversation so far: " + tot.input + " tokens in, " + tot.output + " out." + (r.stopReason === "max_tokens" ? " The reply hit the token limit you set." : ""), "ok");
       }, function (e) {
+        if (live) log.removeChild(live.parentNode); // a reply cut off mid-stream is not kept
         chat.messages.pop(); log.removeChild(log.lastChild); input.value = text; // the turn did not happen: put it back
         var m = (e && e.message) || String(e);
         var hint = /AccessDenied/.test(m) ? " Either the role may not run this model, or the account has not used this model before (a third-party model's first call starts its AWS Marketplace subscription: make it once in the AWS console)." :
@@ -595,6 +605,57 @@
     card.appendChild(note("Nothing is kept: the conversation lives in this page until you clear it or leave. What you type goes to AWS Bedrock in this account."));
     return card;
   }
+  // ---- Agents: an agent in Amazon Bedrock AgentCore Runtime that browses sites. Dinis Cruz, 3 Dec 2026: "leverage AWS
+  // agents ability to browse sites". The page sends one task (InvokeAgentRuntime, signed) with agents-run, a change
+  // role held for one run (a plan step), and shows the agent's steps and screenshots as they stream in. The design and
+  // the agent's contract: docs/models/02-agentcore.md. The page never fetches the site: the agent's browser does, in AWS.
+  var RUNTIME_KEY = "sws-aws-agent-runtime", agent = { session: null, runtime: null };
+  function agentsCard(acct) {
+    var card = el("div", { class: "card agent-card" });
+    var saved = ""; try { saved = localStorage.getItem(RUNTIME_KEY) || ""; } catch (e) { saved = ""; }
+    var arn = el("input", { type: "text", spellcheck: "false", "aria-label": "Agent runtime ARN", placeholder: "arn:aws:bedrock-agentcore:us-east-1:<account>:runtime/<id>",
+      value: TWIN && window.AwsTwin ? AwsTwin.agentRuntime : saved });
+    var task = el("textarea", { rows: "3", placeholder: "What the agent should do, for example: find the opening hours", "aria-label": "Task for the agent" });
+    var url = el("input", { type: "url", placeholder: "https://", "aria-label": "Address the agent starts at" });
+    var steps = el("input", { type: "number", min: "1", max: "20", value: "6", "aria-label": "Most steps" });
+    var keep = el("input", { type: "checkbox" });
+    var go = el("button", { type: "button", text: TWIN ? "Run the agent (twin: no browser runs)" : "Run the agent: billed by AWS" });
+    var out = el("ul", { class: "agent-steps", "aria-live": "polite" }), answer = el("div", { class: "chat-text agent-answer" }), st = el("p", { class: "status", role: "status" });
+    function add(e) {
+      if (e.type === "status") out.appendChild(el("li", { class: "small", text: e.text }));
+      else if (e.type === "step") out.appendChild(el("li", {}, [el("strong", { text: e.action + " " }), el("span", { text: (e.note || "") + (e.url && (e.note || "").indexOf(e.url) < 0 ? " (" + e.url + ")" : "") })]));
+      else if (e.type === "screenshot") out.appendChild(el("li", {}, [el("img", { class: "agent-shot", src: "data:" + e.mime + ";base64," + e.data, alt: "Screenshot " + e.n + " of " + (e.url || "the page"), loading: "lazy" })]));
+      else if (e.type === "text") answer.textContent += e.text;
+      else if (e.type === "done") answer.textContent = e.answer;
+    }
+    go.onclick = function () {
+      var a = AgentCoreApi.parseArn(arn.value.trim());
+      if (!a) return P.say(st, "Give the agent runtime's ARN (from its deploy): arn:aws:bedrock-agentcore:<region>:<account>:runtime/<id>.", "bad");
+      if (!task.value.trim()) return P.say(st, "Write a task first.", "bad");
+      if (!/^https:\/\/[^\s/]+\.[^\s]+$/.test(url.value.trim())) return P.say(st, "Give an https address for the agent to start at.", "bad");
+      if (!TWIN) try { localStorage.setItem(RUNTIME_KEY, a.arn); } catch (e) { /* a convenience only */ }
+      if (agent.runtime !== a.arn || !keep.checked) agent.session = AgentCoreApi.newSessionId();
+      agent.runtime = a.arn;
+      out.textContent = ""; answer.textContent = ""; go.disabled = true; P.say(st, "The agent is working...");
+      // One run is one plan step: agents-run is held for it alone, its session policy naming this one runtime.
+      AgentCoreApi(sender(acct, "agents-run", { plan: Roles.newPlanId(), step: 1, values: { runtime: a.arn } }))
+        .invoke(a.arn, { task: task.value, url: url.value.trim(), maxSteps: Math.max(1, Math.min(20, parseInt(steps.value, 10) || 6)), sessionId: agent.session, onEvent: add })
+        .then(function (r) {
+          P.say(st, (TWIN ? "Twin run. " : "") + (r.stopped === "max_steps" ? "Stopped at the step limit. " : "Done. ") + r.events.filter(function (e) { return e.type === "step" || e.type === "screenshot"; }).length + " steps. Session " + r.sessionId + ".", "ok");
+        }, function (e) {
+          var m = (e && e.message) || String(e);
+          P.say(st, m + (/RuntimeClientError/.test(m) ? " The agent refused the task or failed: its logs are in CloudWatch, in the runtime's log group." : /ResourceNotFound/.test(m) ? " Check the runtime ARN and its region." : ""), "bad");
+        }).then(function () { go.disabled = false; });
+    };
+    card.appendChild(h3("Agents: browse a site"));
+    card.appendChild(note(TWIN ? "The twin's agent visits synthetic pages made from the address: no browser runs, no site is fetched, nothing is charged." :
+      "The agent runs in AgentCore Runtime in this account and drives AgentCore Browser to the address you give. AWS bills the runtime and the browser per second of use, and the model the agent calls per token. Prices: aws.amazon.com/bedrock/agentcore/pricing."));
+    card.appendChild(arn); card.appendChild(task); card.appendChild(url);
+    card.appendChild(el("div", { class: "row" }, [go, el("label", { text: "Most steps " }), steps, el("label", {}, [keep, document.createTextNode(" Continue the last session")])]));
+    card.appendChild(st); card.appendChild(out); card.appendChild(answer);
+    card.appendChild(note("Nothing is kept here but the runtime's ARN. The task and the address go to the agent in this account; what the agent reads on the site comes back to this page."));
+    return card;
+  }
   var models = frame("console-models", { regional: true, region: "us-east-1", button: "Read models", role: "read-models", tab: "models", show: function (f, acct, send, region, live) {
     if (!Roles.usable("read-models") || !Roles.usable("models-run")) {
       f.body.appendChild(el("div", { class: "card" }, [el("p", { text: "Not yet: Models needs two roles that are not in the role catalogue yet. See models (read-models) lists Bedrock's models and inference profiles; Run a model (models-run) runs one message at a time, billed by AWS per token. They are proposed to iam.aws.a for the next template; once Dinis applies it, this tab lists and chats." })]));
@@ -608,11 +669,14 @@
       var text = function (m) { return m.output.indexOf("TEXT") >= 0 && m.lifecycle !== "LEGACY"; };
       var options = ps.filter(function (p) { return p.status === "ACTIVE"; }).map(function (p) {
         var base = ms.filter(function (m) { return p.models.some(function (a) { return a.split("/").pop() === m.id; }); })[0];
-        return base && !text(base) ? null : { kind: "profile", id: p.id, name: p.name, provider: base ? base.provider : "" };
-      }).filter(Boolean).concat(ms.filter(function (m) { return text(m) && m.onDemand; }).map(function (m) { return { kind: "model", id: m.id, name: m.name, provider: m.provider }; }));
+        return base && !text(base) ? null : { kind: "profile", id: p.id, name: p.name, provider: base ? base.provider : "", streaming: !!(base && base.streaming) };
+      }).filter(Boolean).concat(ms.filter(function (m) { return text(m) && m.onDemand; }).map(function (m) { return { kind: "model", id: m.id, name: m.name, provider: m.provider, streaming: m.streaming }; }));
       if (needsTwin(["bedrock-runtime"])) twinOnly(f.body, ["bedrock-runtime"], f);
       else if (options.length) f.body.appendChild(chatCard(f, acct, region, options));
       else f.body.appendChild(note("No text model in " + region + " can be called on demand or through an inference profile."));
+      if (!Roles.usable("agents-run")) f.body.appendChild(note("Agents: not yet. Run an agent (agents-run) is proposed to iam.aws.a with the AgentCore design (docs/models/02-agentcore.md); the agent itself is a plan for Dinis to approve."));
+      else if (needsTwin(["bedrock-agentcore"])) twinOnly(f.body, ["bedrock-agentcore"], f);
+      else f.body.appendChild(agentsCard(acct));
       f.body.appendChild(h3("Models in " + region + " (" + ms.length + ")"));
       f.body.appendChild(ms.length ? table([{ h: "Provider", get: function (m) { return m.provider; } }, { h: "Model", get: function (m) { return m.name; } }, { h: "Id", get: function (m) { return m.id; } },
         { h: "In, out", get: function (m) { return m.input.join(" ").toLowerCase() + " to " + m.output.join(" ").toLowerCase(); } },

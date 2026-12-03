@@ -30,7 +30,7 @@ Dinis Cruz, 3 Dec 2026: "I would like to be able to invoke AWS LLMs from the bro
 - Side effects:
   - Each call is billed by AWS per token in and out, and the whole conversation is sent again each time.
   - What the owner types goes to Bedrock in this account.
-- Actions: `bedrock:InvokeModel`. The Converse API reference names it. Add `bedrock:InvokeModelWithResponseStream` only when the page streams.
+- Actions: `bedrock:InvokeModel` (Converse) and `bedrock:InvokeModelWithResponseStream` (ConverseStream: the chat streams since 3 Dec, 02-agentcore.md). Each API reference names its action.
 - Resources:
   - `arn:aws:bedrock:*::foundation-model/*`
   - `arn:aws:bedrock:*:<account>:inference-profile/*`
