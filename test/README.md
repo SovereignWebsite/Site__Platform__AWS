@@ -18,6 +18,7 @@ Run from the repository root (Node 22; the end-to-end test needs Playwright and 
     node test/twin/v3-roles.test.mjs
     node test/no-cookies.test.mjs
     node test/wallet.e2e.cjs
+    node test/models.e2e.cjs
 
 - `plan`, `sigv4`, `zip`, `highlight`, `mask`: the pure modules (sigv4 against AWS's published vectors; zip against Python-made zips read only by byte ranges).
 - `page.e2e.cjs`: the whole page in Chromium with Google, STS, IAM, CloudFormation, Cloud Control and S3 stubbed. The stubs copy what real AWS did (a list of one read back as the bare value; condition keys reordered; a bucket change refused outside its region).
@@ -34,3 +35,8 @@ Run from the repository root (Node 22; the end-to-end test needs Playwright and 
 - `api/firehose-secrets.test.mjs`: FirehoseApi drops a destination's credentials at parse (Splunk HEC token, HTTP endpoint attribute values, a Url's query string), keeping only "set" or "not set" (security.aws.a c3b001f).
 - `api/redact.test.mjs`: site/api/redact.js, send.aws.a's redaction rules (secret-like keys and values dropped at parse, URL query strings removed), required by security.aws.a for tag values (e5a81d4) before any tag read is shown or stored.
 - `feedback-lane.test.mjs`: the Feedback tab's lane: sealed to the recipient (opened here with its key), signed by the browser's key, one POST of { append_token, payload } with credentials omitted; a recipient whose fingerprint does not match is refused before sending; feedback.c's real settings; the CSP allows the one lane path, never the bare host. Node only.
+- `api/eventstream.test.mjs`: site/api/eventstream.js, AWS's event stream encoding: the complete message AWS publishes in the Amazon Transcribe guide decodes with both CRCs checked, at every split; a changed byte, a wrong length or a cut-off stream is refused; the twin's separately written encoder meets it on the wire.
+- `api/bedrock-api.test.mjs` also covers ConverseStream: the same reply as Converse, arriving piece by piece; usage and stop reason from the stream's last events; an exception mid-stream fails the call; InvokeModelWithResponseStream for the read role refused.
+- `api/agentcore-api.test.mjs`: site/api/agentcore-api.js over the twin's InvokeAgentRuntime: AWS's request (host, encoded ARN, signing name, session id of 33 to 256 characters), the agent's events streamed in order over time, the JSON reply, AWS's errors (404, 400, 424, 403), agent events checked (unknown types and non-image screenshots dropped), the proposed agents-run role narrowed by a session policy to one runtime; nothing invented in Event history.
+- `twin/agentcore.test.mjs`: the twin's AgentCore and Bedrock streaming on the wire: one `data:` JSON line per event, the same input giving the same steps, screenshots as plain SVG with text escaped, no request leaving the page; ConverseStream for the proposed models-run role and its session policy.
+- `models.e2e.cjs`: the Models tab in Chromium with the three proposed roles added to the catalogue as served (the catalogue file is not edited): a chat reply streamed onto the page, an agent run with steps and screenshots as they arrive, one plan step per run with its session policy, phone width.

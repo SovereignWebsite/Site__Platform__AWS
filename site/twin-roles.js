@@ -24,7 +24,13 @@
     "read-metrics": ["cloudwatch:DescribeAlarms", "cloudwatch:GetMetricData"],
     "dns-edit-records": ["route53:ChangeResourceRecordSets", "route53:GetChange", "route53:ListResourceRecordSets"],
     "dns-create-zone": ["route53:CreateHostedZone", "route53:GetChange"],
-    "s3-set-cors": ["cloudformation:GetResource", "cloudformation:GetResourceRequestStatus", "cloudformation:UpdateResource", "s3:GetAccelerateConfiguration", "s3:GetAnalyticsConfiguration", "s3:GetBucket*", "s3:GetEncryptionConfiguration", "s3:GetIntelligentTieringConfiguration", "s3:GetInventoryConfiguration", "s3:GetLifecycleConfiguration", "s3:GetMetricsConfiguration", "s3:GetReplicationConfiguration", "s3:ListBucket", "s3:ListTagsForResource", "s3:PutBucketCORS"]
+    "s3-set-cors": ["cloudformation:GetResource", "cloudformation:GetResourceRequestStatus", "cloudformation:UpdateResource", "s3:GetAccelerateConfiguration", "s3:GetAnalyticsConfiguration", "s3:GetBucket*", "s3:GetEncryptionConfiguration", "s3:GetIntelligentTieringConfiguration", "s3:GetInventoryConfiguration", "s3:GetLifecycleConfiguration", "s3:GetMetricsConfiguration", "s3:GetReplicationConfiguration", "s3:ListBucket", "s3:ListTagsForResource", "s3:PutBucketCORS"],
+    // Proposed, not in iam.aws.a's platform.json yet (docs/models/01-roles.md, 02-agentcore.md): modelled so the Models
+    // tab can be tried on the twin before the catalogue has them. The page holds them only once the catalogue does.
+    // Kept last, so the index in a twin key (ASIATWINV3<nn>) of every role above does not move.
+    "read-models": ["bedrock:GetFoundationModel", "bedrock:GetInferenceProfile", "bedrock:ListFoundationModels", "bedrock:ListInferenceProfiles"],
+    "models-run": ["bedrock:InvokeModel", "bedrock:InvokeModelWithResponseStream"],
+    "agents-run": ["bedrock-agentcore:InvokeAgentRuntime"]
   };
   var PREFIX = "sws-aws-platform-", EDITION = "v3.1";
   try { var q = new URLSearchParams(root.location.search).get("roles"); if (q === "v2.2" || q === "both" || q === "v3.1") EDITION = q; } catch (e) { /* none */ }
@@ -87,6 +93,19 @@
       if (/^\/distribution\/[^/]+/.test(cp)) return { action: "cloudfront:GetDistribution", resource: "*" };
       if (/^\/function/.test(cp)) return { action: "cloudfront:ListFunctions", resource: "*" };
       return { action: "cloudfront:" + method, resource: "*" };
+    }
+    // Bedrock and AgentCore (REST JSON): the action and resource IAM evaluates, per the Service Authorization Reference.
+    if (/^bedrock\./.test(host)) return { action: u.pathname === "/inference-profiles" ? "bedrock:ListInferenceProfiles" : u.pathname === "/foundation-models" ? "bedrock:ListFoundationModels" : "bedrock:" + method, resource: "*" };
+    if (/^bedrock-runtime\./.test(host)) {
+      var bm = /^\/model\/([^/]+)\/(converse|converse-stream)$/.exec(u.pathname), br = host.split(".")[1], acc = (root.AwsTwin && root.AwsTwin.account) || "*";
+      if (!bm) return { action: "bedrock:" + method, resource: "*" };
+      var mid = decodeURIComponent(bm[1]);
+      return { action: bm[2] === "converse" ? "bedrock:InvokeModel" : "bedrock:InvokeModelWithResponseStream",
+        resource: /^(eu|us|apac|global)\./.test(mid) ? "arn:aws:bedrock:" + br + ":" + acc + ":inference-profile/" + mid : "arn:aws:bedrock:" + br + "::foundation-model/" + mid };
+    }
+    if (/^bedrock-agentcore\./.test(host)) {
+      var am = /^\/runtimes\/([^/]+)\/invocations\/?$/.exec(u.pathname);
+      return { action: am ? "bedrock-agentcore:InvokeAgentRuntime" : "bedrock-agentcore:" + method, resource: am ? decodeURIComponent(am[1]) : "*" };
     }
     if (/^lambda\./.test(host)) return { action: /\/configuration\/?$/.test(u.pathname) ? "lambda:GetFunctionConfiguration" : method === "GET" ? "lambda:ListFunctions" : "lambda:" + method, resource: "*" };
     if (target) {

@@ -8,7 +8,7 @@ import vm from "node:vm";
 
 const store = {};
 const ctx = {
-  TextEncoder, TextDecoder, Uint8Array, Uint32Array, DataView, ArrayBuffer, Blob, Response, Headers, URL, URLSearchParams,
+  TextEncoder, TextDecoder, ReadableStream, BigInt, Uint8Array, Uint32Array, DataView, ArrayBuffer, Blob, Response, Headers, URL, URLSearchParams,
   CompressionStream, DecompressionStream, Promise, Error, TypeError, JSON, Date, Math, Number, String, RegExp, Object, Array,
   setTimeout, crypto: globalThis.crypto, console, btoa,
   location: { search: "?twin", origin: "https://example.test" },
@@ -17,7 +17,7 @@ const ctx = {
 };
 ctx.window = ctx; ctx.globalThis = ctx;
 vm.createContext(ctx);
-for (const f of ["sigv4.js", "twin.js", "transport.js", "api/all.js", "api/bedrock-api.js", "api/cloudtrail-api.js"])
+for (const f of ["sigv4.js", "twin.js", "transport.js", "api/all.js", "api/eventstream.js", "api/bedrock-api.js", "api/cloudtrail-api.js"])
   vm.runInContext(readFileSync(new URL("../../site/" + f, import.meta.url), "utf8"), ctx, { filename: f });
 const { BedrockApi, CloudTrailApi, AwsTwin } = ctx;
 let failures = 0, passed = 0;
@@ -63,6 +63,22 @@ await rejects(change.converse("not-a-region", "twin.echo-small-v1", { messages: 
 const unsigned = await ctx.AwsTransport.fetch("https://bedrock." + R + ".amazonaws.com/foundation-models", { method: "GET", headers: {} });
 ok(unsigned.status === 403, "unsigned refused");
 
+// ConverseStream: the same reply, arriving in pieces as AWS's event stream (decoded by site/api/eventstream.js)
+const pieces = [];
+const s1 = await change.converseStream(R, "twin.echo-small-v1", { system: "Be brief.", messages: [{ role: "user", text: "hello there twin" }], maxTokens: 400, onText: (soFar, p) => pieces.push([soFar, p]) });
+ok(s1.streamed && s1.text === r1.text, "the streamed reply is the reply Converse gives");
+ok(pieces.length > 3 && pieces.at(-1)[0] === s1.text && pieces.every((p, i) => i === 0 || p[0].length > pieces[i - 1][0].length), "the text grows piece by piece: " + pieces.length + " pieces");
+ok(s1.stopReason === "end_turn" && s1.usage.input === 5 && s1.usage.output === r1.usage.output && s1.latencyMs > 0, "usage and stop from messageStop and metadata");
+ok(s1.message.role === "assistant" && s1.message.content[0].text === s1.text, "the message to append");
+const s2 = await change.converseStream(R, "eu.twin.echo-large-v1", { messages: [{ role: "user", text: "one" }], maxTokens: 4 });
+ok(s2.stopReason === "max_tokens" && s2.usage.output === 4 && s2.text.split(" ").length === 4, "maxTokens stops a stream");
+await rejects(change.converseStream(R, "twin.echo-small-v1", { messages: [{ role: "user", text: "please twin:stream-error now" }] }), (e) => e.code === "ModelStreamErrorException" && /on purpose/.test(e.message), "an exception mid-stream fails the call");
+await rejects(change.converseStream(R, "twin.echo-legacy-v0", { messages: [{ role: "user", text: "x" }] }), (e) => e.code === "ValidationException" && /streaming/.test(e.message), "a model without streaming refused");
+await rejects(read.converseStream(R, "twin.echo-small-v1", { messages: [{ role: "user", text: "x" }] }), (e) => e.code === "AccessDeniedException" && /InvokeModelWithResponseStream/.test(e.message), "the read role may not stream a model");
+const recS = []; await BedrockApi((req) => { recS.push(req); return Promise.resolve(new Response(new Uint8Array(0), { status: 200 })); }).converseStream("us-east-1", "vendor.model-v1:0", { messages: [{ role: "user", text: "q" }] });
+ok(recS[0].url === "https://bedrock-runtime.us-east-1.amazonaws.com/model/vendor.model-v1%3A0/converse-stream" && recS[0].service === "bedrock", "converse-stream request: " + recS[0].url);
+await rejects(BedrockApi(() => Promise.resolve(new Response(new Uint8Array([0, 0, 0, 40, 0, 0]), { status: 200 }))).converseStream("us-east-1", "m.x", { messages: [{ role: "user", text: "q" }] }), (e) => /left over/.test(e.message), "a stream cut inside a message fails");
+
 // request shapes, over a recording send
 const seen = [];
 const rec = BedrockApi((req) => { seen.push(req); return Promise.resolve(new Response(JSON.stringify({ output: { message: { role: "assistant", content: [{ text: "hi" }] } }, stopReason: "end_turn", usage: {} }), { status: 200 })); });
@@ -78,7 +94,7 @@ await rejects(err.models("us-east-1"), (e) => e.code === "ThrottlingException" &
 // CloudTrail notes what the site did
 const trail = await CloudTrailApi(sendAs(await assume("sws-aws-platform-read"))).events(R, { attribute: { key: "EventSource", value: "bedrock.amazonaws.com" }, max: 50 });
 const names = trail.items.map((e) => e.name);
-ok(names.includes("Converse") && names.includes("ListFoundationModels") && names.includes("ListInferenceProfiles"), "noted in the trail: " + [...new Set(names)].join(", "));
+ok(names.includes("Converse") && names.includes("ConverseStream") && names.includes("ListFoundationModels") && names.includes("ListInferenceProfiles"), "noted in the trail: " + [...new Set(names)].join(", "));
 ok(trail.items.some((e) => e.name === "Converse" && e.role === "sws-aws-platform-change"), "Converse noted with the change role");
 
 console.log(failures ? failures + " failed, " + passed + " passed" : "OK (bedrock api: " + passed + " checks)");

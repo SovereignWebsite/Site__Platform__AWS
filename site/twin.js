@@ -1814,10 +1814,13 @@
     var target = hdr(init, "x-amz-target");
     if (svc === "s3" || /\.s3\./.test("." + host)) return; // data events: not returned by LookupEvents
     if (svc === "cloudtrail") return;                       // reading the trail is not noted, so the view does not fill itself
+    // AgentCore: whether InvokeAgentRuntime reaches Event history is asked of cloudtrail.aws.a (not yet answered), so
+    // the twin notes nothing rather than guess.
+    if (svc === "bedrock-agentcore") return;
     if (svc === "bedrock" || svc === "bedrock-runtime") {
       var bp = new URL(url).pathname;
-      name = bp === "/foundation-models" ? "ListFoundationModels" : bp === "/inference-profiles" ? "ListInferenceProfiles" : /\/converse$/.test(bp) ? "Converse" : null;
-      if (name === "Converse") params = { modelId: decodeURIComponent(bp.split("/")[2]) };
+      name = bp === "/foundation-models" ? "ListFoundationModels" : bp === "/inference-profiles" ? "ListInferenceProfiles" : /\/converse$/.test(bp) ? "Converse" : /\/converse-stream$/.test(bp) ? "ConverseStream" : null;
+      if (name === "Converse" || name === "ConverseStream") params = { modelId: decodeURIComponent(bp.split("/")[2]) };
       svc = "bedrock";
     } else if (target) name = target.split(".").pop();
     else if (body && /Action=/.test(body)) { var q = new URLSearchParams(body); name = q.get("Action"); if (q.get("RoleArn")) params = { roleArn: q.get("RoleArn") }; if (q.get("RoleName")) params = { roleName: q.get("RoleName") }; if (q.get("StackName")) params = { stackName: q.get("StackName") }; }
@@ -1879,23 +1882,22 @@
     }
     return brErr("UnknownOperationException", "The twin answers two Bedrock reads only: ListFoundationModels and ListInferenceProfiles. Twin mode never calls real AWS.", 404);
   }
-  function bedrockRuntime(url, init, region, body) {
-    if (!signed(init)) return brErr("UnrecognizedClientException", "The security token included in the request is invalid.", 403);
-    var u = new URL(url), m = /^\/model\/([^/]+)\/converse$/.exec(u.pathname);
-    if ((init.method || "GET").toUpperCase() !== "POST" || !m) return brErr("UnknownOperationException", "The twin answers one Bedrock runtime call only: Converse. Twin mode never calls real AWS.", 404);
-    if (!/Credential=ASIATWINCHANGE/.test(hdr(init, "authorization") || "") && !(v3Of(init) && v3Of(init).id)) return brErr("AccessDeniedException", "User: the read role is not authorized to perform: bedrock:InvokeModel (the twin, as IAM would answer).", 403);
+  // Converse and ConverseStream share one synthetic reply: { error: Response } or { words, stop, usage, latency }.
+  function brReply(m, init, region, body) {
+    if (!/Credential=ASIATWINCHANGE/.test(hdr(init, "authorization") || "") && !(v3Of(init) && v3Of(init).id)) return { error: brErr("AccessDeniedException", "User: the read role is not authorized to perform: bedrock:" + (m[2] === "converse-stream" ? "InvokeModelWithResponseStream" : "InvokeModel") + " (the twin, as IAM would answer).", 403) };
     var id = decodeURIComponent(m[1]), base = id.replace(/^(eu|us)\./, "");
     var mod = BR_MODELS.filter(function (x) { return x.modelId === base; })[0];
-    if (!mod || (id !== base && mod.inferenceTypesSupported.indexOf("INFERENCE_PROFILE") < 0)) return brErr("ValidationException", "The provided model identifier is invalid.", 400);
-    if (id === base && mod.inferenceTypesSupported.indexOf("ON_DEMAND") < 0) return brErr("ValidationException", "Invocation of model ID " + id + " with on-demand throughput isn't supported. Retry your request with the ID or ARN of an inference profile that contains this model.", 400);
-    if (mod.outputModalities.indexOf("TEXT") < 0) return brErr("ValidationException", "This model doesn't support the Converse API.", 400);
-    var q; try { q = JSON.parse(body || "{}"); } catch (e) { return brErr("ValidationException", "Malformed input request, please reformat your input and try again.", 400); }
+    if (!mod || (id !== base && mod.inferenceTypesSupported.indexOf("INFERENCE_PROFILE") < 0)) return { error: brErr("ValidationException", "The provided model identifier is invalid.", 400) };
+    if (id === base && mod.inferenceTypesSupported.indexOf("ON_DEMAND") < 0) return { error: brErr("ValidationException", "Invocation of model ID " + id + " with on-demand throughput isn't supported. Retry your request with the ID or ARN of an inference profile that contains this model.", 400) };
+    if (mod.outputModalities.indexOf("TEXT") < 0) return { error: brErr("ValidationException", "This model doesn't support the Converse API.", 400) };
+    if (m[2] === "converse-stream" && !mod.responseStreamingSupported) return { error: brErr("ValidationException", "The model is unsupported for streaming.", 400) };
+    var q; try { q = JSON.parse(body || "{}"); } catch (e) { return { error: brErr("ValidationException", "Malformed input request, please reformat your input and try again.", 400) }; }
     var msgs = q.messages || [];
-    if (!msgs.length || msgs[0].role !== "user") return brErr("ValidationException", "A conversation must start with a user message. Try again with a conversation that starts with a user message.", 400);
-    for (var i = 1; i < msgs.length; i++) if (msgs[i].role === msgs[i - 1].role) return brErr("ValidationException", "A conversation must alternate between user and assistant roles. Make sure the conversation alternates between user and assistant roles and try again.", 400);
-    if (msgs[msgs.length - 1].role !== "user") return brErr("ValidationException", "A conversation must end with a user message.", 400);
+    if (!msgs.length || msgs[0].role !== "user") return { error: brErr("ValidationException", "A conversation must start with a user message. Try again with a conversation that starts with a user message.", 400) };
+    for (var i = 1; i < msgs.length; i++) if (msgs[i].role === msgs[i - 1].role) return { error: brErr("ValidationException", "A conversation must alternate between user and assistant roles. Make sure the conversation alternates between user and assistant roles and try again.", 400) };
+    if (msgs[msgs.length - 1].role !== "user") return { error: brErr("ValidationException", "A conversation must end with a user message.", 400) };
     var ic = q.inferenceConfig || {}, maxT = ic.maxTokens === undefined ? 512 : +ic.maxTokens;
-    if (!(maxT >= 1)) return brErr("ValidationException", "1 validation error detected: Value at 'inferenceConfig.maxTokens' failed to satisfy constraint: Member must have value greater than or equal to 1", 400);
+    if (!(maxT >= 1)) return { error: brErr("ValidationException", "1 validation error detected: Value at 'inferenceConfig.maxTokens' failed to satisfy constraint: Member must have value greater than or equal to 1", 400) };
     var words = function (t) { return String(t || "").split(/\s+/).filter(Boolean); };
     var textOf = function (mm) { return (mm.content || []).map(function (c) { return c.text || ""; }).join(" "); };
     var inTok = msgs.reduce(function (n, mm) { return n + words(textOf(mm)).length; }, 0) + (q.system || []).reduce(function (n, s) { return n + words(s.text).length; }, 0);
@@ -1903,8 +1905,117 @@
     var out = ("Twin reply (synthetic: no model ran, nothing was charged). " + mod.modelName + " in " + region + " read " + msgs.length + " message" + (msgs.length === 1 ? "" : "s") +
       (q.system && q.system.length ? " and a system prompt" : "") + ". Your last message had " + last.length + " words: \"" + last.slice(0, 24).join(" ") + (last.length > 24 ? " ..." : "") + "\"").split(" ");
     var stop = "end_turn"; if (out.length > maxT) { out = out.slice(0, maxT); stop = "max_tokens"; }
-    return brOk({ output: { message: { role: "assistant", content: [{ text: out.join(" ") }] } }, stopReason: stop,
-      usage: { inputTokens: inTok, outputTokens: out.length, totalTokens: inTok + out.length }, metrics: { latencyMs: 180 + Math.round(lag() * 400) } });
+    return { words: out, stop: stop, usage: { inputTokens: inTok, outputTokens: out.length, totalTokens: inTok + out.length }, latency: 180 + Math.round(lag() * 400),
+      // A synthetic trigger for the mid-stream error path: a last message containing "twin:stream-error".
+      failMidway: /twin:stream-error/.test(last.join(" ")) };
+  }
+  // AWS's event stream encoding, written here independently of site/api/eventstream.js (which reads it), so the
+  // two meet only on the wire: prelude (total length, headers length), prelude CRC32, string headers (type 7),
+  // payload, message CRC32. Source: Amazon Transcribe Developer Guide, "Event stream encoding".
+  var CRC_T = (function () { var t = [], c; for (var n = 0; n < 256; n++) { c = n; for (var k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+  function crc(b, n) { var c = 0xffffffff; for (var i = 0; i < n; i++) c = CRC_T[(c ^ b[i]) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; }
+  function esMessage(heads, payload) {
+    var enc = new TextEncoder(), hs = [], hl = 0;
+    Object.keys(heads).forEach(function (k) { var nb = enc.encode(k), vb = enc.encode(heads[k]); hs.push([nb, vb]); hl += 1 + nb.length + 1 + 2 + vb.length; });
+    var pb = typeof payload === "string" ? enc.encode(payload) : payload, total = 12 + hl + pb.length + 4, b = new Uint8Array(total), dv = new DataView(b.buffer), i = 12;
+    dv.setUint32(0, total); dv.setUint32(4, hl); dv.setUint32(8, crc(b, 8));
+    hs.forEach(function (h) { b[i++] = h[0].length; b.set(h[0], i); i += h[0].length; b[i++] = 7; dv.setUint16(i, h[1].length); i += 2; b.set(h[1], i); i += h[1].length; });
+    b.set(pb, i); dv.setUint32(total - 4, crc(b, total - 4));
+    return b;
+  }
+  // A Response whose body arrives in pieces, gap ms apart (a ReadableStream: the page reads it as it comes).
+  function trickle(pieces, gap, headers, status) {
+    var i = 0, gone = false;
+    var stream = new ReadableStream({ pull: function (ctl) {
+      return new Promise(function (res) { setTimeout(function () {
+        if (!gone) { if (i < pieces.length) ctl.enqueue(pieces[i++]); else { gone = true; ctl.close(); } }
+        res(); }, i ? gap : 0); });
+    }, cancel: function () { gone = true; } });
+    return new Response(stream, { status: status || 200, headers: headers });
+  }
+  function bedrockRuntime(url, init, region, body) {
+    if (!signed(init)) return brErr("UnrecognizedClientException", "The security token included in the request is invalid.", 403);
+    var u = new URL(url), m = /^\/model\/([^/]+)\/(converse|converse-stream)$/.exec(u.pathname);
+    if ((init.method || "GET").toUpperCase() !== "POST" || !m) return brErr("UnknownOperationException", "The twin answers two Bedrock runtime calls only: Converse and ConverseStream. Twin mode never calls real AWS.", 404);
+    var r = brReply(m, init, region, body);
+    if (r.error) return r.error;
+    if (m[2] === "converse") return brOk({ output: { message: { role: "assistant", content: [{ text: r.words.join(" ") }] } }, stopReason: r.stop, usage: r.usage, metrics: { latencyMs: r.latency } });
+    // ConverseStream: the events AWS's API reference lists, in its order, a few words per contentBlockDelta.
+    var ev = function (type, o) { return esMessage({ ":event-type": type, ":content-type": "application/json", ":message-type": "event" }, JSON.stringify(o)); };
+    var pieces = [ev("messageStart", { role: "assistant" })];
+    for (var k = 0; k < r.words.length; k += 3) {
+      if (r.failMidway && k >= 6) { pieces.push(esMessage({ ":exception-type": "modelStreamErrorException", ":content-type": "application/json", ":message-type": "exception" }, JSON.stringify({ message: "The twin stopped this stream on purpose (twin:stream-error)." }))); break; }
+      pieces.push(ev("contentBlockDelta", { contentBlockIndex: 0, delta: { text: (k ? " " : "") + r.words.slice(k, k + 3).join(" ") } }));
+    }
+    if (!r.failMidway) pieces.push(ev("contentBlockStop", { contentBlockIndex: 0 }), ev("messageStop", { stopReason: r.stop }), ev("metadata", { usage: r.usage, metrics: { latencyMs: r.latency } }));
+    return trickle(pieces, 15, { "content-type": "application/vnd.amazon.eventstream" });
+  }
+
+  // ---- AgentCore Runtime (3 Dec 2026, docs/models/02-agentcore.md): InvokeAgentRuntime on
+  // bedrock-agentcore.<region>.amazonaws.com, POST /runtimes/<runtime ARN, encoded>/invocations, signed for the service
+  // "bedrock-agentcore". The twin has one agent, in us-east-1 only, that "browses" synthetic pages made from the URL:
+  // no real site is fetched, no browser runs, nothing is charged. The agent's contract (input { task, url, maxSteps },
+  // its server-sent events) is ours, written in 02-agentcore.md; the envelope (path, headers, errors) is AWS's.
+  var AC_RUNTIME = "arn:aws:bedrock-agentcore:us-east-1:" + ACCOUNT + ":runtime/twin_web_agent-Tw1nW3bAg3", AC_SESSIONS = {};
+  function acErr(type, message, status) { return new Response(JSON.stringify({ message: message }), { status: status, headers: { "content-type": "application/json", "x-amzn-errortype": type } }); }
+  function acPage(url, path) {
+    var u = new URL(url), host = u.hostname, words = host.split(".").slice(0, -1).join(" ");
+    var p = path || u.pathname || "/", name = p === "/" ? "Home" : p.replace(/^\//, "").replace(/[-_/]+/g, " ");
+    return { url: "https://" + host + p, title: name.charAt(0).toUpperCase() + name.slice(1) + ": " + host + " (synthetic)",
+      heading: "A synthetic page standing in for " + words + (p === "/" ? "" : ", " + name),
+      text: "The twin made this page from the address alone. It did not fetch " + host + " and knows nothing about it.",
+      links: ["/about", "/pricing", "/contact", "/docs"] };
+  }
+  function acShot(page, n) {
+    var esc2 = function (t) { return String(t).replace(/[<>&"]/g, function (c) { return { "<": "&lt;", ">": "&gt;", "&": "&amp;", "\"": "&quot;" }[c]; }); };
+    var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="640" height="400" viewBox="0 0 640 400"><rect width="640" height="400" fill="#f4f4f0"/>' +
+      '<rect width="640" height="36" fill="#d8d8d0"/><text x="12" y="23" font-family="sans-serif" font-size="13" fill="#333">' + esc2(page.url) + '</text>' +
+      '<text x="24" y="90" font-family="sans-serif" font-size="22" fill="#222">' + esc2(page.heading) + '</text>' +
+      '<text x="24" y="130" font-family="sans-serif" font-size="13" fill="#444">' + esc2(page.text) + '</text>' +
+      page.links.map(function (l, i) { return '<text x="24" y="' + (180 + i * 26) + '" font-family="sans-serif" font-size="14" fill="#1a4f9c" text-decoration="underline">' + esc2(l.slice(1)) + '</text>'; }).join("") +
+      '<text x="24" y="380" font-family="sans-serif" font-size="12" fill="#a33">Twin screenshot ' + n + ': synthetic, no browser ran</text></svg>';
+    return btoa(unescape(encodeURIComponent(svg)));
+  }
+  function agentcore(url, init, region, body) {
+    if (!signed(init)) return acErr("AccessDeniedException", "Missing Authentication Token", 403);
+    var u = new URL(url), m = /^\/runtimes\/([^/]+)\/invocations\/?$/.exec(u.pathname);
+    if ((init.method || "GET").toUpperCase() !== "POST" || !m) return acErr("UnknownOperationException", "The twin answers one AgentCore call only: InvokeAgentRuntime. Twin mode never calls real AWS.", 404);
+    if (!/Credential=ASIATWINCHANGE/.test(hdr(init, "authorization") || "") && !(v3Of(init) && v3Of(init).id)) return acErr("AccessDeniedException", "User: the read role is not authorized to perform: bedrock-agentcore:InvokeAgentRuntime (the twin, as IAM would answer).", 403);
+    var id = decodeURIComponent(m[1]), acct = u.searchParams.get("accountId");
+    var arn = /^arn:/.test(id) ? id : acct ? "arn:aws:bedrock-agentcore:" + region + ":" + acct + ":runtime/" + id : null;
+    if (!arn) return acErr("ValidationException", "accountId is required when agentRuntimeArn is an agent id.", 400);
+    var q = u.searchParams.get("qualifier");
+    if (arn !== AC_RUNTIME || region !== "us-east-1") return acErr("ResourceNotFoundException", "No agent runtime " + arn + " in " + region + " (the twin has one, in us-east-1).", 404);
+    if (q && q !== "DEFAULT") return acErr("ResourceNotFoundException", "No endpoint " + q + " on this agent runtime (the twin has DEFAULT only).", 404);
+    var sid = hdr(init, "x-amzn-bedrock-agentcore-runtime-session-id");
+    if (sid !== null && (sid.length < 33 || sid.length > 256)) return acErr("ValidationException", "1 validation error detected: Value at 'runtimeSessionId' failed to satisfy constraint: Member must have length greater than or equal to 33", 400);
+    if (!sid) sid = "twin-session-" + pad(Object.keys(AC_SESSIONS).length + 1, 24);
+    // The agent's own checks: it answers 400 and AgentCore passes that on as RuntimeClientError (424), as AWS's
+    // HTTP contract says ("Your agent's container returned a 4xx or 5xx error").
+    var input; try { input = JSON.parse(body || ""); } catch (e) { input = null; }
+    var why = !input || typeof input !== "object" ? "the input is not a JSON object" : typeof input.task !== "string" || !input.task.trim() || input.task.length > 2000 ? "task must be a string of 1 to 2000 characters" :
+      typeof input.url !== "string" || !/^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)+(\/[^\s]*)?$/i.test(input.url) || /^https:\/\/(localhost|[\d.]+)(\/|$)/i.test(input.url) ? "url must be an https address with a public host name" :
+      input.maxSteps !== undefined && !(input.maxSteps >= 1 && input.maxSteps <= 20) ? "maxSteps must be from 1 to 20" : null;
+    if (why) return acErr("RuntimeClientError", "Received error (400) from runtime. The agent says: " + why + ".", 424);
+    var sess = AC_SESSIONS[sid] = AC_SESSIONS[sid] || { turns: 0 }; sess.turns++;
+    var max = input.maxSteps || 6, task = input.task.trim(), events = [], n = 0, page = acPage(input.url);
+    var step = function (action, pg, note) { n++; events.push({ type: "step", n: n, action: action, url: pg.url, title: pg.title, note: note }); };
+    events.push({ type: "status", text: "Twin agent (synthetic): no browser runs, no site is fetched, nothing is charged. Session turn " + sess.turns + "." });
+    step("navigate", page, "Opened " + page.url);
+    if (n < max) { n++; events.push({ type: "screenshot", n: n, url: page.url, mime: "image/svg+xml", data: acShot(page, n) }); }
+    if (n < max) step("read", page, "Read the heading: " + page.heading);
+    var want = page.links.filter(function (l) { return new RegExp("\\b" + l.slice(1), "i").test(task); })[0];
+    if (want && n < max) { page = acPage(input.url, want); step("click", page, "Followed the link \"" + want.slice(1) + "\""); if (n < max) { n++; events.push({ type: "screenshot", n: n, url: page.url, mime: "image/svg+xml", data: acShot(page, n) }); } }
+    var answer = "Twin answer (synthetic). The task was: \"" + task.slice(0, 160) + (task.length > 160 ? " ..." : "") + "\". I took " + n + " step" + (n === 1 ? "" : "s") + " on synthetic pages; the last was " + page.url + ", whose heading says \"" + page.heading + "\". A real agent would answer from the real site.";
+    if (n >= max) events.push({ type: "status", text: "Stopped at the step limit (" + max + ")." });
+    answer.split(/(?<=\. )/).forEach(function (t) { events.push({ type: "text", text: t }); });
+    events.push({ type: "done", answer: answer, steps: n, stopped: n >= max ? "max_steps" : "end", browserSeconds: 0 });
+    var heads = { "content-type": "text/event-stream", "x-amzn-bedrock-agentcore-runtime-session-id": sid };
+    if (/application\/json/.test(hdr(init, "accept") || "") && !/text\/event-stream/.test(hdr(init, "accept") || ""))
+      return new Response(JSON.stringify({ answer: answer, steps: events.filter(function (e) { return e.type === "step" || e.type === "screenshot"; }), stopped: events[events.length - 1].stopped }),
+        { status: 200, headers: { "content-type": "application/json", "x-amzn-bedrock-agentcore-runtime-session-id": sid } });
+    var enc = new TextEncoder();
+    return trickle(events.map(function (e) { return enc.encode("data: " + JSON.stringify(e) + "\n\n"); }), 40, heads);
   }
 
   function answer(url, init, host) {
@@ -1919,7 +2030,7 @@
     // A template v3.1 role may make only the calls its policy (and its session policy) allows, as IAM would answer.
     var refused = V3 ? V3.check(url, init, host, body) : null;
     if (refused) {
-      var jsonish = !!hdr(init, "x-amz-target") || /^lambda\./.test(host), bad = /^INVALID:/.test(refused);
+      var jsonish = !!hdr(init, "x-amz-target") || /^(lambda|bedrock|bedrock-runtime|bedrock-agentcore)\./.test(host), bad = /^INVALID:/.test(refused);
       refused = refused.replace(/^INVALID:/, "");
       return Promise.resolve(jsonish ? json({ __type: bad ? "UnrecognizedClientException" : "AccessDeniedException", message: refused }, 403)
         : /Action=/.test(body) ? xmlErr(bad ? "InvalidClientTokenId" : "AccessDenied", refused, 403)
@@ -1942,12 +2053,13 @@
       else if (/^cloudtrail\.[a-z0-9-]+\.amazonaws\.com$/.test(host)) p = cloudtrail((hdr(init, "x-amz-target") || "").split(".").pop(), body, init);
       else if (/^bedrock\.[a-z0-9-]+\.amazonaws\.com$/.test(host)) p = bedrock(url, init, host.split(".")[1]);
       else if (/^bedrock-runtime\.[a-z0-9-]+\.amazonaws\.com$/.test(host)) p = bedrockRuntime(url, init, host.split(".")[1], body);
+      else if (/^bedrock-agentcore\.[a-z0-9-]+\.amazonaws\.com$/.test(host)) p = agentcore(url, init, host.split(".")[1], body);
       else p = xmlErr("NotImplemented", "The twin does not answer " + host + " yet. Twin mode never calls real AWS.", 501);
     } catch (e) { p = xmlErr("InternalFailure", e.message, 500); }
     return Promise.resolve(p).then(function (r) { return new Promise(function (res) { setTimeout(function () { res(r); }, 60 + lag() * 120); }); });
   }
 
-  root.AwsTwin = { handle: handle, account: ACCOUNT, buckets: B, reset: function () { state = null; journal = []; streams = {}; clock.offset = 0; clock.frozen = null; },
+  root.AwsTwin = { handle: handle, account: ACCOUNT, buckets: B, agentRuntime: AC_RUNTIME, reset: function () { state = null; journal = []; streams = {}; clock.offset = 0; clock.frozen = null; },
     // The journal (design 02): a copy of every entry so far, and a fold of any list of entries into a world.
     journal: function () { build(); return JSON.parse(JSON.stringify(journal)); },
     // The twin's clock: now() (ISO), tick(ms) moves it on and emits what is due, pause() freezes it, resume() runs it
