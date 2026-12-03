@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; frame-src https://accounts.google.com/gsi/; connect-src 'self' https://accounts.google.com/gsi/ https://*.amazonaws.com; img-src 'self' data: blob:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; frame-src https://accounts.google.com/gsi/; connect-src 'self' https://accounts.google.com/gsi/ https://*.amazonaws.com https://dev.send.sgraph.ai/api/vault/append/write/f9jclgn6; img-src 'self' data: blob:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>AWS Platform Sovereign Website</title>
 <meta name="description" content="Run your AWS accounts from your own browser: sign in with Google, one-hour credentials, read-only by default, and every change a plan you approve. An unofficial site, not made or endorsed by Amazon Web Services.">
@@ -282,6 +282,7 @@ A sovereign website, made with the <a href="https://sovereignwebsite.org/">open 
 <script src="api/bedrock-api.js"></script>
 <script src="billing.js"></script>
 <script src="consoles.js"></script>
+<script src="api/feedback-lane.js"></script>
 <script src="feedback.js"></script>
 <script src="mask.js"></script>
 <script src="wallet.js"></script>

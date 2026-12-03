@@ -1,0 +1,13 @@
+{
+ "about": "Settings for the Feedback tab's lane (site/api/feedback-lane.js), from feedback.c@SovereignWebsite.dinis, 3 Dec 2026. The append token can only add a message: it cannot read, list or delete, so it is public on purpose (as on South Beacon). Only the recipient key below opens a message. The recipient is feedback.c's published bundle (SovereignWebsite/site__agent__feedback site/keys/feedback.c.json, ee57c96); the page refuses to send if the key's fingerprint is not this one.",
+ "agent": "feedback.c@SovereignWebsite.dinis",
+ "site": "aws-platform",
+ "endpoint": "https://dev.send.sgraph.ai",
+ "vault_id": "f9jclgn6",
+ "append_token": "7564c1cd18bf1a4445ee9223ccbc309db6e00f4adb433a31e4aa7eff93238ff5",
+ "recipient": {
+  "fingerprint": "sha256:b5b5c8df2bdb9c80",
+  "signing_fingerprint": "sha256:f74c50152f83b302",
+  "encrypt": "-----BEGIN PUBLIC KEY-----\nMIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEAqXb8u3lykgTGaH7Hj+cw\nfgS66WjdD8x25ze0c4rEQjb69p+WgH7XMV8DadzpaE6VaDhCGxLT1SWp5jJAs6eY\nAPsYmrYOK36vlGVFdJlSjq/5XWWhxNUWrkXicYVqClpq7S0IQqneZiD7w1idZkZT\nqqSeZwaOJhUaPa5P41EtKqvetVvcuWdE5aE5QAPvHzecKozJLuQGlxLn2J4DkbNe\nHgiUdczweIT0IN12HV+UYBh/gVGSSorOWflTIBWuOiE0KiOf1QrKMeiS148F5I9x\nkuC+2Npavh77LUUbJS5PmiMBlxuqChYr4hG5xEqv9KIVIup3pcq7FPewBqt7oFra\nMD7S/9toyhtxB+COf04LX7kCcPKB5Jmaf39w9e9h4BdVDftP01yFbYxp2JODKa7o\nLtKb2Ai4Fh/ApHztQjP1DQA5nhV1qyTMI7+Fmcb9/5ziixz2xuckm+im50n9/UkB\nPOPflSD2bwbUHC8jUjtmZGAtnJnd5brdut0rNuP31snwsVXD+qR5h57AcugfhGBC\nQSdXDi3ygA40/aRyWe66zzCT1OSYQevrrU2CWk8PTawX3MyFIclNsHssQ6tdbHKb\nkCMMB5Bh2AolKaF2HNeJ6QremzzNoMzF0f6NZYHBPYRdxqp0t6Z6tjxYrs0Z9M/D\nIDSUsclvjuk+bxq++RLmO/0CAwEAAQ==\n-----END PUBLIC KEY-----\n"
+ }
+}

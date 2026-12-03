@@ -1,10 +1,10 @@
 // Feedback: a lane from the site to the agents. Dinis Cruz, 28 Nov 2026: "add an feedback lane to this site ... a) a way
 // for me to give you (and the other agents) feedback directly from the site b) allow me to share with you non sensitive
 // data (like lambda deployments Ids and other data like cloudfront) so that you can understand exactly what we have".
-// Version 1 needs no server and no new host: the page writes the feedback and, if asked, a snapshot of chosen parts of the
-// account (read here with the read role, account ID masked by default), shows exactly what will be shared, and sends it
-// only when the owner clicks: as an issue on the site's own repository (public), or copied for any session. aws.c reads
-// the issues and passes each to the agent it names. Nothing is sent by itself; nothing is kept.
+// The page writes the feedback and, if asked, a snapshot of chosen parts of the account (read here, account ID masked by
+// default), shows exactly what will be shared, and sends it only when the owner presses Send: sealed to feedback.c's key
+// and appended to its lane (site/api/feedback-lane.js, Dinis's yes 3 Dec), which only feedback.c can open; it relays
+// each message to the agent it names. Fallbacks: an issue on the site's own repository (public), or copy and paste.
 (function () {
   "use strict";
   var P = window.Platform, $ = function (id) { return document.getElementById(id); }, el = P.el;
@@ -65,7 +65,8 @@
     var preview = el("pre", { class: "fb-preview", "aria-label": "What will be shared" }), st = el("p", { class: "status", role: "status" });
     var prepare = el("button", { type: "button", text: "Prepare: read the parts and show what will be shared" });
     var copy = el("button", { type: "button", class: "quiet", text: "Copy", disabled: "" });
-    var send = el("button", { type: "button", text: "Send as an issue on the site's repository", disabled: "" });
+    var lane = el("button", { type: "button", text: "Send to the feedback agent (sealed)", disabled: "" });
+    var send = el("button", { type: "button", class: "quiet", text: "Or open it as a public issue", disabled: "" });
     var text = "";
     prepare.onclick = function () {
       var a = P.accounts().filter(function (x) { return x.id === acct.value; })[0];
@@ -80,12 +81,20 @@
         if (a) lines.push("", "Account: " + a.label + " (" + a.id + ")");
         parts.forEach(function (p) { lines.push(""); lines = lines.concat(p); });
         text = maskIds(lines.join("\n"), keepIds.checked);
-        preview.textContent = text; copy.disabled = false; send.disabled = false;
+        preview.textContent = text; copy.disabled = false; send.disabled = false; lane.disabled = false;
         P.say(st, "This is exactly what will be shared. Check it, then send or copy.", "ok");
       });
     };
     copy.onclick = function () {
       (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject(new Error("no clipboard"))).then(function () { P.say(st, "Copied. Paste it into any session.", "ok"); }, function () { P.say(st, "Select the text above and copy it.", "bad"); });
+    };
+    lane.onclick = function () {
+      lane.disabled = true; P.say(st, "Sealing and sending...");
+      FeedbackLane.load("feedback/inbox.json").then(function (cfg) {
+        return FeedbackLane.send(cfg, text, { to: to.value, subject: title.value.trim() || null }).then(function (r) {
+          P.say(st, "Sent, sealed to " + cfg.agent + " (" + cfg.recipient.fingerprint + "). Only it can open the message; it passes it to " + to.value + ". Reference " + r.id + ".", "ok");
+        });
+      }).catch(function (e) { lane.disabled = false; P.say(st, "Not sent: " + ((e && e.message) || e) + ". The public issue or Copy still work.", "bad"); });
     };
     send.onclick = function () {
       var t = "[" + to.value + "] " + (title.value.trim() || msg.value.trim().split("\n")[0].slice(0, 80) || "Feedback from the site");
@@ -108,8 +117,8 @@
       el("div", { class: "fb-parts" }, checks),
       el("label", { class: "fb-part" }, [keepIds, document.createTextNode(" Show the full 12-digit account ID (masked to the last four by default)")]),
       el("div", { class: "row" }, [prepare]), st, preview,
-      el("div", { class: "row" }, [send, copy]),
-      note("The issue is public on GitHub, so share nothing you would not publish. It opens on GitHub for you to check and submit; aws.c reads it and passes it to the agent it names.")
+      el("div", { class: "row" }, [lane, send, copy]),
+      note("Sent to the feedback agent: sealed in this page to feedback.c's key, signed with this browser's own key, and added to its lane on dev.send.sgraph.ai. Only feedback.c can open it. The public issue is on GitHub, so share nothing there you would not publish.")
     ]));
   }
   function note(t) { return el("p", { class: "small", text: t }); }

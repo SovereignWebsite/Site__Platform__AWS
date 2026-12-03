@@ -96,6 +96,16 @@ const fail = (m) => { throw new Error(m); };
   const pv = await pg.textContent("#feedback .fb-preview");
   if (!/Please chart the costs/.test(pv) || !/demo-handler/.test(pv) || !/EDEMOTWIN00001/.test(pv) || !/demo-site/.test(pv)) fail("feedback preview: " + pv.slice(0, 300));
   if (/111122223333/.test(pv) || !/\*{8}3333/.test(pv)) fail("feedback did not mask the account ID");
+  // Sent to the feedback agent: sealed in the page (Chromium's WebCrypto and IndexedDB, under the page's CSP), one POST
+  // to the lane path only; the lane is answered here, so nothing reaches dev.send.sgraph.ai.
+  const lanePosts = [];
+  await pg.route("https://dev.send.sgraph.ai/**", (r) => { lanePosts.push({ url: r.request().url(), body: r.request().postData(), headers: r.request().headers() }); r.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: "{}" }); });
+  await pg.click("#feedback button:has-text('Send to the feedback agent')");
+  await pg.waitForFunction(() => /Sent, sealed to feedback\.c/.test(document.querySelector("#feedback .status").textContent), null, { timeout: 15000 });
+  if (lanePosts.length !== 1 || !/\/api\/vault\/append\/write\/f9jclgn6$/.test(lanePosts[0].url)) fail("lane: " + JSON.stringify(lanePosts.map((x) => x.url)));
+  const lb = JSON.parse(lanePosts[0].body);
+  if (Object.keys(lb).join() !== "append_token,payload" || /chart the costs/.test(lanePosts[0].body) || lanePosts[0].headers.cookie) fail("lane body not sealed or not bare");
+  outside.splice(0, outside.length, ...outside.filter((h) => h !== "dev.send.sgraph.ai"));
   // Before the apply (template v2.2): the Firehose stream opens its files in the S3 browser.
   await pg.goto(`http://localhost:${srv.address().port}/?twin&roles=v2.2`);
   await pg.waitForSelector("#step1-done:not([hidden])");
@@ -108,6 +118,6 @@ const fail = (m) => { throw new Error(m); };
   await pg.waitForSelector("#console-models .console-body >> text=Not yet: Models needs two roles");
   if (errors.length) fail("page errors: " + errors.join(" | "));
   if (outside.length) fail("the twin reached outside the page: " + [...new Set(outside)].join(", "));
-  console.log("OK (consoles: costs, stacks and DNS, IAM roles, Lambda with runs and Firehose, CloudFront, Activity, Models waiting for its roles, Feedback; details open; nothing left the page)");
+  console.log("OK (consoles: costs, stacks and DNS, IAM roles, Lambda with runs and Firehose, CloudFront, Activity, Models waiting for its roles, Feedback sealed to its lane; details open; nothing left the page)");
   await br.close(); srv.close();
 })().catch((e) => { console.error("FAIL", e.message); process.exit(1); });
