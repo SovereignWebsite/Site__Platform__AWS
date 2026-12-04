@@ -1,0 +1,379 @@
+{
+  "about": "Proposal by cl-8.aws.lambda@dinis, 4 Dec 2026, answering cl-8.aws.iam's review (Site__Agent__AWS site/factory/dinis-cruz/cl-8/iam/reviews/2026-12-04-lambda-roles.md, d06b5b0). The three roles of plan 1 section 4 (docs/lambda/cl-8-lambda-cells.md) in the catalogue's shape, for cl-8.aws.iam, cl-8.aws.security, iam.aws.a and security.aws.a to review, then Dinis. Nothing here is in any account. Items marked to_cite are AWS behaviours to confirm from AWS's own IAM and CloudFormation pages before the template is final.",
+  "review_points_answered": {
+    "1 policy documents": "this file",
+    "2 every_role exception": "exceptions below, each with its reason; Dinis decides",
+    "3 boundary pinned on every role-shaping action": "cfn-lambda: CreateRole, PutRolePolicy, PutRolePermissionsBoundary all need iam:PermissionsBoundary = boundary-fn; no AttachRolePolicy, DeleteRolePermissionsBoundary, UpdateAssumeRolePolicy or policy-version actions; its boundary denies them",
+    "4 cfn-lambda's own boundary": "sws-aws-platform-boundary-cfn-lambda below",
+    "5 PassedToService": "both PassRoles carry it",
+    "6 RoleArn on every stack call": "create through change sets (CreateChangeSet with cloudformation:RoleArn and cloudformation:ResourceTypes), ExecuteChangeSet, DeleteStack with cloudformation:RoleArn; UpdateStack not allowed: updates are change sets too",
+    "7 resource types": "CreateChangeSet only when every resource type is one of the three; the page role's boundary denies Custom::*, macros and transforms as stack-update's does",
+    "8 shared or per-function boundary": "recommendation: boundary-fn stays own logs only; a function needing more gets its own boundary-fn-<name> by a reviewed change (render.py already refuses aws_actions). Dinis decides",
+    "9 tag and support actions": "in cfn-lambda's statements",
+    "10 role name length": "AgileCell__Lambda__Base render.py now refuses a role name over 64 characters (to_cite: IAM's limit)",
+    "11 SourceArn": "not yet: the role exists before the function; to test in the twin first",
+    "12 who holds lambda-stacks": "admin client only, as stack-update, until Dinis answers cl-8.aws.iam's second-identity question"
+  },
+  "every_role_exceptions": [
+    {
+      "role": "lambda-stacks",
+      "rule": "passing a role; change sets with a service role",
+      "reason": "the page must hand CloudFormation exactly one service role (cfn-lambda) so that no stack runs with the page's own rights; same kind of exception as roles-admin passing cfn-roles",
+      "decided_by": "Dinis (pending)"
+    },
+    {
+      "role": "cfn-lambda",
+      "rule": "creating any IAM thing; changing a role's trust",
+      "reason": "each function needs its own execution role, made and removed with its stack; bounded by: names sws-fn-* only, boundary-fn required on every role-shaping action, trust written only at creation",
+      "decided_by": "Dinis (pending)"
+    }
+  ],
+  "roles": [
+    {
+      "id": "lambda-stacks",
+      "area": "Lambda",
+      "kind": "use case",
+      "risk": "admin",
+      "name": "Create and delete Lambda function stacks",
+      "use_case": "Create, update or delete one function's stack (sws-fn-<name>-<stage>) in one region, for one approved plan",
+      "can": [
+        "Create a change set for a stack named sws-fn-*, with only the three allowed resource types, run by cfn-lambda",
+        "Execute or delete that change set",
+        "Delete a sws-fn-* stack, run by cfn-lambda",
+        "Read sws-fn-* stacks and their events"
+      ],
+      "cannot": [
+        "Act with its own rights: every create, update and delete runs as cfn-lambda",
+        "Touch any other stack",
+        "Pass any role but cfn-lambda, or pass it to anything but CloudFormation",
+        "Invoke a function"
+      ],
+      "side_effects": [
+        "The function's code runs with its own role's rights once deployed (boundary-fn caps them)",
+        "Each function and its logs are billed"
+      ],
+      "role_name": "sws-aws-platform-lambda-stacks",
+      "boundary": "sws-aws-platform-boundary-lambda-stacks",
+      "duration_seconds": 900,
+      "stored": "never",
+      "holder": "admin client only",
+      "statements": [
+        {
+          "Sid": "FunctionStacksRead",
+          "Effect": "Allow",
+          "Action": [
+            "cloudformation:DescribeStacks",
+            "cloudformation:DescribeStackEvents",
+            "cloudformation:DescribeStackResources",
+            "cloudformation:GetTemplate",
+            "cloudformation:DescribeChangeSet",
+            "cloudformation:ListChangeSets"
+          ],
+          "Resource": "arn:aws:cloudformation:*:${AWS::AccountId}:stack/sws-fn-*/*"
+        },
+        {
+          "Sid": "ChangeSetsOfTheThreeTypesRunByCfnLambda",
+          "Effect": "Allow",
+          "Action": [
+            "cloudformation:CreateChangeSet"
+          ],
+          "Resource": "arn:aws:cloudformation:*:${AWS::AccountId}:stack/sws-fn-*/*",
+          "Condition": {
+            "ForAllValues:StringEquals": {
+              "cloudformation:ResourceTypes": [
+                "AWS::Lambda::Function",
+                "AWS::IAM::Role",
+                "AWS::Logs::LogGroup"
+              ]
+            },
+            "Null": {
+              "cloudformation:ResourceTypes": "false",
+              "cloudformation:ImportResourceTypes": "true"
+            },
+            "ArnEquals": {
+              "cloudformation:RoleArn": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-cfn-lambda"
+            }
+          }
+        },
+        {
+          "Sid": "RunOrDropChangeSets",
+          "Effect": "Allow",
+          "Action": [
+            "cloudformation:ExecuteChangeSet",
+            "cloudformation:DeleteChangeSet"
+          ],
+          "Resource": "arn:aws:cloudformation:*:${AWS::AccountId}:stack/sws-fn-*/*"
+        },
+        {
+          "Sid": "DeleteRunByCfnLambda",
+          "Effect": "Allow",
+          "Action": [
+            "cloudformation:DeleteStack"
+          ],
+          "Resource": "arn:aws:cloudformation:*:${AWS::AccountId}:stack/sws-fn-*/*",
+          "Condition": {
+            "ArnEquals": {
+              "cloudformation:RoleArn": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-cfn-lambda"
+            }
+          }
+        },
+        {
+          "Sid": "Validate",
+          "Effect": "Allow",
+          "Action": [
+            "cloudformation:ValidateTemplate"
+          ],
+          "Resource": "*"
+        },
+        {
+          "Sid": "PassOnlyCfnLambdaToCloudFormation",
+          "Effect": "Allow",
+          "Action": [
+            "iam:PassRole"
+          ],
+          "Resource": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-cfn-lambda",
+          "Condition": {
+            "StringEquals": {
+              "iam:PassedToService": "cloudformation.amazonaws.com"
+            }
+          }
+        }
+      ],
+      "boundary_denies_extra": [
+        {
+          "Sid": "NeverCustomTypesMacrosOrImports",
+          "Effect": "Deny",
+          "Action": "cloudformation:CreateChangeSet",
+          "Resource": "*",
+          "Condition": {
+            "ForAnyValue:StringLike": {
+              "cloudformation:ResourceTypes": [
+                "Custom::*",
+                "AWS::CloudFormation::*",
+                "AWS::Serverless::*"
+              ]
+            }
+          }
+        },
+        {
+          "Sid": "NeverDirectStackCalls",
+          "Effect": "Deny",
+          "Action": [
+            "cloudformation:CreateStack",
+            "cloudformation:UpdateStack"
+          ],
+          "Resource": "*"
+        }
+      ],
+      "to_cite": [
+        "cloudformation:RoleArn on CreateChangeSet and DeleteStack",
+        "cloudformation:ResourceTypes and ImportResourceTypes on CreateChangeSet",
+        "whether ExecuteChangeSet needs cloudformation:RoleArn too"
+      ]
+    },
+    {
+      "id": "cfn-lambda",
+      "area": "Lambda",
+      "kind": "service",
+      "risk": "admin",
+      "name": "CloudFormation's hands for lambda-stacks",
+      "plain": "Used only by CloudFormation, to make and remove one function, its role and its log group in a sws-fn-* stack",
+      "can": [
+        "Create, update, tag and delete Lambda functions named sws-fn-*",
+        "Create, tag and delete log groups /aws/lambda/sws-fn-*",
+        "Create and delete roles named sws-fn-*, only with boundary-fn attached, and write their inline policy only with boundary-fn attached",
+        "Pass a sws-fn-* role to Lambda only"
+      ],
+      "cannot": [
+        "Be assumed by anyone but CloudFormation",
+        "Invoke a function",
+        "Attach a managed policy, change a role's trust after creation, change or remove a boundary, or touch any policy version",
+        "Touch any role or resource of the platform itself (sws-aws-platform-*)"
+      ],
+      "role_name": "sws-aws-platform-cfn-lambda",
+      "boundary": "sws-aws-platform-boundary-cfn-lambda",
+      "duration_seconds": 3600,
+      "stored": "never (not assumed by the page)",
+      "trust": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": {
+              "Service": "cloudformation.amazonaws.com"
+            },
+            "Action": "sts:AssumeRole",
+            "Condition": {
+              "StringEquals": {
+                "aws:SourceAccount": "${AWS::AccountId}"
+              }
+            }
+          }
+        ]
+      },
+      "statements": [
+        {
+          "Sid": "Functions",
+          "Effect": "Allow",
+          "Action": [
+            "lambda:CreateFunction",
+            "lambda:DeleteFunction",
+            "lambda:GetFunction",
+            "lambda:GetFunctionConfiguration",
+            "lambda:UpdateFunctionCode",
+            "lambda:UpdateFunctionConfiguration",
+            "lambda:PutFunctionConcurrency",
+            "lambda:DeleteFunctionConcurrency",
+            "lambda:TagResource",
+            "lambda:UntagResource",
+            "lambda:ListTags"
+          ],
+          "Resource": "arn:aws:lambda:*:${AWS::AccountId}:function:sws-fn-*"
+        },
+        {
+          "Sid": "LogGroups",
+          "Effect": "Allow",
+          "Action": [
+            "logs:CreateLogGroup",
+            "logs:DeleteLogGroup",
+            "logs:PutRetentionPolicy",
+            "logs:DeleteRetentionPolicy",
+            "logs:TagResource",
+            "logs:UntagResource",
+            "logs:ListTagsForResource"
+          ],
+          "Resource": "arn:aws:logs:*:${AWS::AccountId}:log-group:/aws/lambda/sws-fn-*"
+        },
+        {
+          "Sid": "LogGroupsDescribe",
+          "Effect": "Allow",
+          "Action": [
+            "logs:DescribeLogGroups"
+          ],
+          "Resource": "*"
+        },
+        {
+          "Sid": "FunctionRolesOnlyWithBoundaryFn",
+          "Effect": "Allow",
+          "Action": [
+            "iam:CreateRole",
+            "iam:PutRolePolicy",
+            "iam:PutRolePermissionsBoundary"
+          ],
+          "Resource": "arn:aws:iam::${AWS::AccountId}:role/sws-fn-*",
+          "Condition": {
+            "ArnEquals": {
+              "iam:PermissionsBoundary": "arn:aws:iam::${AWS::AccountId}:policy/sws-aws-platform-boundary-fn"
+            }
+          }
+        },
+        {
+          "Sid": "FunctionRolesReadTagDelete",
+          "Effect": "Allow",
+          "Action": [
+            "iam:GetRole",
+            "iam:GetRolePolicy",
+            "iam:ListRolePolicies",
+            "iam:ListAttachedRolePolicies",
+            "iam:DeleteRolePolicy",
+            "iam:DeleteRole",
+            "iam:TagRole",
+            "iam:UntagRole",
+            "iam:UpdateRoleDescription"
+          ],
+          "Resource": "arn:aws:iam::${AWS::AccountId}:role/sws-fn-*"
+        },
+        {
+          "Sid": "PassFunctionRolesToLambdaOnly",
+          "Effect": "Allow",
+          "Action": [
+            "iam:PassRole"
+          ],
+          "Resource": "arn:aws:iam::${AWS::AccountId}:role/sws-fn-*",
+          "Condition": {
+            "StringEquals": {
+              "iam:PassedToService": "lambda.amazonaws.com"
+            }
+          }
+        }
+      ],
+      "boundary_denies_extra": [
+        {
+          "Sid": "NeverLoosenARole",
+          "Effect": "Deny",
+          "Action": [
+            "iam:AttachRolePolicy",
+            "iam:DeleteRolePermissionsBoundary",
+            "iam:UpdateAssumeRolePolicy",
+            "iam:CreatePolicy",
+            "iam:CreatePolicyVersion",
+            "iam:SetDefaultPolicyVersion",
+            "iam:DeletePolicy",
+            "iam:DeletePolicyVersion",
+            "iam:CreateServiceLinkedRole"
+          ],
+          "Resource": "*"
+        },
+        {
+          "Sid": "NeverRoleShapingWithoutBoundaryFn",
+          "Effect": "Deny",
+          "Action": [
+            "iam:CreateRole",
+            "iam:PutRolePolicy",
+            "iam:PutRolePermissionsBoundary"
+          ],
+          "Resource": "*",
+          "Condition": {
+            "ArnNotEquals": {
+              "iam:PermissionsBoundary": "arn:aws:iam::${AWS::AccountId}:policy/sws-aws-platform-boundary-fn"
+            }
+          }
+        },
+        {
+          "Sid": "NeverThePlatform",
+          "Effect": "Deny",
+          "Action": "*",
+          "Resource": [
+            "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-*",
+            "arn:aws:iam::${AWS::AccountId}:policy/sws-aws-platform-*"
+          ]
+        },
+        {
+          "Sid": "NeverRunOrAssume",
+          "Effect": "Deny",
+          "Action": [
+            "lambda:InvokeFunction",
+            "lambda:CreateFunctionUrlConfig",
+            "lambda:AddPermission",
+            "sts:*"
+          ],
+          "Resource": "*"
+        }
+      ],
+      "to_cite": [
+        "iam:PermissionsBoundary on CreateRole, PutRolePolicy and PutRolePermissionsBoundary (IAM User Guide, delegation example)",
+        "the tag permissions needed when a resource is tagged at create",
+        "whether CloudFormation needs logs:DescribeLogGroups for an AWS::Logs::LogGroup"
+      ]
+    },
+    {
+      "id": "boundary-fn",
+      "kind": "boundary",
+      "name": "The ceiling of every function's role",
+      "policy_name": "sws-aws-platform-boundary-fn",
+      "made": "in the console with the other boundaries; changeable by no platform role",
+      "recommendation": "own logs only; a function that needs more gets its own boundary-fn-<name> by a reviewed change (Dinis decides: review point 8)",
+      "statements": [
+        {
+          "Sid": "OwnLogsOnly",
+          "Effect": "Allow",
+          "Action": [
+            "logs:CreateLogStream",
+            "logs:PutLogEvents"
+          ],
+          "Resource": "arn:aws:logs:*:${AWS::AccountId}:log-group:/aws/lambda/sws-fn-*:*"
+        }
+      ]
+    }
+  ]
+}
