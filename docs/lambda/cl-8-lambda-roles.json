@@ -1,5 +1,5 @@
 {
-  "about": "Proposal by cl-8.aws.lambda@dinis, 4 Dec 2026, answering cl-8.aws.iam's review (Site__Agent__AWS site/factory/dinis-cruz/cl-8/iam/reviews/2026-12-04-lambda-roles.md, d06b5b0). The three roles of plan 1 section 4 (docs/lambda/cl-8-lambda-cells.md) in the catalogue's shape, for cl-8.aws.iam, cl-8.aws.security, iam.aws.a and security.aws.a to review, then Dinis. Nothing here is in any account. Items marked to_cite are AWS behaviours to confirm from AWS's own IAM and CloudFormation pages before the template is final.",
+  "about": "Proposal by cl-8.aws.lambda@dinis, 4 Dec 2026, answering cl-8.aws.iam's review (Site__Agent__AWS site/factory/dinis-cruz/cl-8/iam/reviews/2026-12-04-lambda-roles.md, d06b5b0). The three roles of plan 1 section 4 (docs/lambda/cl-8-lambda-cells.md) in the catalogue's shape, for cl-8.aws.iam, cl-8.aws.security, iam.aws.a and security.aws.a to review, then Dinis. Nothing here is in any account. Items marked to_cite are AWS behaviours to confirm from AWS's own IAM and CloudFormation pages before the template is final. Second pass (4 Dec, after cl-8.aws.iam 2c9c023 and cl-8.aws.security dcc9281): templates pinned to a release bucket (L1, point 14), Lambda actions named and openers denied (L2, point 15), tags not trusted (L5), holder the roles-admin origin only.",
   "review_points_answered": {
     "1 policy documents": "this file",
     "2 every_role exception": "exceptions below, each with its reason; Dinis decides",
@@ -12,7 +12,12 @@
     "9 tag and support actions": "in cfn-lambda's statements",
     "10 role name length": "AgileCell__Lambda__Base render.py now refuses a role name over 64 characters (to_cite: IAM's limit)",
     "11 SourceArn": "not yet: the role exists before the function; to test in the twin first",
-    "12 who holds lambda-stacks": "admin client only, as stack-update, until Dinis answers cl-8.aws.iam's second-identity question"
+    "12 who holds lambda-stacks": "admin client only, as stack-update, until Dinis answers cl-8.aws.iam's second-identity question",
+    "14 / security L1 trust a stack writes": "lambda-stacks may create change sets only from cloudformation:TemplateUrl in the release bucket (release-bucket below), never a template body; a separate publisher role writes that bucket; an EventBridge alarm on CreateRole and UpdateAssumeRolePolicy for role/sws-fn-* (alarm below)",
+    "15 / security L2 Lambda actions": "cfn-lambda's Lambda actions listed by name; its boundary denies AddPermission, RemovePermission, CreateFunctionUrlConfig, UpdateFunctionUrlConfig, CreateEventSourceMapping, and CreateFunction or UpdateFunctionConfiguration with a layer from another account",
+    "17 / security L5 tags": "tags are inventory only: no allow condition, delete check or approval proof relies on them; approval is the plan record and CloudTrail",
+    "security L9 SSRF": "for phase 2: AgileCell__Lambda__Web-Fetch backlog (loopback, link-local, private ranges, re-check after DNS and on every redirect)",
+    "security: where held": "lambda-stacks on the roles-admin origin (Site__Platform__AWS__Roles) only, propose and apply split; lambda-invoke on the everyday page, one function per session"
   },
   "every_role_exceptions": [
     {
@@ -56,7 +61,7 @@
       "boundary": "sws-aws-platform-boundary-lambda-stacks",
       "duration_seconds": 900,
       "stored": "never",
-      "holder": "admin client only",
+      "holder": "roles-admin origin only (Site__Platform__AWS__Roles), admin client; never the everyday page (security R-002, R-010)",
       "statements": [
         {
           "Sid": "FunctionStacksRead",
@@ -72,7 +77,7 @@
           "Resource": "arn:aws:cloudformation:*:${AWS::AccountId}:stack/sws-fn-*/*"
         },
         {
-          "Sid": "ChangeSetsOfTheThreeTypesRunByCfnLambda",
+          "Sid": "ChangeSetsFromReleasedTemplatesOnlyRunByCfnLambda",
           "Effect": "Allow",
           "Action": [
             "cloudformation:CreateChangeSet"
@@ -88,10 +93,14 @@
             },
             "Null": {
               "cloudformation:ResourceTypes": "false",
-              "cloudformation:ImportResourceTypes": "true"
+              "cloudformation:ImportResourceTypes": "true",
+              "cloudformation:TemplateUrl": "false"
             },
             "ArnEquals": {
               "cloudformation:RoleArn": "arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-cfn-lambda"
+            },
+            "StringLike": {
+              "cloudformation:TemplateUrl": "https://sws-fn-releases-${AWS::AccountId}-*.s3.*.amazonaws.com/templates/sws-fn-*"
             }
           }
         },
@@ -163,12 +172,36 @@
             "cloudformation:UpdateStack"
           ],
           "Resource": "*"
+        },
+        {
+          "Sid": "NeverATemplateBodyOrOtherBucket",
+          "Effect": "Deny",
+          "Action": "cloudformation:CreateChangeSet",
+          "Resource": "*",
+          "Condition": {
+            "StringNotLike": {
+              "cloudformation:TemplateUrl": "https://sws-fn-releases-${AWS::AccountId}-*.s3.*.amazonaws.com/templates/sws-fn-*"
+            }
+          }
+        },
+        {
+          "Sid": "NeverATemplateBody",
+          "Effect": "Deny",
+          "Action": "cloudformation:CreateChangeSet",
+          "Resource": "*",
+          "Condition": {
+            "Null": {
+              "cloudformation:TemplateUrl": "true"
+            }
+          }
         }
       ],
       "to_cite": [
         "cloudformation:RoleArn on CreateChangeSet and DeleteStack",
         "cloudformation:ResourceTypes and ImportResourceTypes on CreateChangeSet",
-        "whether ExecuteChangeSet needs cloudformation:RoleArn too"
+        "whether ExecuteChangeSet needs cloudformation:RoleArn too",
+        "cloudformation:TemplateUrl on CreateChangeSet, and that it is absent (Null) when a template body is sent",
+        "the S3 URL forms CloudFormation accepts (virtual-hosted, regional)"
       ]
     },
     {
@@ -343,17 +376,50 @@
           "Effect": "Deny",
           "Action": [
             "lambda:InvokeFunction",
-            "lambda:CreateFunctionUrlConfig",
-            "lambda:AddPermission",
             "sts:*"
           ],
           "Resource": "*"
+        },
+        {
+          "Sid": "NeverOpenAFunction",
+          "Effect": "Deny",
+          "Action": [
+            "lambda:AddPermission",
+            "lambda:RemovePermission",
+            "lambda:CreateFunctionUrlConfig",
+            "lambda:UpdateFunctionUrlConfig",
+            "lambda:CreateEventSourceMapping",
+            "lambda:UpdateEventSourceMapping",
+            "lambda:PutFunctionEventInvokeConfig",
+            "lambda:PublishLayerVersion",
+            "lambda:AddLayerVersionPermission"
+          ],
+          "Resource": "*"
+        },
+        {
+          "Sid": "NeverOutsideLayers",
+          "Effect": "Deny",
+          "Action": [
+            "lambda:CreateFunction",
+            "lambda:UpdateFunctionConfiguration"
+          ],
+          "Resource": "*",
+          "Condition": {
+            "ForAnyValue:StringNotLike": {
+              "lambda:Layer": "arn:aws:lambda:*:${AWS::AccountId}:layer:*"
+            }
+          }
         }
       ],
       "to_cite": [
         "iam:PermissionsBoundary on CreateRole, PutRolePolicy and PutRolePermissionsBoundary (IAM User Guide, delegation example)",
         "the tag permissions needed when a resource is tagged at create",
-        "whether CloudFormation needs logs:DescribeLogGroups for an AWS::Logs::LogGroup"
+        "whether CloudFormation needs logs:DescribeLogGroups for an AWS::Logs::LogGroup",
+        "lambda:Layer condition key on CreateFunction and UpdateFunctionConfiguration"
+      ],
+      "side_effects": [
+        "Whatever a sws-fn-* change set does, CloudFormation does with this role's rights: this is the bound on every function stack",
+        "IAM cannot bound the trust policy it writes: the released-template pin on lambda-stacks and the alarm carry that (review point 14)"
       ]
     },
     {
@@ -373,6 +439,26 @@
           ],
           "Resource": "arn:aws:logs:*:${AWS::AccountId}:log-group:/aws/lambda/sws-fn-*:*"
         }
+      ]
+    },
+    {
+      "id": "release-bucket",
+      "kind": "supporting resource",
+      "name": "Released function templates, one bucket per region",
+      "bucket": "sws-fn-releases-<account>-<region>",
+      "prefix": "templates/sws-fn-<name>/<version>/template-<12 hex of sha256>.json",
+      "writer": "a publisher role trusted only by the cell repository's release workflow (GitHub OIDC, sub pinned to repository, branch and environment), PutObject on templates/* only; the page cannot write it",
+      "pattern": "as docs/cloudformation/2026-11-23__templates-bucket-01.md: no overwrite (If-None-Match), no delete, versioning on; read by CloudFormation in this account (not public: same account)",
+      "decided_by": "Dinis (pending), with cl-8.aws.iam and cl-8.aws.security"
+    },
+    {
+      "id": "alarm",
+      "kind": "detective control",
+      "name": "Alarm on any change to a function role's trust",
+      "rule": "EventBridge on CloudTrail: iam:CreateRole or iam:UpdateAssumeRolePolicy where requestParameters.roleName begins sws-fn-, from anyone but CloudFormation acting as cfn-lambda with a released template; and any CreateRole whose trust is not exactly lambda.amazonaws.com with aws:SourceAccount",
+      "to": "the owner (target to choose: SNS email or the site's own alert lane)",
+      "to_cite": [
+        "IAM events reach EventBridge in us-east-1 only"
       ]
     }
   ]
