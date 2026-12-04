@@ -17,7 +17,13 @@
     "15 / security L2 Lambda actions": "cfn-lambda's Lambda actions listed by name; its boundary denies AddPermission, RemovePermission, CreateFunctionUrlConfig, UpdateFunctionUrlConfig, CreateEventSourceMapping, and CreateFunction or UpdateFunctionConfiguration with a layer from another account",
     "17 / security L5 tags": "tags are inventory only: no allow condition, delete check or approval proof relies on them; approval is the plan record and CloudTrail",
     "security L9 SSRF": "for phase 2: AgileCell__Lambda__Web-Fetch backlog (loopback, link-local, private ranges, re-check after DNS and on every redirect)",
-    "security: where held": "lambda-stacks on the roles-admin origin (Site__Platform__AWS__Roles) only, propose and apply split; lambda-invoke on the everyday page, one function per session"
+    "security: where held": "lambda-stacks on the roles-admin origin (Site__Platform__AWS__Roles) only, propose and apply split; lambda-invoke on the everyday page, one function per session",
+    "second round R1 (TemplateUrl)": "already in 0a3109d: CreateChangeSet only with cloudformation:TemplateUrl in sws-fn-releases-<account>-<region>/templates/sws-fn-*; boundary denies another URL or a template body",
+    "second round R2 (cfn-lambda trust SourceArn)": "added: ArnLike aws:SourceArn arn:aws:cloudformation:*:<account>:stack/sws-fn-*/*",
+    "second round R3 (one function given another's role)": "IAM cannot tie a role to one function; answered by R1: only released templates run, and each makes its role and function together (Fn::GetAtt), so no released template names another function's role. Recorded as a residual risk for Dinis",
+    "second round R4 (outside layers)": "already in 0a3109d: NeverOutsideLayers",
+    "second round R5 (deny holds when the key is absent)": "added: NeverRoleShapingWithoutAnyBoundary, Null iam:PermissionsBoundary = true",
+    "second round R6 (more denies)": "already in 0a3109d: CreateEventSourceMapping, PublishLayerVersion and others in NeverOpenAFunction"
   },
   "every_role_exceptions": [
     {
@@ -239,6 +245,9 @@
             "Condition": {
               "StringEquals": {
                 "aws:SourceAccount": "${AWS::AccountId}"
+              },
+              "ArnLike": {
+                "aws:SourceArn": "arn:aws:cloudformation:*:${AWS::AccountId}:stack/sws-fn-*/*"
               }
             }
           }
@@ -409,13 +418,29 @@
               "lambda:Layer": "arn:aws:lambda:*:${AWS::AccountId}:layer:*"
             }
           }
+        },
+        {
+          "Sid": "NeverRoleShapingWithoutAnyBoundary",
+          "Effect": "Deny",
+          "Action": [
+            "iam:CreateRole",
+            "iam:PutRolePolicy",
+            "iam:PutRolePermissionsBoundary"
+          ],
+          "Resource": "*",
+          "Condition": {
+            "Null": {
+              "iam:PermissionsBoundary": "true"
+            }
+          }
         }
       ],
       "to_cite": [
         "iam:PermissionsBoundary on CreateRole, PutRolePolicy and PutRolePermissionsBoundary (IAM User Guide, delegation example)",
         "the tag permissions needed when a resource is tagged at create",
         "whether CloudFormation needs logs:DescribeLogGroups for an AWS::Logs::LogGroup",
-        "lambda:Layer condition key on CreateFunction and UpdateFunctionConfiguration"
+        "lambda:Layer condition key on CreateFunction and UpdateFunctionConfiguration",
+        "aws:SourceArn set by CloudFormation when it assumes a service role"
       ],
       "side_effects": [
         "Whatever a sws-fn-* change set does, CloudFormation does with this role's rights: this is the bound on every function stack",
