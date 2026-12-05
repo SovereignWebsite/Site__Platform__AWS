@@ -51,12 +51,41 @@ const fail = (m) => { throw new Error(m); };
   await shown("s3");
   if (new URL(pg.url()).pathname !== "/s3/" || new URL(pg.url()).hash !== "#/s3/" + deps + "/") fail("old S3 link: " + pg.url());
 
-  // 4. A path that names no view is a real 404 page, and stays where it is.
+  // 4. DNS and Stacks are two pages. A zone's own address opens the zone as its own view (no zone list, no stacks), with
+  // Back to zones; Back and Forward move between the list and the zone.
+  await pg.goto(base + "/dns/example.com/?twin");
+  await pg.waitForSelector("#console-dns .dns-zone:not([hidden]) >> text=www.example.com");
+  await shown("dns");
+  if (await pg.isVisible("#console-dns .dns-list") || await pg.isVisible("#console-stacks") || await pg.isVisible("#console-dns .console-controls")) fail("zone view shows more than the zone");
+  if (/refused/i.test(await pg.textContent("#console-dns"))) fail("DNS page mentions refused stacks");
+  await pg.click("#console-dns a.back-link");
+  await pg.waitForSelector("#console-dns .dns-list:not([hidden])");
+  if (where() !== "/dns/?twin") fail("Back to zones address: " + where());
+  await pg.goBack(); await pg.waitForSelector("#console-dns .dns-zone:not([hidden])");
+  if (where() !== "/dns/example.com/?twin") fail("Back to the zone: " + where());
+  await pg.goForward(); await pg.waitForSelector("#console-dns .dns-list:not([hidden])");
+  await pg.click("#tab-stacks"); await shown("stacks");
+  if (where() !== "/stacks/?twin" || await pg.isVisible("#console-dns")) fail("stacks page: " + where());
+  await pg.waitForSelector("#console-stacks .console-body >> text=Stacks in eu-west-2");
+  if (/Hosted zones/.test(await pg.textContent("#console-stacks"))) fail("zones on the Stacks page");
+  // The records' Change and Delete sit side by side as buttons, at desktop width and at 390 px.
+  for (const w of [1200, 390]) {
+    await pg.setViewportSize({ width: w, height: 900 });
+    await pg.goto(base + "/dns/example.com/?twin");
+    await pg.waitForSelector("#console-dns .dns-zone:not([hidden]) td.acts button");
+    const boxes = await pg.$$eval("#console-dns .dns-zone td.acts", (tds) => tds.filter((td) => td.querySelectorAll("button").length === 2).map((td) => { const [a, b] = [...td.querySelectorAll("button")].map((x) => x.getBoundingClientRect()); return { sameRow: Math.abs(a.top - b.top) < 2, h: Math.max(a.height, b.height) }; }));
+    if (!boxes.length || boxes.some((b) => !b.sameRow || b.h > 40)) fail("actions at " + w + " px: " + JSON.stringify(boxes));
+    const sw = await pg.evaluate(() => document.documentElement.scrollWidth);
+    if (sw > w) fail("sideways scroll at " + w + " px: " + sw);
+  }
+  await pg.setViewportSize({ width: 1200, height: 900 });
+
+  // 5. A path that names no view is a real 404 page, and stays where it is.
   const r = await pg.goto(base + "/no-such-page/");
   if (r.status() !== 404 || new URL(pg.url()).pathname !== "/no-such-page/" || !/Not found/.test(await pg.textContent("h1"))) fail("unknown path: " + pg.url());
 
   if (errors.length) fail("page errors: " + errors.join(" | "));
   if (outside.length) fail("the twin reached outside the page: " + [...new Set(outside)].join(", "));
-  console.log("OK (routes: deep link through 404.html, clicks write the address, Back and Forward, reload, an old S3 link, a real 404)");
+  console.log("OK (routes: deep link through 404.html, clicks write the address, Back and Forward, reload, an old S3 link, DNS and Stacks as two pages, a zone as its own view with Back to zones, Change and Delete side by side at 1200 and 390 px, a real 404)");
   await br.close(); srv.close();
 })().catch((e) => { console.error("FAIL", e.message); process.exit(1); });

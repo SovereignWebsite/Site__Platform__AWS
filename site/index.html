@@ -109,7 +109,8 @@
   <a class="tab" id="tab-accounts" data-tab="accounts" data-route="accounts" href="/">Accounts</a>
   <span class="tab-group" aria-hidden="true">Infrastructure</span>
   <a class="tab" id="tab-s3" data-tab="s3" data-route="s3" href="/">S3</a>
-  <a class="tab" id="tab-stacks" data-tab="stacks" data-route="stacks" href="/">Stacks and DNS</a>
+  <a class="tab" id="tab-dns" data-tab="dns" data-route="dns" href="/">DNS</a>
+  <a class="tab" id="tab-stacks" data-tab="stacks" data-route="stacks" href="/">Stacks</a>
   <a class="tab" id="tab-lambda" data-tab="lambda" data-route="lambda" href="/">Lambda</a>
   <a class="tab" id="tab-cloudfront" data-tab="cloudfront" data-route="cloudfront" href="/">CloudFront</a>
   <span class="tab-group" aria-hidden="true">Access</span>
@@ -188,8 +189,15 @@
   <div class="console-body"></div>
 </section>
 
+<section class="panel console" id="console-dns" data-panel="dns" hidden>
+  <div class="panel-head"><h2>DNS</h2><p class="small">Your Route 53 hosted zones; open one to see its records. Adding, changing or deleting a record, or creating a zone, is a plan you approve first.</p></div>
+  <div class="row console-controls"></div>
+  <p class="status" role="status"></p>
+  <div class="console-body"></div>
+</section>
+
 <section class="panel console" id="console-stacks" data-panel="stacks" hidden>
-  <div class="panel-head"><h2>Stacks and DNS</h2><p class="small">Each CloudFormation stack in a region and what it made, its outputs and latest events; and your Route 53 zones with their records. Reads only.</p></div>
+  <div class="panel-head"><h2>Stacks</h2><p class="small">Each CloudFormation stack in a region and what it made, its outputs and latest events. Reads only.</p></div>
   <div class="row console-controls"></div>
   <p class="status" role="status"></p>
   <div class="console-body"></div>

@@ -21,6 +21,7 @@ const fail = (m) => { throw new Error(m); };
   const steps = [
     ["costs", null, /This month so far/, null],
     ["stacks", "demo-site", /Stacks in eu-west-2 \(3\)/, /What it made \(3\)/],
+    ["dns", "example.com.", /Hosted zones \(\d+\)/, /www\.example\.com/],
     // The twin runs template v3.1: who has access lists its small roles by their plain names (iam.aws.a's catalogue).
     ["iam", "demo-handler-role", /Who has access to this account through this site[\s\S]*you \(visitor@twin\.example\)[\s\S]*See costs[\s\S]*Edit DNS records[\s\S]*Open the files of one bucket[\s\S]*Roles \(\d+\)/, /Who may assume it/],
     ["lambda", "demo-handler", /Functions in eu-west-2 \(3\)/, /Recent runs[\s\S]*Duration ms/],
@@ -54,33 +55,37 @@ const fail = (m) => { throw new Error(m); };
   await pg.waitForSelector("#console-activity .console-detail >> text=The CloudTrail record");
   await pg.selectOption("#console-activity select[aria-label=Show]", "changes"); await done("activity");
   if (!/UpdateAssumeRolePolicy/.test(await pg.textContent("#console-activity .console-body"))) fail("activity: changes only");
-  // the zone's records open from Stacks and DNS
-  await pg.click("#tab-stacks"); await pg.click("#console-stacks button:has-text('example.com.')");
-  await pg.waitForFunction(() => /www\.example\.com/.test(document.querySelector("#console-stacks .console-detail").textContent));
+  // DNS: a zone is its own view; Back to zones returns to the list
+  await pg.click("#tab-dns"); await pg.click("#console-dns .dns-list button:has-text('example.com.')");
+  await pg.waitForSelector("#console-dns .dns-zone:not([hidden]) >> text=www.example.com");
+  if (await pg.isVisible("#console-dns .dns-list") || await pg.isVisible("#console-stacks") || !/^\/dns\/example\.com\//.test(new URL(pg.url()).pathname)) fail("the zone view shows the zone list or the stacks, or has no address: " + pg.url());
+  await pg.click("#console-dns a.back-link");
+  await pg.waitForSelector("#console-dns .dns-list:not([hidden])");
   // DNS changes: create a zone, add an A record, change it, delete it; each a plan first, then Approve
-  await pg.fill("#console-stacks input[aria-label='Domain for the new zone']", "new.example.org");
-  await pg.click("#console-stacks .dns-form button:has-text('Show the plan')");
-  await pg.waitForSelector("#console-stacks .plan-card >> text=Create the public hosted zone new.example.org");
-  if (!/\$0\.50 a month/.test(await pg.textContent("#console-stacks .plan-card"))) fail("zone plan has no cost");
-  await pg.click("#console-stacks .plan-card button.approve");
-  await pg.waitForFunction(() => { const d = document.querySelector("#console-stacks .console-detail"); return d && /^new\.example\.org\./.test((d.querySelector("h3") || {}).textContent || "") && /Name servers \(give these/.test(d.textContent); }, null, { timeout: 15000 });
-  await pg.fill("#console-stacks input[aria-label='Record name']", "app");
-  await pg.selectOption("#console-stacks select[aria-label='Record type']", "A");
-  await pg.fill("#console-stacks textarea[aria-label='Values']", "192.0.2.10");
-  await pg.click("#console-stacks .console-detail button:has-text('Show the plan')");
-  await pg.waitForSelector("#console-stacks .console-detail .plan-card >> text=Add A app.new.example.org.");
-  await pg.click("#console-stacks .console-detail .plan-card button.approve");
-  await pg.waitForFunction(() => /app\.new\.example\.org\.\s*A\s*300\s*192\.0\.2\.10/.test(((document.querySelector("#console-stacks .console-detail table") || {}).textContent || "").replace(/\s+/g, " ")), null, { timeout: 15000 });
-  await pg.fill("#console-stacks textarea[aria-label='Values']", "192.0.2.11");
-  await pg.fill("#console-stacks input[aria-label='Record name']", "app");
-  await pg.click("#console-stacks .console-detail button:has-text('Show the plan')");
-  await pg.waitForSelector("#console-stacks .console-detail .plan-card >> text=Change A app.new.example.org.");
-  await pg.click("#console-stacks .console-detail .plan-card button.approve");
-  await pg.waitForFunction(() => /192\.0\.2\.11/.test(((document.querySelector("#console-stacks .console-detail table") || {}).textContent || "")), null, { timeout: 15000 });
-  await pg.click("#console-stacks .console-detail tr:has-text('app.new.example.org.') button:has-text('Delete')");
-  await pg.click("#console-stacks .console-detail .plan-card button.approve");
-  await pg.waitForFunction(() => !/app\.new\.example\.org/.test(((document.querySelector("#console-stacks .console-detail table") || {}).textContent || "")), null, { timeout: 15000 });
+  await pg.fill("#console-dns input[aria-label='Domain for the new zone']", "new.example.org");
+  await pg.click("#console-dns .dns-form button:has-text('Show the plan')");
+  await pg.waitForSelector("#console-dns .plan-card >> text=Create the public hosted zone new.example.org");
+  if (!/\$0\.50 a month/.test(await pg.textContent("#console-dns .plan-card"))) fail("zone plan has no cost");
+  await pg.click("#console-dns .plan-card button.approve");
+  await pg.waitForFunction(() => { const d = document.querySelector("#console-dns .console-detail"); return d && /^new\.example\.org\./.test((d.querySelector("h3") || {}).textContent || "") && /Name servers \(give these/.test(d.textContent); }, null, { timeout: 15000 });
+  await pg.fill("#console-dns input[aria-label='Record name']", "app");
+  await pg.selectOption("#console-dns select[aria-label='Record type']", "A");
+  await pg.fill("#console-dns textarea[aria-label='Values']", "192.0.2.10");
+  await pg.click("#console-dns .console-detail button:has-text('Show the plan')");
+  await pg.waitForSelector("#console-dns .console-detail .plan-card >> text=Add A app.new.example.org.");
+  await pg.click("#console-dns .console-detail .plan-card button.approve");
+  await pg.waitForFunction(() => /app\.new\.example\.org\.\s*A\s*300\s*192\.0\.2\.10/.test(((document.querySelector("#console-dns .console-detail table") || {}).textContent || "").replace(/\s+/g, " ")), null, { timeout: 15000 });
+  await pg.fill("#console-dns textarea[aria-label='Values']", "192.0.2.11");
+  await pg.fill("#console-dns input[aria-label='Record name']", "app");
+  await pg.click("#console-dns .console-detail button:has-text('Show the plan')");
+  await pg.waitForSelector("#console-dns .console-detail .plan-card >> text=Change A app.new.example.org.");
+  await pg.click("#console-dns .console-detail .plan-card button.approve");
+  await pg.waitForFunction(() => /192\.0\.2\.11/.test(((document.querySelector("#console-dns .console-detail table") || {}).textContent || "")), null, { timeout: 15000 });
+  await pg.click("#console-dns .console-detail tr:has-text('app.new.example.org.') button:has-text('Delete')");
+  await pg.click("#console-dns .console-detail .plan-card button.approve");
+  await pg.waitForFunction(() => !/app\.new\.example\.org/.test(((document.querySelector("#console-dns .console-detail table") || {}).textContent || "")), null, { timeout: 15000 });
   // a region with no stacks says so
+  await pg.click("#tab-stacks");
   await pg.selectOption("#console-stacks .console-controls select[aria-label=Region]", "us-east-1"); await done("stacks");
   if (!/sws-aws-platform/.test(await pg.textContent("#console-stacks .console-body"))) fail("the platform stack in us-east-1");
   // Firehose in v3.1: See Firehose delivery streams; the stream opens its files in the S3 browser.
@@ -117,7 +122,7 @@ const fail = (m) => { throw new Error(m); };
   await pg.click("#tab-models"); await pg.click("#console-models .console-controls button");
   await pg.waitForSelector("#console-models .console-body >> text=Not yet: Models needs two roles");
   // A Google account that holds read-dns but not read-stacks (Dinis, 5 Dec 2026): STS refuses sws-aws-platform-read-stacks,
-  // the stacks part says so, and the DNS zones still read with their own role. A fresh context, so no role is held yet.
+  // the Stacks page says so, and the DNS page reads the zones with its own role and never asks for the stacks role.
   const ctx2 = await br.newContext({ viewport: { width: 1200, height: 900 } }), pg2 = await ctx2.newPage();
   pg2.on("pageerror", (e) => errors.push(e.message));
   pg2.on("request", (r) => { const h = new URL(r.url()).hostname; if (h !== "localhost") outside.push(h); });
@@ -140,13 +145,18 @@ const fail = (m) => { throw new Error(m); };
   const refused = await pg2.textContent("#console-stacks .console-body p.small.refused");
   if (!/^Stacks: refused for this Google account \(.*(AccessDenied|Not authorized)/.test(refused)) fail("refused note: " + refused);
   const st2 = await pg2.textContent("#console-stacks .status");
-  if (!/Stacks refused\. Read the hosted zones\./.test(st2)) fail("refused stacks status: " + st2);
+  if (!/^Stacks refused\.$/.test(st2)) fail("refused stacks status: " + st2);
   if (await pg2.$("#console-stacks .console-body > .s3-wrap")) fail("a stacks table shown although refused");
-  await pg2.click("#console-stacks .console-dns button:has-text('example.com.')");
-  await pg2.waitForFunction(() => /www\.example\.com/.test((document.querySelector("#console-stacks .console-detail") || {}).textContent || ""));
+  await pg2.evaluate(() => { window.__stacksRefused = 0; });
+  await pg2.click("#tab-dns");
+  await pg2.waitForFunction(() => /\bok\b/.test(document.querySelector("#console-dns .status").className), null, { timeout: 20000 });
+  if (/refused/i.test(await pg2.textContent("#console-dns"))) fail("the DNS page says something about stacks being refused");
+  await pg2.click("#console-dns .dns-list button:has-text('example.com.')");
+  await pg2.waitForFunction(() => /www\.example\.com/.test((document.querySelector("#console-dns .console-detail") || {}).textContent || ""));
+  if (await pg2.evaluate(() => window.__stacksRefused)) fail("the DNS page asked for the stacks role");
   await ctx2.close();
   if (errors.length) fail("page errors: " + errors.join(" | "));
   if (outside.length) fail("the twin reached outside the page: " + [...new Set(outside)].join(", "));
-  console.log("OK (consoles: costs, stacks and DNS, IAM roles, Lambda with runs and Firehose, CloudFront, Activity, Models waiting for its roles, DNS zones when stacks are refused, Feedback sealed to its lane; details open; nothing left the page)");
+  console.log("OK (consoles: costs, stacks, DNS (a zone as its own view, Back to zones), IAM roles, Lambda with runs and Firehose, CloudFront, Activity, Models waiting for its roles, DNS zones when stacks are refused (the DNS page never asks for the stacks role), Feedback sealed to its lane; details open; nothing left the page)");
   await br.close(); srv.close();
 })().catch((e) => { console.error("FAIL", e.message); process.exit(1); });

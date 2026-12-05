@@ -1,4 +1,4 @@
-// The consoles: Costs, Stacks and DNS, IAM roles, Lambda and Firehose, CloudFront, Activity, Models, one tab each.
+// The consoles: Costs, Stacks, DNS, IAM roles, Lambda and Firehose, CloudFront, Activity, Models, one tab each.
 // Dinis Cruz, 27 Nov 2026: "allow me to access all that functionality and features in that simulated environment
 // (with ability to also shift to live data for the features that already support it)".
 // Every view reads through the API layer (site/api/), over one send: assume the read role, sign with SigV4, deliver
@@ -167,25 +167,18 @@
     });
   } });
 
-  // ---- Stacks (CloudFormation) and DNS (Route 53) ----
-  var stacks = frame("console-stacks", { role: "read-stacks", tab: "stacks", also: "See DNS zones and records for the zones; each change names its own role", regional: true, button: "Read stacks", show: function (f, acct, send, region, live) {
+  // ---- Stacks (CloudFormation), a page of its own; DNS is its own page below (Dinis, 5 Dec 2026) ----
+  var stacks = frame("console-stacks", { role: "read-stacks", tab: "stacks", regional: true, button: "Read stacks", show: function (f, acct, send, region, live) {
     var cfn = CfnApi(send, { account: acct.id });
-    // DNS has its own role (read-dns): a refused stacks read must not hide the zones (Dinis, 5 Dec 2026, an account
-    // that holds read-dns only). The stacks part says it was refused, and the DNS part reads on its own.
-    function dnsPart(stacksMsg) {
-      var dns = el("div", { class: "console-dns" }); f.body.appendChild(dns); dns.appendChild(h3("DNS (Route 53)"));
-      if (needsTwin(["route53"])) { twinOnly(dns, ["route53"], f); return stacksMsg; }
-      return dnsManager(f, acct, send, dns, live).then(function () { return stacksMsg + " Read the hosted zones."; });
-    }
     return drain(function (n) { return cfn.stacks(region, { next: n }); }).then(function (r) { return r; }, function (e) {
       if (!live()) return null;
       if (!/AccessDenied|not authorized/i.test((e && e.message) || "")) throw e;
       f.body.appendChild(h3("Stacks in " + region));
-      f.body.appendChild(el("p", { class: "small refused", text: "Stacks: refused for this Google account (" + e.message + "). It holds no role for See CloudFormation stacks; the zones below use their own role." }));
+      f.body.appendChild(el("p", { class: "small refused", text: "Stacks: refused for this Google account (" + e.message + "). It holds no role for See CloudFormation stacks. DNS zones are on the DNS page, with their own role." }));
       return null;
     }).then(function (r) {
       if (!live()) return;
-      if (!r) return dnsPart("Stacks refused.");
+      if (!r) return "Stacks refused.";
       f.body.appendChild(h3("Stacks in " + region + " (" + r.items.length + ")"));
       if (!r.items.length) f.body.appendChild(note("No stacks in this region. The platform's own stack is in us-east-1."));
       else f.body.appendChild(table([{ h: "Stack", get: function (s) { return s.name; } }, { h: "Status", get: function (s) { return s.status; } },
@@ -204,11 +197,45 @@
             P.say(f.st, s.name + ": " + x[1].items.length + " resources.", "ok");
           }).catch(function (e) { fail(f.st, e); });
         }));
-      // DNS: Route 53 is global; read once with the stacks.
-      return dnsPart("Read " + r.items.length + " stacks.");
+      return "Read " + r.items.length + " stacks.";
     });
   } });
 
+  // ---- DNS (Route 53): a page of its own. It reads with See DNS zones and records only, never the stacks role. The zone
+  // list is at /dns/; a zone opens as its own view at /dns/<zone name>/, with Back to zones (router.js). ----
+  var dnsState = { zones: null, want: null, byName: {}, show: null, list: null, view: null };
+  var dns = frame("console-dns", { role: "read-dns", tab: "dns", button: "Read zones", show: function (f, acct, send, region, live) {
+    if (needsTwin(["route53"])) { twinOnly(f.body, ["route53"], f); return "Twin only for now."; }
+    var list = el("div", { class: "console-dns dns-list" }), view = el("div", { class: "console-detail dns-zone", hidden: "" });
+    f.body.appendChild(list); f.body.appendChild(view);
+    dnsState.list = list; dnsState.view = view; dnsState.shown = null; dnsState.zones = null;
+    return dnsManager(f, acct, send, list, live).then(function (z) {
+      if (!live()) return;
+      dnsPlace(f);
+      return "Read " + (z ? z.items.length : 0) + " hosted zone" + (z && z.items.length === 1 ? "" : "s") + ".";
+    });
+  } });
+  function zoneKey(name) { return String(name || "").toLowerCase().replace(/\.$/, ""); }
+  // Show what the address names: the list of zones, or one zone as its own view.
+  function dnsPlace(f) {
+    if (!f || !dnsState.list) return;
+    var want = dnsState.want, zone = want ? dnsState.byName[zoneKey(want)] : null;
+    f.sec.classList.toggle("zone-open", !!want);
+    dnsState.list.hidden = !!want;
+    dnsState.view.hidden = !want;
+    if (!want) { dnsState.view.textContent = ""; dnsState.shown = null; return; }
+    if (dnsState.shown === zone && zone) return;
+    dnsState.shown = zone;
+    if (zone) return dnsState.show(zone);
+    var v = dnsState.view; v.textContent = "";
+    v.appendChild(back());
+    v.appendChild(h3(want));
+    v.appendChild(note(dnsState.zones ? "This account has no hosted zone named " + want + "." : "Press Read zones to open " + want + "."));
+  }
+  function back() {
+    var a = window.Router ? Router.link("dns", null, "Back to zones", "back-link") : el("a", { href: "/dns/", class: "back-link", text: "Back to zones" });
+    return el("p", { class: "back" }, [a]);
+  }
   // ---- DNS: Route 53 zones and records, read with the read role; changed with the change role after Approve ----
   // Dinis Cruz, 28 Nov 2026: create a hosted zone, view a zone's records, add (and change, and delete) NS, A, CNAME and
   // TXT records from this UI. Every change is shown first as a plan (what the zone holds now, what it will hold after,
@@ -273,28 +300,37 @@
     function full(name, zoneName) { var n = String(name || "").trim().toLowerCase().replace(/\.$/, ""), z = zoneName.replace(/\.$/, ""); return (!n || n === "@" ? z : n === z || n.slice(-(z.length + 1)) === "." + z ? n : n + "." + z) + "."; }
     function quoteTxt(v) { v = v.trim(); return /^".*"$/.test(v) ? v : "\"" + v.replace(/\\/g, "\\\\").replace(/"/g, "\\\"") + "\""; }
 
+    // A click on a zone writes its address; the view follows the address (dnsPlace). After a change the zone is shown
+    // again in place (showZone), adding no step to the history.
     function openZone(zone) {
-      var d = detail(f); d.appendChild(h3(zone.name + (zone.comment ? "  (" + zone.comment + ")" : "")));
+      dnsState.byName[zoneKey(zone.name)] = zone; dnsState.shown = null;
+      dnsState.want = zoneKey(zone.name);
+      if (window.Router) Router.navigate("dns", dnsState.want); else dnsPlace(f);
+    }
+    dnsState.show = showZone;
+    function showZone(zone) {
+      var d = dnsState.view; d.textContent = ""; d.appendChild(back());
+      d.appendChild(h3(zone.name + (zone.comment ? "  (" + zone.comment + ")" : "")));
       var plan = el("div", {});
       return Promise.all([drain(function (n) { return r53.records(zone.id, { next: n }); }), r53.zone(zone.id).catch(function () { return null; })]).then(function (x) {
         var records = x[0].items, info = x[1];
         if (info && info.nameServers && info.nameServers.length) d.appendChild(kv([["Name servers (give these to your domain's registrar)", info.nameServers.join("  ")]]));
         var tb = el("tbody", {});
         records.forEach(function (rec) {
-          var acts = el("td", {});
+          var acts = el("td", { class: "acts" });
           var editable = TYPES.indexOf(rec.type) >= 0 && !rec.alias && !(rec.type === "NS" && rec.name === zone.name);
           if (editable) {
-            var ch = el("button", { type: "button", class: "linkish", text: "Change" }); ch.onclick = function () { fill(rec); };
-            var del = el("button", { type: "button", class: "linkish", text: "Delete" });
+            var ch = el("button", { type: "button", class: "quiet row-btn", text: "Change", "aria-label": "Change " + rec.type + " " + rec.name }); ch.onclick = function () { fill(rec); };
+            var del = el("button", { type: "button", class: "quiet row-btn", text: "Delete", "aria-label": "Delete " + rec.type + " " + rec.name });
             del.onclick = function () {
               if (guarded(plan, rec.name)) return;
               planCard(plan, "Delete " + rec.type + " " + rec.name, records.map(recLine).join("\n"), records.filter(function (o) { return o !== rec; }).map(recLine).join("\n"),
                 ["Route 53 deletes only an exact match (name, type, TTL and values), as shown. Takes effect within about a minute; resolvers may keep the old answer for up to its TTL (" + rec.ttl + " s)."],
                 { id: "dns-edit-records", values: { zone: zoneId(zone), name: bare(rec.name), type: rec.type, action: "DELETE" } },
                 function (api) { return api.changeRecords(zone.id, [{ action: "DELETE", record: { name: rec.name, type: rec.type, ttl: rec.ttl, values: rec.values } }], "deleted from aws.platform.sovereignweb.site")
-                  .then(function (c) { return waitInSync(api, c.id); }).then(function (c) { openZone(zone); return "Deleted (" + c.status + ")."; }); });
+                  .then(function (c) { return waitInSync(api, c.id); }).then(function (c) { showZone(zone); return "Deleted (" + c.status + ")."; }); });
             };
-            acts.appendChild(ch); acts.appendChild(document.createTextNode(" ")); acts.appendChild(del);
+            acts.appendChild(el("div", { class: "row-acts" }, [ch, del]));
           }
           tb.appendChild(el("tr", {}, [el("td", { text: rec.name }), el("td", { text: rec.type }), el("td", { class: "n", text: rec.ttl === null ? "" : String(rec.ttl) }),
             el("td", { text: rec.alias ? "alias: " + rec.alias.dnsName : (rec.values || []).join(", ") }), acts]));
@@ -320,7 +356,7 @@
           planCard(plan, (existing ? "Change " : "Add ") + tp + " " + nm, records.map(recLine).join("\n"), after.map(recLine).join("\n"),
             [(existing ? "Replaces the record now there (UPSERT)." : "Adds a new record (CREATE).") + " Takes effect within about a minute; resolvers may keep an old answer for up to its TTL."],
             { id: "dns-edit-records", values: { zone: zoneId(zone), name: bare(nm), type: tp, action: change.action } },
-            function (api) { return api.changeRecords(zone.id, [change], "from aws.platform.sovereignweb.site").then(function (c) { return waitInSync(api, c.id); }).then(function (c) { openZone(zone); return (existing ? "Changed" : "Added") + " (" + c.status + ")."; }); });
+            function (api) { return api.changeRecords(zone.id, [change], "from aws.platform.sovereignweb.site").then(function (c) { return waitInSync(api, c.id); }).then(function (c) { showZone(zone); return (existing ? "Changed" : "Added") + " (" + c.status + ")."; }); });
         };
         d.appendChild(el("h4", { text: "Add or change a record" }));
         d.appendChild(el("div", { class: "dns-form" }, [el("div", { class: "row" }, [name, type, ttl]), vals, el("div", { class: "row" }, [show])]));
@@ -330,6 +366,9 @@
 
     return drain(function (n) { return r53.zones({ next: n }); }).then(function (z) {
       if (!live()) return;
+      dnsState.zones = z.items; dnsState.byName = {};
+      z.items.forEach(function (x) { var k = zoneKey(x.name); if (!dnsState.byName[k]) dnsState.byName[k] = x; });
+      dns.appendChild(h3("Hosted zones (" + z.items.length + ")"));
       if (!z.items.length) dns.appendChild(note("No hosted zones yet."));
       else dns.appendChild(table([{ h: "Zone", get: function (x) { return x.name; } }, { h: "Records", n: true, get: function (x) { return x.recordCount; } }, { h: "Private", get: function (x) { return x.private ? "yes" : "no"; } }, { h: "Comment", get: function (x) { return x.comment; } }], z.items, openZone));
       // Create a hosted zone
@@ -348,7 +387,7 @@
           function (api) {
             return api.createZone(n, { comment: com.value.trim() }).then(function (r) {
               return waitInSync(api, r.change.id).then(function () {
-                dns.textContent = ""; dns.appendChild(h3("DNS (Route 53)"));
+                dns.textContent = "";
                 return dnsManager(f, acct, send, dns, live).then(function () { openZone(r.zone); return "Created " + n + ". Name servers: " + r.nameServers.join(", ") + "."; });
               });
             });
@@ -361,6 +400,7 @@
       dns.appendChild(el("h4", { text: "Create a hosted zone" }));
       dns.appendChild(el("div", { class: "row dns-form" }, [dom, com, show]));
       dns.appendChild(plan);
+      return z;
     });
   }
 
@@ -702,16 +742,26 @@
     });
   } });
 
-  var all = [costs, stacks, iam, lambda, cloudfront, activity, models].filter(Boolean);
+  var all = [costs, stacks, dns, iam, lambda, cloudfront, activity, models].filter(Boolean);
   // Called by app.js whenever accounts or sign-in change; and on opening a tab in the twin, the view reads itself.
   function render() {
     all.forEach(function (f) { f.sec.hidden = !P.signedIn(); f.fill(); });
   }
   function opened(name) {
-    var f = { costs: costs, stacks: stacks, iam: iam, lambda: lambda, cloudfront: cloudfront, activity: activity, models: models }[name];
+    var f = { costs: costs, stacks: stacks, dns: dns, iam: iam, lambda: lambda, cloudfront: cloudfront, activity: activity, models: models }[name];
     // Look-sensitive tabs never read on arrival: their Load button is the press that gets the role (design 12).
     if (f && TWIN && P.signedIn() && !f.loaded && !f.sensitive && P.accounts().length) f.run();
   }
-  window.Consoles = { render: render, opened: opened, LIVE: LIVE, corsCheck: corsCheck, checked: function () { return checked; }, liveOk: function (svc) { return TWIN || !!liveOk(svc); }, sender: sender };
+  // The address changed (a link, Back, Forward): DNS shows the zone it names, or the list.
+  function routed(r) {
+    if (!r || r.view !== "dns") return;
+    dnsState.want = r.sub ? zoneKey(r.sub) : null;
+    dnsPlace(dns);
+  }
+  if (window.Router) { var r0 = Router.current(); if (r0.view === "dns" && r0.sub) dnsState.want = zoneKey(r0.sub); }
+  window.Consoles = { render: render, opened: opened, routed: routed, LIVE: LIVE, corsCheck: corsCheck, checked: function () { return checked; }, liveOk: function (svc) { return TWIN || !!liveOk(svc); }, sender: sender };
   render();
+  // The page may have opened on a console's address before this file loaded (a deep link in the twin signs in at once).
+  var now = document.querySelector("[data-tab][aria-current=page]");
+  if (now) opened(now.getAttribute("data-tab"));
 })();
