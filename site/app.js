@@ -30,11 +30,12 @@
     if (window.Consoles) Consoles.opened(name);
   }
   Array.prototype.forEach.call(document.querySelectorAll("[data-tab]"), function (b) { b.onclick = function () { setTab(b.getAttribute("data-tab")); }; });
-  // Arrow keys move between tabs (WAI-ARIA tabs pattern); only the selected tab is in the Tab order.
+  // Arrow keys move between tabs (WAI-ARIA tabs pattern); only the selected tab is in the Tab order. Up and Down
+  // too, as the tabs are a sidebar on a wide screen.
   $("tabs").addEventListener("keydown", function (ev) {
     var all = Array.prototype.slice.call(document.querySelectorAll("[data-tab]")), i = all.indexOf(document.activeElement);
     if (i < 0) return;
-    var j = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: all.length - 1 }[ev.key];
+    var j = { ArrowRight: i + 1, ArrowDown: i + 1, ArrowLeft: i - 1, ArrowUp: i - 1, Home: 0, End: all.length - 1 }[ev.key];
     if (j === undefined) return;
     ev.preventDefault(); j = (j + all.length) % all.length; all[j].focus(); setTab(all[j].getAttribute("data-tab"));
   });

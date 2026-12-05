@@ -116,8 +116,37 @@ const fail = (m) => { throw new Error(m); };
   // Models: waits for its two roles (proposed to iam.aws.a), says so, and calls nothing
   await pg.click("#tab-models"); await pg.click("#console-models .console-controls button");
   await pg.waitForSelector("#console-models .console-body >> text=Not yet: Models needs two roles");
+  // A Google account that holds read-dns but not read-stacks (Dinis, 5 Dec 2026): STS refuses sws-aws-platform-read-stacks,
+  // the stacks part says so, and the DNS zones still read with their own role. A fresh context, so no role is held yet.
+  const ctx2 = await br.newContext({ viewport: { width: 1200, height: 900 } }), pg2 = await ctx2.newPage();
+  pg2.on("pageerror", (e) => errors.push(e.message));
+  pg2.on("request", (r) => { const h = new URL(r.url()).hostname; if (h !== "localhost") outside.push(h); });
+  await pg2.goto(`http://localhost:${srv.address().port}/?twin`);
+  await pg2.waitForSelector("#step1-done:not([hidden])");
+  await pg2.evaluate(() => {
+    const real = window.AwsTwin.handle;
+    window.AwsTwin.handle = function (url, init) {
+      const body = String((init && init.body) || "");
+      if (/sts\.amazonaws\.com/.test(url) && /AssumeRoleWithWebIdentity/.test(body) && /role%2Fsws-aws-platform-read-stacks(&|$)/.test(body)) {
+        window.__stacksRefused = (window.__stacksRefused || 0) + 1;
+        return Promise.resolve(new Response("<ErrorResponse><Error><Code>AccessDenied</Code><Message>Not authorized to perform sts:AssumeRoleWithWebIdentity</Message></Error></ErrorResponse>", { status: 403, headers: { "content-type": "text/xml" } }));
+      }
+      return real.apply(this, arguments);
+    };
+  });
+  await pg2.click("#tab-stacks");
+  await pg2.waitForFunction(() => /\bok\b/.test(document.querySelector("#console-stacks .status").className), null, { timeout: 20000 });
+  if (!(await pg2.evaluate(() => window.__stacksRefused))) fail("refused stacks: read-stacks was never asked for");
+  const refused = await pg2.textContent("#console-stacks .console-body p.small.refused");
+  if (!/^Stacks: refused for this Google account \(.*(AccessDenied|Not authorized)/.test(refused)) fail("refused note: " + refused);
+  const st2 = await pg2.textContent("#console-stacks .status");
+  if (!/Stacks refused\. Read the hosted zones\./.test(st2)) fail("refused stacks status: " + st2);
+  if (await pg2.$("#console-stacks .console-body > .s3-wrap")) fail("a stacks table shown although refused");
+  await pg2.click("#console-stacks .console-dns button:has-text('example.com.')");
+  await pg2.waitForFunction(() => /www\.example\.com/.test((document.querySelector("#console-stacks .console-detail") || {}).textContent || ""));
+  await ctx2.close();
   if (errors.length) fail("page errors: " + errors.join(" | "));
   if (outside.length) fail("the twin reached outside the page: " + [...new Set(outside)].join(", "));
-  console.log("OK (consoles: costs, stacks and DNS, IAM roles, Lambda with runs and Firehose, CloudFront, Activity, Models waiting for its roles, Feedback sealed to its lane; details open; nothing left the page)");
+  console.log("OK (consoles: costs, stacks and DNS, IAM roles, Lambda with runs and Firehose, CloudFront, Activity, Models waiting for its roles, DNS zones when stacks are refused, Feedback sealed to its lane; details open; nothing left the page)");
   await br.close(); srv.close();
 })().catch((e) => { console.error("FAIL", e.message); process.exit(1); });

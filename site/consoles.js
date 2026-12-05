@@ -52,7 +52,7 @@
       });
       var tr = el("tr", {}, cells); tb.appendChild(tr);
     });
-    var t = el("table", { class: "s3-table" }, [el("thead", {}, [el("tr", {}, cols.map(function (c) { return el("th", { text: c.h }); }))]), tb]);
+    var t = el("table", { class: "s3-table" }, [el("thead", {}, [el("tr", {}, cols.map(function (c) { return el("th", c.n ? { class: "n", text: c.h } : { text: c.h }); }))]), tb]);
     return el("div", { class: "s3-wrap" }, [t]);
   }
   function kv(pairs) {
@@ -299,7 +299,7 @@
           tb.appendChild(el("tr", {}, [el("td", { text: rec.name }), el("td", { text: rec.type }), el("td", { class: "n", text: rec.ttl === null ? "" : String(rec.ttl) }),
             el("td", { text: rec.alias ? "alias: " + rec.alias.dnsName : (rec.values || []).join(", ") }), acts]));
         });
-        d.appendChild(el("div", { class: "s3-wrap" }, [el("table", { class: "s3-table" }, [el("thead", {}, [el("tr", {}, ["Name", "Type", "TTL", "Points at", ""].map(function (h) { return el("th", { text: h }); }))]), tb])]));
+        d.appendChild(el("div", { class: "s3-wrap" }, [el("table", { class: "s3-table" }, [el("thead", {}, [el("tr", {}, ["Name", "Type", "TTL", "Points at", ""].map(function (h) { return h ? el("th", h === "TTL" ? { class: "n", text: h } : { text: h }) : el("th", {}, [el("span", { class: "vh", text: "Actions" })]); }))]), tb])]));
 
         // Add or change a record
         var name = el("input", { type: "text", placeholder: "name (blank for " + zone.name.replace(/\.$/, "") + ")", "aria-label": "Record name" });
