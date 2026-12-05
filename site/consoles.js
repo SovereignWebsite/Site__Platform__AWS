@@ -170,8 +170,22 @@
   // ---- Stacks (CloudFormation) and DNS (Route 53) ----
   var stacks = frame("console-stacks", { role: "read-stacks", tab: "stacks", also: "See DNS zones and records for the zones; each change names its own role", regional: true, button: "Read stacks", show: function (f, acct, send, region, live) {
     var cfn = CfnApi(send, { account: acct.id });
-    return drain(function (n) { return cfn.stacks(region, { next: n }); }).then(function (r) {
+    // DNS has its own role (read-dns): a refused stacks read must not hide the zones (Dinis, 5 Dec 2026, an account
+    // that holds read-dns only). The stacks part says it was refused, and the DNS part reads on its own.
+    function dnsPart(stacksMsg) {
+      var dns = el("div", { class: "console-dns" }); f.body.appendChild(dns); dns.appendChild(h3("DNS (Route 53)"));
+      if (needsTwin(["route53"])) { twinOnly(dns, ["route53"], f); return stacksMsg; }
+      return dnsManager(f, acct, send, dns, live).then(function () { return stacksMsg + " Read the hosted zones."; });
+    }
+    return drain(function (n) { return cfn.stacks(region, { next: n }); }).then(function (r) { return r; }, function (e) {
+      if (!live()) return null;
+      if (!/AccessDenied|not authorized/i.test((e && e.message) || "")) throw e;
+      f.body.appendChild(h3("Stacks in " + region));
+      f.body.appendChild(el("p", { class: "small refused", text: "Stacks: refused for this Google account (" + e.message + "). It holds no role for See CloudFormation stacks; the zones below use their own role." }));
+      return null;
+    }).then(function (r) {
       if (!live()) return;
+      if (!r) return dnsPart("Stacks refused.");
       f.body.appendChild(h3("Stacks in " + region + " (" + r.items.length + ")"));
       if (!r.items.length) f.body.appendChild(note("No stacks in this region. The platform's own stack is in us-east-1."));
       else f.body.appendChild(table([{ h: "Stack", get: function (s) { return s.name; } }, { h: "Status", get: function (s) { return s.status; } },
@@ -191,9 +205,7 @@
           }).catch(function (e) { fail(f.st, e); });
         }));
       // DNS: Route 53 is global; read once with the stacks.
-      var dns = el("div", { class: "console-dns" }); f.body.appendChild(dns); dns.appendChild(h3("DNS (Route 53)"));
-      if (needsTwin(["route53"])) { twinOnly(dns, ["route53"], f); return "Read " + r.items.length + " stacks."; }
-      return dnsManager(f, acct, send, dns, live).then(function () { return "Read " + r.items.length + " stacks and the hosted zones."; });
+      return dnsPart("Read " + r.items.length + " stacks.");
     });
   } });
 
