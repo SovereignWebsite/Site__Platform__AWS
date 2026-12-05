@@ -391,7 +391,7 @@
     document.body.classList.toggle("no-accounts", none);
     Array.prototype.forEach.call(document.querySelectorAll("[data-panel]"), function (p) {
       var name = p.getAttribute("data-panel"), n = p.querySelector(".needs-account");
-      if (name === "home" || name === "accounts" || name === "about" || name === "feedback") return;
+      if (name === "home" || name === "usecases" || name === "settings" || name === "accounts" || name === "about" || name === "feedback") return;
       if (none && !n) {
         var go = el("button", { type: "button", text: "Add your AWS account" }); go.onclick = function () { setTab("accounts"); $("acct-label").focus(); };
         var tw = el("button", { type: "button", class: "quiet", text: "Try it on the twin" }); tw.onclick = function () { enterTwin(true); };
@@ -400,7 +400,7 @@
       }
       if (n) n.hidden = !none;
     });
-    $("home").hidden = !mem.idToken; $("settings").hidden = !mem.idToken;
+    $("home").hidden = !mem.idToken; $("settings").hidden = !mem.idToken; $("usecases").hidden = !mem.idToken;
     if (none && currentTab !== "accounts" && currentTab !== "about" && currentTab !== "feedback") { currentTab = "accounts"; if (mem.idToken) R.go("accounts", null, { replace: true }); }
     show(currentTab);
   }

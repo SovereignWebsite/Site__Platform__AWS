@@ -71,6 +71,16 @@ const fail = (m) => { throw new Error(m); };
   await pg.click("#screenshot-toggle");
   await pg.goto(base + "/?twin"); await pg.waitForSelector("#step1-done:not([hidden])"); await shown("home");
 
+  // 3c. Use cases: in the sidebar; each use links to the page that does it, at that page's address.
+  await pg.click("#tab-usecases"); await shown("usecases");
+  if (where() !== "/use-cases/?twin") fail("use cases address: " + where());
+  const uses = await pg.$$eval("#usecases a[data-route]", (as) => as.map((a) => [a.getAttribute("data-route"), a.getAttribute("href")]));
+  const want = { dns: "/dns/", stacks: "/stacks/", s3: "/s3/", lambda: "/lambda/", cloudfront: "/cloudfront/", iam: "/access/", plans: "/plans/", costs: "/costs/", activity: "/activity/", accounts: "/accounts/", settings: "/settings/", feedback: "/feedback/" };
+  for (const [v, p] of Object.entries(want)) if (!uses.some(([r, h]) => r === v && h === p + "?twin")) fail("use case for " + v + ": " + JSON.stringify(uses));
+  await pg.click("#usecases li:has-text('Create a public hosted zone') a"); await shown("dns");
+  await pg.goBack(); await shown("usecases");
+  await pg.goto(base + "/?twin"); await pg.waitForSelector("#step1-done:not([hidden])"); await shown("home");
+
   // 3b. An S3 link from before the paths (/#/s3/<bucket>/) lands under /s3/ with its place.
   const { deps } = await pg.evaluate(() => window.AwsTwin.buckets);
   await pg.goto(base + "/?twin#/s3/" + deps + "/");
@@ -113,6 +123,6 @@ const fail = (m) => { throw new Error(m); };
 
   if (errors.length) fail("page errors: " + errors.join(" | "));
   if (outside.length) fail("the twin reached outside the page: " + [...new Set(outside)].join(", "));
-  console.log("OK (routes: home grid, account chip and menu, Settings with Screenshot mode, deep link through 404.html, clicks write the address, Back and Forward, reload, an old S3 link, DNS and Stacks as two pages, a zone as its own view with Back to zones, Change and Delete side by side at 1200 and 390 px, a real 404)");
+  console.log("OK (routes: home grid, account chip and menu, Settings with Screenshot mode, use cases, deep link through 404.html, clicks write the address, Back and Forward, reload, an old S3 link, DNS and Stacks as two pages, a zone as its own view with Back to zones, Change and Delete side by side at 1200 and 390 px, a real 404)");
   await br.close(); srv.close();
 })().catch((e) => { console.error("FAIL", e.message); process.exit(1); });

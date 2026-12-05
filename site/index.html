@@ -130,6 +130,7 @@
   <a class="tab" id="tab-activity" data-tab="activity" data-route="activity" href="/">Activity</a>
   <a class="tab" id="tab-models" data-tab="models" data-route="models" href="/">Models</a>
   <span class="tab-group" aria-hidden="true">Help</span>
+  <a class="tab" id="tab-usecases" data-tab="usecases" data-route="usecases" href="/">Use cases</a>
   <a class="tab" id="tab-feedback" data-tab="feedback" data-route="feedback" href="/">Feedback</a>
   <a class="tab" id="tab-about" data-tab="about" data-route="about" href="/">How it works</a>
   <div class="side-foot">
@@ -282,6 +283,46 @@
     </div>
     <button type="button" id="screenshot-toggle" class="quiet" aria-pressed="false">Screenshot mode</button>
   </div>
+</section>
+
+<section class="panel" id="usecases" data-panel="usecases" hidden>
+  <div class="panel-head"><h2>Use cases</h2><p class="small">What you can do here today, each with the page that does it.</p></div>
+  <h3 class="uses-group">DNS and domains</h3>
+  <ul class="uses">
+    <li data-uses="dns"><span>See your Route 53 hosted zones and every record in them, with the name servers to give your registrar.</span> <a data-route="dns" href="/">DNS</a></li>
+    <li data-uses="dns"><span>Add, change or delete an A, CNAME, TXT or NS record: the page shows the zone before and after as a plan, and nothing changes until you approve it.</span> <a data-route="dns" href="/">DNS</a></li>
+    <li data-uses="dns"><span>Create a public hosted zone, with its monthly cost in the plan.</span> <a data-route="dns" href="/">DNS</a></li>
+  </ul>
+  <h3 class="uses-group">Infrastructure</h3>
+  <ul class="uses">
+    <li data-uses="stacks"><span>See the CloudFormation stacks in a region: what each made, its parameters, outputs and latest events.</span> <a data-route="stacks" href="/">Stacks</a></li>
+    <li data-uses="s3"><span>Browse buckets, folders and files: JSON shown formatted, .gz logs and zips opened in the browser, a folder of logs summarised. A bucket answers this site once you approve a plan that adds its CORS rule.</span> <a data-route="s3" href="/">S3</a></li>
+    <li data-uses="lambda"><span>See Lambda functions with their recent runs from CloudWatch Logs, and the Firehose streams with where they write.</span> <a data-route="lambda" href="/">Lambda</a></li>
+    <li data-uses="cloudfront"><span>See CloudFront distributions, their domains and aliases, and the origins behind them.</span> <a data-route="cloudfront" href="/">CloudFront</a></li>
+  </ul>
+  <h3 class="uses-group">Access</h3>
+  <ul class="uses">
+    <li data-uses="iam"><span>See who can use this site on the account, and every IAM role with who may assume it and the policies attached.</span> <a data-route="iam" href="/">Access and IAM</a></li>
+    <li data-uses="plans"><span>Approve the site's own plans (a role's trust, this platform's stack update), each shown before and after.</span> <a data-route="plans" href="/">Plans</a></li>
+  </ul>
+  <h3 class="uses-group">Insight</h3>
+  <ul class="uses">
+    <li data-uses="costs"><span>Read this month's costs by service and region, the last 30 days, the forecast to the month end and your budgets.</span> <a data-route="costs" href="/">Costs</a></li>
+    <li data-uses="activity"><span>See what was done in the account from CloudTrail: this site's sessions, changes only, or everything.</span> <a data-route="activity" href="/">Activity</a></li>
+  </ul>
+  <h3 class="uses-group">Getting started and help</h3>
+  <ul class="uses">
+    <li data-uses="accounts"><span>Connect an AWS account: set it up once with CloudFormation, then read it from here.</span> <a data-route="accounts" href="/">Accounts</a></li>
+    <li data-uses="settings"><span>Hide account IDs, email addresses and costs for a screenshot.</span> <a data-route="settings" href="/">Settings</a></li>
+    <li data-uses="feedback"><span>Tell the agents what to fix or build next, with parts of your account if you choose.</span> <a data-route="feedback" href="/">Feedback</a></li>
+  </ul>
+  <p class="small note">Route 53, Lambda, Firehose, CloudWatch Logs, CloudFront and CloudTrail are read in the twin only until a browser check shows that AWS answers this site; the check is a button on each of those pages. <a href="/?twin">Try everything on the twin</a>: a synthetic AWS in this page, nothing real touched.</p>
+  <h3 class="uses-group">Coming next</h3>
+  <ul class="uses next">
+    <li data-uses="models"><span>Chat with an Amazon Bedrock model, and run an agent that browses a site (AgentCore): waits for its roles in the catalogue.</span> <a data-route="models" href="/">Models</a></li>
+    <li><span>Change what the roles can do, on its own site with its own sign-in (Manage roles, being set up).</span></li>
+    <li><span>Roles the catalogue lists for later: publish files to a bucket, deploy and run a Lambda function, clear a CloudFront cache.</span></li>
+  </ul>
 </section>
 
 <section class="panel" id="about" data-panel="about">
