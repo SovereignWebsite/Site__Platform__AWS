@@ -14,7 +14,7 @@ const fail = (m) => { throw new Error(m); };
 (async () => {
   const br = await chromium.launch(); const pg = await br.newPage({ viewport: { width: 1200, height: 900 } });
   const errors = []; pg.on("pageerror", (e) => errors.push(e.message));
-  await pg.goto(`http://localhost:${srv.address().port}/?twin`);
+  await pg.goto(`http://localhost:${srv.address().port}/s3/?twin`);
   await pg.waitForSelector("#twin-bar:not([hidden])");
   await pg.waitForSelector("#step1-done:not([hidden])");
   const { deps } = await pg.evaluate(() => window.AwsTwin.buckets);

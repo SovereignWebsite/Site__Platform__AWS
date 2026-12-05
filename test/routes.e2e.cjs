@@ -44,7 +44,17 @@ const fail = (m) => { throw new Error(m); };
   // Each view's title names it.
   if (!/^Costs · /.test(await pg.title())) fail("title: " + await pg.title());
 
-  // 3. An S3 link from before the paths (/#/s3/<bucket>/) lands under /s3/ with its place.
+  // 3. Home: once signed in, "/" is a grid of the sections; a card opens its page; Back returns to Home.
+  await pg.goto(base + "/?twin");
+  await pg.waitForSelector("#step1-done:not([hidden])"); await shown("home");
+  const cards = await pg.$$eval("#home .home-card", (as) => as.map((a) => a.getAttribute("data-route") + " " + a.getAttribute("href")));
+  for (const v of ["dns /dns/?twin", "stacks /stacks/?twin", "s3 /s3/?twin", "iam /access/?twin", "costs /costs/?twin"]) if (!cards.includes(v)) fail("home card " + v + ": " + cards.join(", "));
+  await pg.click("#home .home-card[data-route=dns]"); await shown("dns");
+  if (where() !== "/dns/?twin") fail("card address: " + where());
+  await pg.goBack(); await shown("home");
+  if (where() !== "/?twin") fail("back to home: " + where());
+
+  // 3b. An S3 link from before the paths (/#/s3/<bucket>/) lands under /s3/ with its place.
   const { deps } = await pg.evaluate(() => window.AwsTwin.buckets);
   await pg.goto(base + "/?twin#/s3/" + deps + "/");
   await pg.waitForSelector("#s3-list >> text=lambdas-dependencies/");
@@ -86,6 +96,6 @@ const fail = (m) => { throw new Error(m); };
 
   if (errors.length) fail("page errors: " + errors.join(" | "));
   if (outside.length) fail("the twin reached outside the page: " + [...new Set(outside)].join(", "));
-  console.log("OK (routes: deep link through 404.html, clicks write the address, Back and Forward, reload, an old S3 link, DNS and Stacks as two pages, a zone as its own view with Back to zones, Change and Delete side by side at 1200 and 390 px, a real 404)");
+  console.log("OK (routes: home grid, deep link through 404.html, clicks write the address, Back and Forward, reload, an old S3 link, DNS and Stacks as two pages, a zone as its own view with Back to zones, Change and Delete side by side at 1200 and 390 px, a real 404)");
   await br.close(); srv.close();
 })().catch((e) => { console.error("FAIL", e.message); process.exit(1); });

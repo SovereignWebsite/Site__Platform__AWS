@@ -46,7 +46,7 @@
   </ul>
 </details>
 <header class="top">
-  <a class="name" href="/">AWS Platform Sovereign Website</a>
+  <a class="name" href="/" data-route="home">AWS Platform Sovereign Website</a>
   <nav class="own" aria-label="This site">
     <a href="/start/">Start here</a>
     <a href="/agents/">Use with your AI</a>
@@ -106,10 +106,11 @@
 
 <nav id="tabs" class="tabs" aria-label="Sections" hidden>
   <span class="tab-group" aria-hidden="true">Overview</span>
+  <a class="tab" id="tab-home" data-tab="home" data-route="home" href="/">Home</a>
   <a class="tab" id="tab-accounts" data-tab="accounts" data-route="accounts" href="/">Accounts</a>
   <span class="tab-group" aria-hidden="true">Infrastructure</span>
-  <a class="tab" id="tab-s3" data-tab="s3" data-route="s3" href="/">S3</a>
   <a class="tab" id="tab-dns" data-tab="dns" data-route="dns" href="/">DNS</a>
+  <a class="tab" id="tab-s3" data-tab="s3" data-route="s3" href="/">S3</a>
   <a class="tab" id="tab-stacks" data-tab="stacks" data-route="stacks" href="/">Stacks</a>
   <a class="tab" id="tab-lambda" data-tab="lambda" data-route="lambda" href="/">Lambda</a>
   <a class="tab" id="tab-cloudfront" data-tab="cloudfront" data-route="cloudfront" href="/">CloudFront</a>
@@ -124,6 +125,23 @@
   <a class="tab" id="tab-feedback" data-tab="feedback" data-route="feedback" href="/">Feedback</a>
   <a class="tab" id="tab-about" data-tab="about" data-route="about" href="/">How it works</a>
 </nav>
+
+<section class="panel" id="home" data-panel="home" hidden>
+  <div class="panel-head"><h2>Home</h2><p class="small">Every part of this site, one card each. Pick one to open it; the sidebar takes you to the others.</p></div>
+  <ul class="home-grid">
+    <li><a class="home-card" data-route="dns" data-ico="dns" href="/"><span class="home-card-group">Infrastructure</span><span class="home-card-title">DNS</span><span class="home-card-text">Your Route 53 hosted zones and their records. Add, change or delete a record, or create a zone, as a plan you approve.</span></a></li>
+    <li><a class="home-card" data-route="s3" data-ico="s3" href="/"><span class="home-card-group">Infrastructure</span><span class="home-card-title">S3</span><span class="home-card-text">Buckets, folders and files. JSON shown formatted; .gz logs and zips opened in the browser.</span></a></li>
+    <li><a class="home-card" data-route="stacks" data-ico="stacks" href="/"><span class="home-card-group">Infrastructure</span><span class="home-card-title">Stacks</span><span class="home-card-text">CloudFormation stacks in a region: what each made, its outputs and its latest events.</span></a></li>
+    <li><a class="home-card" data-route="lambda" data-ico="lambda" href="/"><span class="home-card-group">Infrastructure</span><span class="home-card-title">Lambda</span><span class="home-card-text">Functions with their recent runs from CloudWatch Logs, and the Firehose streams with where they write.</span></a></li>
+    <li><a class="home-card" data-route="cloudfront" data-ico="cloudfront" href="/"><span class="home-card-group">Infrastructure</span><span class="home-card-title">CloudFront</span><span class="home-card-text">Distributions, their domains and aliases, and the origins behind them.</span></a></li>
+    <li><a class="home-card" data-route="iam" data-ico="iam" href="/"><span class="home-card-group">Access</span><span class="home-card-title">Access and IAM</span><span class="home-card-text">Who can use this site on the account, and every IAM role with its trust and policies.</span></a></li>
+    <li><a class="home-card" data-route="plans" data-ico="plans" href="/"><span class="home-card-group">Access</span><span class="home-card-title">Plans</span><span class="home-card-text">Changes waiting for your approval, each shown before and after; and the ones already done.</span></a></li>
+    <li><a class="home-card" data-route="costs" data-ico="costs" href="/"><span class="home-card-group">Insight</span><span class="home-card-title">Costs</span><span class="home-card-text">This month so far by service and region, the last 30 days, the forecast and your budgets.</span></a></li>
+    <li><a class="home-card" data-route="activity" data-ico="activity" href="/"><span class="home-card-group">Insight</span><span class="home-card-title">Activity</span><span class="home-card-text">What was done in the account, from CloudTrail: this site's sessions, changes only, or everything.</span></a></li>
+    <li><a class="home-card" data-route="models" data-ico="models" href="/"><span class="home-card-group">Insight</span><span class="home-card-title">Models</span><span class="home-card-text">Amazon Bedrock models and a chat with one of them, once its roles are in the catalogue.</span></a></li>
+    <li><a class="home-card" data-route="accounts" data-ico="accounts" href="/"><span class="home-card-group">Overview</span><span class="home-card-title">Accounts</span><span class="home-card-text">The AWS accounts this browser knows: set one up once with CloudFormation, then read it.</span></a></li>
+  </ul>
+</section>
 
 <section class="panel" id="step2" data-panel="accounts" hidden>
   <div class="panel-head"><h2>Your AWS accounts</h2><p class="small">Kept in this browser only, sealed with its key; never on the page or in any repository.</p></div>

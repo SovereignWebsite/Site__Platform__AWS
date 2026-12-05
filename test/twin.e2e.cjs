@@ -23,8 +23,8 @@ const fail = (m) => { throw new Error(m); };
   await pg.waitForSelector("#twin-bar:not([hidden])");
   await pg.waitForSelector("#step1-done:not([hidden])");
   if (!(await pg.textContent("#who")).includes("Twin visitor")) fail("twin identity");
-  // the twin opens on S3; the account is read on entry
-  if ((await pg.getAttribute("#tab-s3", "aria-current")) !== "page") fail("twin did not open on S3");
+  // the twin opens on Home, a grid of the sections; the account is read on entry
+  if ((await pg.getAttribute("#tab-home", "aria-current")) !== "page" || !(await pg.isVisible("#home .home-card[data-route=dns]"))) fail("twin did not open on Home");
   if (await pg.isVisible("#add-account")) fail("add-account form shown in the twin");
   await pg.click("#tab-accounts");
   // the account: set up already and read on entry; no CloudFormation steps, no sign out or forget in the twin
@@ -36,8 +36,8 @@ const fail = (m) => { throw new Error(m); };
   if (!/\d\d:\d\d [A-Z]/.test(await pg.textContent("#accounts .stats"))) fail("Until is not 24-hour with a zone");
   // tabs by keyboard
   await pg.focus("#tab-accounts"); await pg.keyboard.press("ArrowRight");
-  if ((await pg.evaluate(() => document.activeElement.id)) !== "tab-s3" || (await pg.getAttribute("#tab-s3", "aria-current")) !== "page") fail("arrow key on tabs");
-  if (new URL(pg.url()).pathname !== "/s3/" || !pg.url().includes("?twin")) fail("the arrow key did not move the address: " + pg.url());
+  if ((await pg.evaluate(() => document.activeElement.id)) !== "tab-dns" || (await pg.getAttribute("#tab-dns", "aria-current")) !== "page") fail("arrow key on tabs");
+  if (new URL(pg.url()).pathname !== "/dns/" || !pg.url().includes("?twin")) fail("the arrow key did not move the address: " + pg.url());
   if (!(await pg.textContent("#accounts")).includes("sws-aws-platform-read-billing")) fail("twin read role");
   // plans in v3.1: the three plans were written for v2.2's change role, which v3.1 removes: not possible here.
   await pg.click("#tab-plans");

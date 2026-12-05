@@ -26,9 +26,9 @@ const fail = (m) => { throw new Error(m); };
       t = x; } });
   });
   const port = srv.address().port;
-  await pg.goto(`http://localhost:${port}/?twin`);
+  await pg.goto(`http://localhost:${port}/s3/?twin`);
   await pg.waitForSelector("#step1-done:not([hidden])");
-  // The twin opens on S3 and lists buckets: List buckets and files is held, a look role, kept for the hour.
+  // On S3 the twin lists the buckets: List buckets and files is held, a look role, kept for the hour.
   await pg.waitForSelector("#s3-buckets button:has-text('demo.static.example')");
   await pg.waitForFunction(() => /^Roles [1-9]/.test(document.querySelector("#wallet-summary").textContent));
   await pg.click("#wallet-summary");

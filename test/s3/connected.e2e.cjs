@@ -17,10 +17,10 @@ const golden = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "api", "gol
 (async () => {
   const br = await chromium.launch(); const pg = await br.newPage({ viewport: { width: 1200, height: 900 } });
   const errors = []; pg.on("pageerror", (e) => errors.push(e.message));
-  await pg.goto(`http://localhost:${srv.address().port}/?twin`);
+  await pg.goto(`http://localhost:${srv.address().port}/s3/?twin`);
   await pg.waitForSelector("#twin-bar:not([hidden])");
   await pg.waitForSelector("#step1-done:not([hidden])");
-  await pg.addScriptTag({ url: "api/graph.js" });
+  await pg.addScriptTag({ url: "/api/graph.js" });
   const real = await pg.evaluate(() => !!(window.Graph && window.Graph.neighbours));
   const logs = golden.nodes.find((n) => n.type === "bucket" && /cloudfront-logs/.test(n.label));
   if (!logs) fail("no logs bucket in the golden graph");

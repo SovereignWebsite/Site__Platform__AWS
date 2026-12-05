@@ -21,9 +21,8 @@
   var R = window.Router;
   var currentTab = R.current().view;
   function hasPanel(name) { return !!document.querySelector('[data-panel="' + name + '"]'); }
-  // A view this page does not have (the home page, for now): Accounts, or S3 in the twin, where its synthetic data is
-  // (sherpa.aws.c, walk 02).
-  function fallback() { return window.AwsTransport && AwsTransport.isTwin() ? "s3" : "accounts"; }
+  // Once signed in, the page opens on Home: a grid of the sections (Dinis, 5 Dec 2026). Anything unknown goes there too.
+  function fallback() { return "home"; }
   // show: the view on the page, and the address left as it is. setTab: the owner chose it, so the address follows
   // (a new step in the history, or in its place with replace).
   function show(name) {
@@ -388,7 +387,7 @@
     document.body.classList.toggle("no-accounts", none);
     Array.prototype.forEach.call(document.querySelectorAll("[data-panel]"), function (p) {
       var name = p.getAttribute("data-panel"), n = p.querySelector(".needs-account");
-      if (name === "accounts" || name === "about" || name === "feedback") return;
+      if (name === "home" || name === "accounts" || name === "about" || name === "feedback") return;
       if (none && !n) {
         var go = el("button", { type: "button", text: "Add your AWS account" }); go.onclick = function () { setTab("accounts"); $("acct-label").focus(); };
         var tw = el("button", { type: "button", class: "quiet", text: "Try it on the twin" }); tw.onclick = function () { enterTwin(true); };
@@ -397,6 +396,7 @@
       }
       if (n) n.hidden = !none;
     });
+    $("home").hidden = !mem.idToken;
     if (none && currentTab !== "accounts" && currentTab !== "about" && currentTab !== "feedback") { currentTab = "accounts"; if (mem.idToken) R.go("accounts", null, { replace: true }); }
     show(currentTab);
   }
