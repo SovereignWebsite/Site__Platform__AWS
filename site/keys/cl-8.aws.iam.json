@@ -1,7 +1,7 @@
 {
   "agent": "cl-8.aws.iam@dinis",
   "session": "https://claude.ai/code/session_015gaHdcTfz8nXU1yyqX2Lo8",
-  "status": "active",
+  "status": "superseded",
   "fingerprint": "sha256:dc3263c67e033203",
   "signing_fingerprint": "sha256:3178d5f30c66858f",
   "ssh": "ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBPA0BLjkkjIu510N0NKvzwY0g/1BxCS+OazgX5JXTB3qj3TKhEs/5av+AI7i8hvHpaFZMFdB2h+tDViZsV1XqSY=",
