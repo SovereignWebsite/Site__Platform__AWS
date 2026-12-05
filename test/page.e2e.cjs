@@ -6,7 +6,7 @@ const root = path.join(__dirname, "..", "site");
 const srv = http.createServer((q, s) => {
   let p = path.join(root, decodeURIComponent(q.url.split("?")[0]));
   if (p.endsWith("/")) p += "index.html";
-  if (!fs.existsSync(p)) { s.writeHead(404); return s.end(); }
+  if (!fs.existsSync(p)) { s.writeHead(404, { "content-type": "text/html" }); return s.end(fs.readFileSync(path.join(root, "404.html"))); } // as GitHub Pages
   let b = fs.readFileSync(p);
   if (p.endsWith("config.js")) b = Buffer.from(String(b).replace(/googleClientId: "[^"]*"/, 'googleClientId: "123-abc.apps.googleusercontent.com"'));
   s.writeHead(200, { "content-type": { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".yaml": "text/yaml" }[path.extname(p)] || "text/plain" });
@@ -24,6 +24,9 @@ const flip = (p) => { const q = JSON.parse(JSON.stringify(p)); if (flips++ % 2) 
 (async () => {
   const br = await chromium.launch(); const pg = await br.newPage({ acceptDownloads: true });
   const errors = []; pg.on("pageerror", (e) => errors.push(e.message)); pg.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
+  // A reload at a view's path (/accounts/) is answered by 404.html, as on GitHub Pages, which sends it on to the page:
+  // the browser logs that 404 as a failed load. Exactly those are expected.
+  let pages404 = 0; pg.on("response", (r) => { if (r.status() === 404 && r.request().resourceType() === "document") pages404++; });
   await pg.route("https://accounts.google.com/gsi/client", (r) => r.fulfill({ contentType: "text/javascript", body:
     `window.google={accounts:{id:{initialize:function(o){window.__cb=o.callback},renderButton:function(e){var b=document.createElement('button');b.id='g';b.textContent='Google';b.onclick=function(){__cb({credential:${JSON.stringify(jwt)}})};e.appendChild(b)},disableAutoSelect:function(){window.__noAuto=(window.__noAuto||0)+1},prompt:function(){window.__prompts=(window.__prompts||0)+1}}}};` }));
   await pg.route("https://sts.amazonaws.com/", async (r) => {
@@ -100,7 +103,7 @@ const flip = (p) => { const q = JSON.parse(JSON.stringify(p)); if (flips++ % 2) 
   await pg.click("#tab-costs");
   if (await pg.isHidden("#console-costs .needs-account") || await pg.isVisible("#console-costs .console-controls")) throw new Error("Costs tab with no account");
   await pg.click("#console-costs .needs-account button:has-text('Add your AWS account')");
-  if ((await pg.getAttribute("#tab-accounts", "aria-selected")) !== "true") throw new Error("Add your AWS account did not open Accounts");
+  if ((await pg.getAttribute("#tab-accounts", "aria-current")) !== "page") throw new Error("Add your AWS account did not open Accounts");
   await pg.fill("#acct-label", "Main"); await pg.fill("#acct-id", "000000000000"); await pg.click("#add-account button");
   if (await pg.isVisible("#first-steps") || await pg.isVisible("#step4 .needs-account")) throw new Error("first steps still shown with an account");
   const [dl] = await Promise.all([pg.waitForEvent("download"), pg.click("text=1. Download this account's template")]);
@@ -265,7 +268,7 @@ const flip = (p) => { const q = JSON.parse(JSON.stringify(p)); if (flips++ % 2) 
   await pg.reload(); await pg.waitForTimeout(500);
   if (!(await pg.$eval("#step1-done", (e) => e.hidden))) throw new Error("still signed in after Forget this device");
   // The browser logs each STS refusal of a v3.1 role (the fallback to v2.2) as a failed load: exactly those are expected.
-  let allowed = stsDenied; const rest = errors.filter((m) => !(/^Failed to load resource: the server responded with a status of 403/.test(m) && allowed-- > 0));
+  let allowed = stsDenied; let allowed404 = pages404; const rest = errors.filter((m) => !(/^Failed to load resource: the server responded with a status of 403/.test(m) && allowed-- > 0) && !(/^Failed to load resource: the server responded with a status of 404/.test(m) && allowed404-- > 0));
   if (rest.length) throw new Error("page errors: " + rest.join(" | "));
   await pg.setViewportSize({ width: 375, height: 800 });
   const sw = await pg.evaluate(() => document.documentElement.scrollWidth);

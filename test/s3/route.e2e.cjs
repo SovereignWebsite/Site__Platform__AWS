@@ -7,7 +7,7 @@ const root = path.join(__dirname, "..", "..", "site");
 const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".yaml": "text/yaml" };
 const srv = http.createServer((q, s) => {
   let p = path.join(root, decodeURIComponent(q.url.split("?")[0])); if (p.endsWith("/")) p += "index.html";
-  if (!fs.existsSync(p)) { s.writeHead(404); return s.end(); }
+  if (!fs.existsSync(p)) { s.writeHead(404, { "content-type": "text/html" }); return s.end(fs.readFileSync(path.join(root, "404.html"))); } // as GitHub Pages
   s.writeHead(200, { "content-type": types[path.extname(p)] || "application/octet-stream" }); s.end(fs.readFileSync(p));
 }).listen(0);
 const fail = (m) => { throw new Error(m); };
@@ -38,7 +38,7 @@ const fail = (m) => { throw new Error(m); };
   await pg.reload();
   await pg.waitForSelector("#s3-file >> text=demo_handler/handler.py");
   if (!(await pg.textContent("#s3-list")).includes(zip)) fail("folder not listed after reload");
-  if ((await pg.getAttribute("#tab-s3", "aria-selected")) !== "true") fail("S3 tab not shown after reload");
+  if ((await pg.getAttribute("#tab-s3", "aria-current")) !== "page") fail("S3 tab not shown after reload");
 
   // 3. Back goes to the folder (file closed), then to the bucket's top.
   await pg.goBack();

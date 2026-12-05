@@ -19,7 +19,7 @@ const ROLES = [
 ];
 const srv = http.createServer((q, s) => {
   let p = path.join(root, decodeURIComponent(q.url.split("?")[0])); if (p.endsWith("/")) p += "index.html";
-  if (!fs.existsSync(p)) { s.writeHead(404); return s.end(); }
+  if (!fs.existsSync(p)) { s.writeHead(404, { "content-type": "text/html" }); return s.end(fs.readFileSync(path.join(root, "404.html"))); } // as GitHub Pages
   let body = fs.readFileSync(p);
   if (p.endsWith("roles-data.js")) body = Buffer.concat([body, Buffer.from("\n;window.ROLES_CATALOGUE.roles.push.apply(window.ROLES_CATALOGUE.roles, " + JSON.stringify(ROLES) + ");\n")]);
   s.writeHead(200, { "content-type": types[path.extname(p)] || "application/octet-stream" }); s.end(body);

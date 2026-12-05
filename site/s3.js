@@ -89,7 +89,7 @@
     if (r.bad) return P.say(st, "This address does not name an S3 bucket and file; nothing was opened.", "bad");
     if (!P.signedIn() || !pickAccount()) { pending = r; return; }
     arrive = true;
-    var tab = $("tab-s3"); if (tab && tab.getAttribute("aria-selected") !== "true") tab.click();
+    var tab = $("tab-s3"); if (tab && tab.getAttribute("aria-current") !== "page") tab.click();
     if (r.bucket === state.bucket && state.bucketRegion && $("s3-list")) {
       // Same bucket, already answering: only the folder or the file changes.
       if (r.prefix !== state.prefix) { state.prefix = r.prefix; return listObjects(null, r.key); }

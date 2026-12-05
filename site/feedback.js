@@ -90,7 +90,7 @@
     };
     lane.onclick = function () {
       lane.disabled = true; P.say(st, "Sealing and sending...");
-      FeedbackLane.load("feedback/inbox.json").then(function (cfg) {
+      FeedbackLane.load("/feedback/inbox.json").then(function (cfg) {
         return FeedbackLane.send(cfg, text, { to: to.value, subject: title.value.trim() || null }).then(function (r) {
           P.say(st, "Sent, sealed to " + cfg.agent + " (" + cfg.recipient.fingerprint + "). Only it can open the message; it passes it to " + to.value + ". Reference " + r.id + ".", "ok");
         });

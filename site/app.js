@@ -17,23 +17,41 @@
     return e;
   }
 
-  // ---- Tabs (the chosen one is remembered in this browser; a convenience only) ----
-  var currentTab = "accounts";
-  try { currentTab = localStorage.getItem("sws-aws-tab") || "accounts"; } catch (e) { /* none */ }
-  function setTab(name) {
+  // ---- Views: one shown at a time, each at its own address (router.js); Back and Forward move between them ----
+  var R = window.Router;
+  var currentTab = R.current().view;
+  function hasPanel(name) { return !!document.querySelector('[data-panel="' + name + '"]'); }
+  // A view this page does not have (the home page, for now): Accounts, or S3 in the twin, where its synthetic data is
+  // (sherpa.aws.c, walk 02).
+  function fallback() { return window.AwsTransport && AwsTransport.isTwin() ? "s3" : "accounts"; }
+  // show: the view on the page, and the address left as it is. setTab: the owner chose it, so the address follows
+  // (a new step in the history, or in its place with replace).
+  function show(name) {
+    if (!hasPanel(name)) name = fallback();
     currentTab = name;
-    try { localStorage.setItem("sws-aws-tab", name); } catch (e) { /* none */ }
-    Array.prototype.forEach.call(document.querySelectorAll("[data-tab]"), function (b) { var on = b.getAttribute("data-tab") === name; b.setAttribute("aria-selected", on ? "true" : "false"); b.tabIndex = on ? 0 : -1; });
+    Array.prototype.forEach.call(document.querySelectorAll("[data-tab]"), function (b) { if (b.getAttribute("data-tab") === name) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
     Array.prototype.forEach.call(document.querySelectorAll("[data-panel]"), function (p) { p.classList.toggle("off", !!mem.idToken && p.getAttribute("data-panel") !== name); });
+    var head = document.querySelector('[data-panel="' + name + '"] h2');
+    document.title = (head && name !== "home" ? head.textContent + " \u00b7 " : "") + "AWS Platform Sovereign Website";
     // Look-sensitive roles are "for this tab" (design 12, security.aws.a): leaving the tab that asked drops them.
     dropWhere(function (c) { return c.tab && c.tab !== name; });
     if (window.Consoles) Consoles.opened(name);
   }
-  Array.prototype.forEach.call(document.querySelectorAll("[data-tab]"), function (b) { b.onclick = function () { setTab(b.getAttribute("data-tab")); }; });
-  // Arrow keys move between tabs (WAI-ARIA tabs pattern); only the selected tab is in the Tab order. Up and Down
-  // too, as the tabs are a sidebar on a wide screen.
+  function setTab(name, opts) {
+    if (!hasPanel(name)) name = fallback();
+    R.go(name, null, opts);
+    show(name);
+  }
+  // A link was followed, or Back or Forward: show what the address names. A view's own place (a zone) is its own.
+  R.onChange(function (r) {
+    var was = currentTab;
+    show(r.view);
+    if (window.Consoles && Consoles.routed) Consoles.routed(r);
+    if (was !== currentTab) window.scrollTo(0, 0);
+  });
+  // Arrow keys move between the sections (as before the paths); Up and Down too, as they are a sidebar on a wide screen.
   $("tabs").addEventListener("keydown", function (ev) {
-    var all = Array.prototype.slice.call(document.querySelectorAll("[data-tab]")), i = all.indexOf(document.activeElement);
+    var all = Array.prototype.slice.call(document.querySelectorAll("#tabs [data-tab]")), i = all.indexOf(document.activeElement);
     if (i < 0) return;
     var j = { ArrowRight: i + 1, ArrowDown: i + 1, ArrowLeft: i - 1, ArrowUp: i - 1, Home: 0, End: all.length - 1 }[ev.key];
     if (j === undefined) return;
@@ -43,8 +61,6 @@
   // ---- Twin mode: a synthetic AWS (twin.js) behind the same calls; its own identity and accounts ----
   var TWIN = window.AwsTransport && AwsTransport.isTwin();
   function rec(name) { return TWIN ? "twin-" + name : name; }
-  // The twin opens on S3, where its synthetic data is (sherpa.aws.c, walk 02).
-  if (TWIN) currentTab = "s3";
   function b64u(o) { return btoa(JSON.stringify(o)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); }
   function twinToken() { return b64u({ alg: "none", typ: "JWT" }) + "." + b64u({ sub: "000000000000000000001", name: "Twin visitor", email: "visitor@twin.example", exp: Math.floor(Date.now() / 1000) + 3600 }) + ".twin"; }
   function enterTwin(on) { AwsTransport.setTwin(on); location.href = location.pathname + (on ? "?twin" : "?aws"); }
@@ -88,7 +104,7 @@
     scheduleRenew();
     $("who").textContent = (mem.claims.name ? mem.claims.name + " \u00b7 " : "") + (mem.claims.email || "your Google account");
     $("avatar").textContent = ((mem.claims.name || mem.claims.email || "?").trim()[0] || "?").toUpperCase();
-    $("tabs").hidden = false; setTab(currentTab);
+    $("tabs").hidden = false; show(currentTab);
     $("sub").textContent = mem.claims.sub;
     $("step1-done").hidden = false;
     renderAccounts();
@@ -292,7 +308,7 @@
       var dl = el("button", { type: "button", text: "1. Download this account's template" });
       dl.onclick = function () {
         acct.sub = mem.claims.sub; saveAccounts(accounts);
-        fetch("cloudformation/bootstrap.yaml").then(function (r) { return r.text(); }).then(function (t) {
+        fetch("/cloudformation/bootstrap.yaml").then(function (r) { return r.text(); }).then(function (t) {
           var a = el("a", { download: "sws-aws-platform.yaml", href: URL.createObjectURL(new Blob([templateWithDefaults(t)], { type: "text/yaml" })) });
           document.body.appendChild(a); a.click(); a.remove();
         });
@@ -381,8 +397,8 @@
       }
       if (n) n.hidden = !none;
     });
-    if (none && currentTab !== "accounts" && currentTab !== "about" && currentTab !== "feedback") currentTab = "accounts";
-    setTab(currentTab);
+    if (none && currentTab !== "accounts" && currentTab !== "about" && currentTab !== "feedback") { currentTab = "accounts"; if (mem.idToken) R.go("accounts", null, { replace: true }); }
+    show(currentTab);
   }
   $("copy-accounts").onclick = function () {
     var text = JSON.stringify(accounts.map(function (a) { return { label: a.label, id: a.id }; }));
@@ -425,7 +441,7 @@
       if (plan.action === "cloudformation.update_stack") {
         return Promise.all([
           cfn(c, { Action: "GetTemplate", StackName: plan.stack, TemplateStage: "Original" }).then(function (d) { return xmlText(d, "TemplateBody"); }),
-          fetch(plan.template).then(function (r) { return r.text(); })
+          fetch(new URL(plan.template, location.origin + "/").href).then(function (r) { return r.text(); })
         ]).then(function (t) { return Plans.sameTemplate(t[0], t[1]) ? "done" : "waiting"; });
       }
       return getRole(c, plan.target_role).then(function (now) { return Plans.apply(now, plan).unchanged ? "done" : "waiting"; });
@@ -558,7 +574,7 @@
     assume(acct, plan.role, { plan: pid, step: 1 }).then(function (c) {
       return Promise.all([
         cfn(c, { Action: "GetTemplate", StackName: plan.stack, TemplateStage: "Original" }).then(function (d) { return xmlText(d, "TemplateBody"); }),
-        fetch(plan.template).then(function (r) { return r.text(); })
+        fetch(new URL(plan.template, location.origin + "/").href).then(function (r) { return r.text(); })
       ]).then(function (t) {
         var before = t[0], after = t[1];
         if (Plans.sameTemplate(before, after)) return end("Nothing to do: " + plan.stack + " already runs this site's template.", "ok");
@@ -608,8 +624,8 @@
     }).catch(function (e) { end(e.message + (/AccessDenied|not authorized/.test(e.message) ? " (The stack must run template v2 or later before it can update itself; the first update to v2 is made in the console.)" : ""), "bad"); });
   }
 
-  fetch("plans/index.json").then(function (r) { return r.json(); }).then(function (ix) {
-    return Promise.all(ix.plans.map(function (id) { return fetch("plans/" + id + ".json").then(function (r) { return r.json(); }); }));
+  fetch("/plans/index.json").then(function (r) { return r.json(); }).then(function (ix) {
+    return Promise.all(ix.plans.map(function (id) { return fetch("/plans/" + id + ".json").then(function (r) { return r.json(); }); }));
   }).then(function (p) { plans = p; renderPlans(); });
 
   $("sign-out").onclick = function () {

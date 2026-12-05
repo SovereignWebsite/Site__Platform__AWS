@@ -1098,7 +1098,7 @@
     var s = build(), A = form.get("Action");
     var read = cfnRead(s, A, form, host.split(".")[1]);
     if (read) return read;
-    var ready = s.template ? Promise.resolve(s.template) : fetch(new URL("cloudformation/bootstrap.yaml", document.baseURI)).then(function (r) { return r.text(); })
+    var ready = s.template ? Promise.resolve(s.template) : fetch(new URL("/cloudformation/bootstrap.yaml", location.origin)).then(function (r) { return r.text(); })
       .then(function (t) { record({ op: "cloudformation.loadTemplate", target: "arn:aws:cloudformation:us-east-1:" + ACCOUNT + ":stack/sws-aws-platform", data: { body: t.replace("Description: >-\n", "Description: >-\n  (twin: an older version)\n") } }); return s.template; });
     return ready.then(function () {
       if (A === "GetTemplate") return xml("<GetTemplateResponse><GetTemplateResult><TemplateBody>" + esc(s.template) + "</TemplateBody></GetTemplateResult></GetTemplateResponse>");

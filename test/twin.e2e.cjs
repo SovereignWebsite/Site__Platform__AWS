@@ -6,7 +6,7 @@ const root = path.join(__dirname, "..", "site");
 const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".yaml": "text/yaml" };
 const srv = http.createServer((q, s) => {
   let p = path.join(root, decodeURIComponent(q.url.split("?")[0])); if (p.endsWith("/")) p += "index.html";
-  if (!fs.existsSync(p)) { s.writeHead(404); return s.end(); }
+  if (!fs.existsSync(p)) { s.writeHead(404, { "content-type": "text/html" }); return s.end(fs.readFileSync(path.join(root, "404.html"))); } // as GitHub Pages
   s.writeHead(200, { "content-type": types[path.extname(p)] || "application/octet-stream" }); s.end(fs.readFileSync(p));
 }).listen(0);
 const fail = (m) => { throw new Error(m); };
@@ -24,7 +24,7 @@ const fail = (m) => { throw new Error(m); };
   await pg.waitForSelector("#step1-done:not([hidden])");
   if (!(await pg.textContent("#who")).includes("Twin visitor")) fail("twin identity");
   // the twin opens on S3; the account is read on entry
-  if ((await pg.getAttribute("#tab-s3", "aria-selected")) !== "true") fail("twin did not open on S3");
+  if ((await pg.getAttribute("#tab-s3", "aria-current")) !== "page") fail("twin did not open on S3");
   if (await pg.isVisible("#add-account")) fail("add-account form shown in the twin");
   await pg.click("#tab-accounts");
   // the account: set up already and read on entry; no CloudFormation steps, no sign out or forget in the twin
@@ -36,8 +36,8 @@ const fail = (m) => { throw new Error(m); };
   if (!/\d\d:\d\d [A-Z]/.test(await pg.textContent("#accounts .stats"))) fail("Until is not 24-hour with a zone");
   // tabs by keyboard
   await pg.focus("#tab-accounts"); await pg.keyboard.press("ArrowRight");
-  if ((await pg.evaluate(() => document.activeElement.id)) !== "tab-s3" || (await pg.getAttribute("#tab-s3", "aria-selected")) !== "true") fail("arrow key on tabs");
-  if ((await pg.getAttribute("#tab-accounts", "tabindex")) !== "-1") fail("roving tabindex");
+  if ((await pg.evaluate(() => document.activeElement.id)) !== "tab-s3" || (await pg.getAttribute("#tab-s3", "aria-current")) !== "page") fail("arrow key on tabs");
+  if (new URL(pg.url()).pathname !== "/s3/" || !pg.url().includes("?twin")) fail("the arrow key did not move the address: " + pg.url());
   if (!(await pg.textContent("#accounts")).includes("sws-aws-platform-read-billing")) fail("twin read role");
   // plans in v3.1: the three plans were written for v2.2's change role, which v3.1 removes: not possible here.
   await pg.click("#tab-plans");

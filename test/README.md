@@ -19,6 +19,7 @@ Run from the repository root (Node 22; the end-to-end test needs Playwright and 
     node test/no-cookies.test.mjs
     node test/wallet.e2e.cjs
     node test/models.e2e.cjs
+    node test/routes.e2e.cjs
 
 - `plan`, `sigv4`, `zip`, `highlight`, `mask`: the pure modules (sigv4 against AWS's published vectors; zip against Python-made zips read only by byte ranges).
 - `page.e2e.cjs`: the whole page in Chromium with Google, STS, IAM, CloudFormation, Cloud Control and S3 stubbed. The stubs copy what real AWS did (a list of one read back as the bare value; condition keys reordered; a bucket change refused outside its region).
@@ -40,3 +41,4 @@ Run from the repository root (Node 22; the end-to-end test needs Playwright and 
 - `api/agentcore-api.test.mjs`: site/api/agentcore-api.js over the twin's InvokeAgentRuntime: AWS's request (host, encoded ARN, signing name, session id of 33 to 256 characters), the agent's events streamed in order over time, the JSON reply, AWS's errors (404, 400, 424, 403), agent events checked (unknown types and non-image screenshots dropped), the proposed agents-run role narrowed by a session policy to one runtime; nothing invented in Event history.
 - `twin/agentcore.test.mjs`: the twin's AgentCore and Bedrock streaming on the wire: one `data:` JSON line per event, the same input giving the same steps, screenshots as plain SVG with text escaped, no request leaving the page; ConverseStream for the proposed models-run role and its session policy.
 - `models.e2e.cjs`: the Models tab in Chromium with the three proposed roles added to the catalogue as served (the catalogue file is not edited): a chat reply streamed onto the page, an agent run with steps and screenshots as they arrive, one plan step per run with its session policy, phone width.
+- `routes.e2e.cjs`: paths for the views (site/router.js) against the twin: a deep link through 404.html (served as GitHub Pages serves it), clicks write the address, Back and Forward, reload, an old `/#/s3/` link lands under `/s3/`, a path that names no view stays a real 404. The e2e servers answer a missing file with site/404.html and status 404, as GitHub Pages does.

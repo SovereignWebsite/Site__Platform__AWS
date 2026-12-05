@@ -10,7 +10,7 @@ const srv = http.createServer((q, s) => {
   const u = decodeURIComponent(q.url.split("?")[0]);
   if (override && u === override.path) { s.writeHead(override.status, { "content-type": "application/json" }); return s.end(override.body); }
   let p = path.join(root, u); if (p.endsWith("/")) p += "index.html";
-  if (!fs.existsSync(p)) { s.writeHead(404); return s.end(); }
+  if (!fs.existsSync(p)) { s.writeHead(404, { "content-type": "text/html" }); return s.end(fs.readFileSync(path.join(root, "404.html"))); } // as GitHub Pages
   s.writeHead(200, { "content-type": types[path.extname(p)] || "application/octet-stream" }); s.end(fs.readFileSync(p));
 }).listen(0);
 const fail = (m) => { throw new Error(m); };
