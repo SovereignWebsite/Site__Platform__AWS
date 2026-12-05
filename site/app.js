@@ -88,7 +88,7 @@
       Object.keys(s.creds || {}).forEach(function (k) { var c = s.creds[k]; if (c && c.id && !c.plan && !c.tab && Roles.storable(c.id) && c.expiration - now > 60 * 1000) mem.creds[k] = c; });
       changed();
       if (s.idToken && !TWIN && decodeJwt(s.idToken).exp * 1000 - now > 60 * 1000) showSignedIn(s.idToken, true);
-      else if (Object.keys(mem.creds).length) { $("who").textContent = "Your Google sign-in has expired; AWS credentials still valid are kept until they end. Sign in again for new ones."; $("step1-done").hidden = false; renderAccounts(); }
+      else if (Object.keys(mem.creds).length) { $("who").textContent = "Your Google sign-in has expired; AWS credentials still valid are kept until they end. Sign in again for new ones."; $("who-short").textContent = "Signed out"; $("step1-done").hidden = false; renderAccounts(); }
     }).catch(function () {});
   }
   function onGoogle(resp) { showSignedIn(resp.credential, false); persist(); }
@@ -101,8 +101,12 @@
     $("restored").hidden = !restored;
     $("signed-out-hero").hidden = true;
     scheduleRenew();
-    $("who").textContent = (mem.claims.name ? mem.claims.name + " \u00b7 " : "") + (mem.claims.email || "your Google account");
-    $("avatar").textContent = ((mem.claims.name || mem.claims.email || "?").trim()[0] || "?").toUpperCase();
+    // The account as a small chip at the top right (Dinis, 5 Dec 2026): the initial and a short name; the menu holds the
+    // full name, the email, the Google account ID, Roles and Forget this device.
+    $("who").textContent = mem.claims.name || mem.claims.email || "Your Google account";
+    $("who-email").textContent = mem.claims.name && mem.claims.email ? mem.claims.email : "";
+    $("who-short").textContent = mem.claims.name ? mem.claims.name.trim().split(/\s+/)[0] : "Account";
+    $("avatar").textContent = $("avatar-big").textContent = ((mem.claims.name || mem.claims.email || "?").trim()[0] || "?").toUpperCase();
     $("tabs").hidden = false; show(currentTab);
     $("sub").textContent = mem.claims.sub;
     $("step1-done").hidden = false;
@@ -396,7 +400,7 @@
       }
       if (n) n.hidden = !none;
     });
-    $("home").hidden = !mem.idToken;
+    $("home").hidden = !mem.idToken; $("settings").hidden = !mem.idToken;
     if (none && currentTab !== "accounts" && currentTab !== "about" && currentTab !== "feedback") { currentTab = "accounts"; if (mem.idToken) R.go("accounts", null, { replace: true }); }
     show(currentTab);
   }
@@ -647,6 +651,11 @@
   // In the twin, Leave the twin is the way out; sign out and forget this device belong to real sign-in.
   if (TWIN) { $("sign-out").hidden = true; $("forget-device").hidden = true; $("add-account").hidden = true; $("twin-add-note").hidden = false;
     $("twin-add-leave").onclick = function () { enterTwin(false); }; if ($("plans-twin-note")) $("plans-twin-note").hidden = false; }
+  // The account menu closes on Escape, on a click outside it, and when a view is chosen.
+  var menu = $("account");
+  document.addEventListener("keydown", function (ev) { if (ev.key === "Escape" && menu.open) { menu.open = false; $("account-chip").focus(); } });
+  document.addEventListener("click", function (ev) { if (menu.open && !menu.contains(ev.target)) menu.open = false; });
+  R.onChange(function () { menu.open = false; });
   if (TWIN && window.AwsTwin) {
     var ps = $("twin-pack");
     Object.keys(AwsTwin.packs).forEach(function (k) { ps.appendChild(el("option", { value: k, text: AwsTwin.packs[k].title })); });

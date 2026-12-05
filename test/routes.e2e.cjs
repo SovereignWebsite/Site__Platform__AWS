@@ -54,6 +54,23 @@ const fail = (m) => { throw new Error(m); };
   await pg.goBack(); await shown("home");
   if (where() !== "/?twin") fail("back to home: " + where());
 
+  // 3a. The account: a small chip at the top right; its menu holds the name, the Google account ID and Roles. Sign out
+  // sits at the foot of the sidebar (hidden in the twin, as before), Screenshot mode on the Settings page.
+  const chip = await pg.$eval("#account-chip", (e) => { const r = e.getBoundingClientRect(); return { w: r.width, h: r.height, right: innerWidth - r.right, text: e.textContent }; });
+  if (chip.h > 48 || chip.w > 240 || chip.right > 220 || !/Twin/.test(chip.text)) fail("account chip: " + JSON.stringify(chip));
+  if (await pg.isVisible(".account-menu")) fail("account menu open on arrival");
+  await pg.click("#account-chip");
+  if (!/Twin visitor/.test(await pg.textContent(".account-menu")) || !(await pg.isVisible("#wallet-summary"))) fail("account menu");
+  await pg.keyboard.press("Escape");
+  if (await pg.isVisible(".account-menu")) fail("Escape did not close the account menu");
+  if ((await pg.$$("#tabs .side-foot #sign-out")).length !== 1) fail("Sign out not at the sidebar's foot");
+  await pg.click("#tab-settings"); await shown("settings");
+  if (where() !== "/settings/?twin" || !(await pg.isVisible("#settings #screenshot-toggle"))) fail("settings: " + where());
+  await pg.click("#screenshot-toggle");
+  if (!(await pg.isVisible("#screenshot-bar")) || /visitor@twin[.]example/.test(await pg.textContent("main"))) fail("screenshot mode from Settings");
+  await pg.click("#screenshot-toggle");
+  await pg.goto(base + "/?twin"); await pg.waitForSelector("#step1-done:not([hidden])"); await shown("home");
+
   // 3b. An S3 link from before the paths (/#/s3/<bucket>/) lands under /s3/ with its place.
   const { deps } = await pg.evaluate(() => window.AwsTwin.buckets);
   await pg.goto(base + "/?twin#/s3/" + deps + "/");
@@ -96,6 +113,6 @@ const fail = (m) => { throw new Error(m); };
 
   if (errors.length) fail("page errors: " + errors.join(" | "));
   if (outside.length) fail("the twin reached outside the page: " + [...new Set(outside)].join(", "));
-  console.log("OK (routes: home grid, deep link through 404.html, clicks write the address, Back and Forward, reload, an old S3 link, DNS and Stacks as two pages, a zone as its own view with Back to zones, Change and Delete side by side at 1200 and 390 px, a real 404)");
+  console.log("OK (routes: home grid, account chip and menu, Settings with Screenshot mode, deep link through 404.html, clicks write the address, Back and Forward, reload, an old S3 link, DNS and Stacks as two pages, a zone as its own view with Back to zones, Change and Delete side by side at 1200 and 390 px, a real 404)");
   await br.close(); srv.close();
 })().catch((e) => { console.error("FAIL", e.message); process.exit(1); });

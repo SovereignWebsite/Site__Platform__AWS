@@ -31,7 +31,8 @@ const fail = (m) => { throw new Error(m); };
   // On S3 the twin lists the buckets: List buckets and files is held, a look role, kept for the hour.
   await pg.waitForSelector("#s3-buckets button:has-text('demo.static.example')");
   await pg.waitForFunction(() => /^Roles [1-9]/.test(document.querySelector("#wallet-summary").textContent));
-  await pg.click("#wallet-summary");
+  // Roles is in the account menu: the chip at the top right opens it.
+  await pg.click("#account-chip"); await pg.click("#wallet-summary");
   const w1 = await pg.textContent("#wallet-body");
   if (!/\(L\) Look List buckets and files\s+kept for the hour/.test(w1) || !/template v3\.1/.test(w1) || !/synthetic/.test(w1)) fail("wallet on arrival: " + w1.slice(0, 300));
   if (!/Manage roles/.test(await pg.textContent("#wallet"))) fail("no Manage roles link");
@@ -113,7 +114,7 @@ const fail = (m) => { throw new Error(m); };
   await pg.evaluate(() => Platform.assume(Platform.accounts()[0], "dns-create-zone", { plan: "abc123", step: 1, values: { domain: "x.example.org" } }));
   await pg.waitForSelector("#wallet-change:not([hidden]) >> text=Holding Create a DNS zone for one plan (plan-abc123-s1)");
   if (!/Roles \d+ \u00b7 1 change/.test(await pg.textContent("#wallet-summary"))) fail("wallet button does not show the change role");
-  if (process.argv[2]) { await pg.click("#wallet-summary"); await pg.screenshot({ path: process.argv[2] }); await pg.click("#wallet-close"); }
+  if (process.argv[2]) { await pg.click("#account-chip"); await pg.click("#wallet-summary"); await pg.screenshot({ path: process.argv[2] }); await pg.click("#wallet-close"); await pg.keyboard.press("Escape"); }
   await pg.click("#wallet-change button:has-text('Drop')");
   await pg.waitForSelector("#wallet-change", { state: "hidden" });
   if (!/Still valid at AWS until \d\d:\d\d UTC/.test(await pg.textContent("#wallet-status"))) fail("drop does not say it is not revocation: " + await pg.textContent("#wallet-status"));
@@ -126,7 +127,7 @@ const fail = (m) => { throw new Error(m); };
 
   // Phone width: the wallet is a full-screen sheet, closed by its button; no sideways scroll.
   await pg.setViewportSize({ width: 375, height: 800 });
-  await pg.click("#tab-accounts"); await pg.click("#wallet-summary");
+  await pg.click("#tab-accounts"); await pg.click("#account-chip"); await pg.click("#wallet-summary");
   const sw = await pg.evaluate(() => document.documentElement.scrollWidth);
   if (sw > 375) fail("horizontal scroll at phone width with the wallet open: " + sw);
   await pg.click("#wallet-close");

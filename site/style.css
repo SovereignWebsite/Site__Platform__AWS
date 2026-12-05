@@ -81,8 +81,32 @@ details > summary { cursor: pointer; }
 .avatar { width: 2.2rem; height: 2.2rem; border-radius: 50%; background: var(--accent); color: var(--accent-fg); display: grid; place-items: center; font-weight: 700; flex: none; }
 .who-text { flex: 1 1 14rem; min-width: 0; line-height: 1.35; } .who { font-weight: 600; overflow-wrap: anywhere; }
 .who-text .small { margin-top: .1rem; }
-.identity-actions { display: flex; gap: .4rem; flex-wrap: wrap; align-items: center; }
-.identity-actions > button { padding: .38rem .75rem; }
+
+/* The account: a chip at the top right that opens a small menu (Dinis, 5 Dec 2026). */
+.account { position: relative; }
+.account > summary { list-style: none; display: inline-flex; align-items: center; gap: .5rem; padding: .25rem .75rem .25rem .3rem; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--panel); color: var(--fg); font-size: .88rem; font-weight: 600; cursor: pointer; max-width: 14rem; }
+.account > summary::-webkit-details-marker { display: none; }
+.account > summary::after { content: ""; width: .38rem; height: .38rem; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg) translateY(-2px); margin-left: .1rem; opacity: .7; }
+.account > summary:hover, .account[open] > summary { border-color: var(--accent); background: var(--hover); }
+.account > summary .avatar { width: 1.7rem; height: 1.7rem; font-size: .8rem; }
+.who-short { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.account:has(.wallet.holding-change) > summary { border-color: var(--warn); background: var(--warn-soft); color: var(--warn); }
+.account-menu { position: absolute; right: 0; top: calc(100% + .4rem); z-index: 45; width: min(24rem, calc(100vw - 1.5rem)); background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow-up); padding: .9rem 1rem; }
+.account:has(.wallet[open]) .account-menu { width: min(34rem, calc(100vw - 1.5rem)); }
+.account-head { display: flex; gap: .7rem; align-items: center; padding-bottom: .7rem; border-bottom: 1px solid var(--line); }
+.account-kv { margin: .7rem 0; font-size: .84rem; }
+.account-menu > .badge { margin: 0 0 .6rem; }
+.account-menu .wallet > summary { display: inline-block; }
+.account-menu .wallet-panel { position: static; width: auto; box-shadow: none; margin: .5rem 0 0; padding: .6rem .7rem; background: var(--panel-2); }
+.account-foot:not(:has(button:not([hidden]))) { display: none; }
+.account-foot { display: flex; justify-content: flex-end; gap: .5rem; margin-top: .8rem; padding-top: .7rem; border-top: 1px solid var(--line); }
+/* Settings */
+.setting { display: flex; flex-wrap: wrap; gap: .8rem 1.5rem; align-items: center; justify-content: space-between; }
+.setting-text { flex: 1 1 22rem; } .setting-text h3 { margin: 0 0 .3rem; } .setting-text p { margin: 0; }
+/* Settings and Sign out at the foot of the sidebar */
+.tabs .side-foot { display: contents; }
+#tab-settings { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0'/%3E%3Ccircle cx='16' cy='6' r='2'/%3E%3Ccircle cx='10' cy='12' r='2'/%3E%3Ccircle cx='18' cy='18' r='2'/%3E%3C/svg%3E"); }
+#sign-out { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l-5-5 5-5M5 12h11'/%3E%3C/svg%3E"); }
 
 /* The section list: a sidebar on a wide screen (the dashboard frame, below), a strip of tabs on a narrow one. The
    group names are for the eye only (aria-hidden); the tabs keep their order, ids and roles. */
@@ -324,8 +348,9 @@ p.small.refused { background: var(--warn-soft); color: var(--warn); border: 1px 
    Wide: the site name and the sections in a sidebar on the left, a top bar with who is signed in, the section at full
    width on the right. Narrow: a compact header, the top bar, and the sections as a strip of tabs that scrolls on its own. */
 body:has(#tabs:not([hidden])) .mark { display: none; }
-body:has(#tabs:not([hidden])) .identity { border-radius: 0; box-shadow: none; border: 0; background: none; padding: 0; }
-body:has(#tabs:not([hidden])) #step1 { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: .6rem 1rem; }
+body:has(#tabs:not([hidden])) .identity { border-radius: 0; box-shadow: none; border: 0; background: none; padding: 0; margin-left: auto; }
+body:has(#tabs:not([hidden])) #step1 { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: .5rem; background: var(--bg); padding: .5rem 0; }
+body:has(#tabs:not([hidden])) #step1 > .warning, body:has(#tabs:not([hidden])) #step1 > .status { flex: 1 1 100%; }
 body:has(#tabs:not([hidden])) #step1 > .warning { margin: .6rem 0 0; }
 body:has(#tabs:not([hidden])) #store-status:not(:empty) { margin: .5rem 0 0; }
 body:has(#tabs:not([hidden])) .panel { margin-top: 0; }
@@ -342,7 +367,7 @@ body:has(#tabs:not([hidden])) footer { margin-top: 2rem; }
   body:has(#tabs:not([hidden])) .top a:focus-visible { outline-color: var(--side-focus); }
   body:has(#tabs:not([hidden])) main.app { max-width: none; margin: 0; padding: 1rem 1.75rem 3rem; }
   body:has(#tabs:not([hidden])) .twin-bar, body:has(#tabs:not([hidden])) #step1 { padding-right: 10.5rem; }
-  body:has(#tabs:not([hidden])) .twin-bar ~ #step1 { padding-right: 1rem; }
+  body:has(#tabs:not([hidden])) .twin-bar ~ #step1 { padding-right: 0; }
   body:has(#tabs:not([hidden])) #step1 { position: sticky; top: 0; z-index: 20; margin-bottom: 1rem; }
   body:has(#tabs:not([hidden])) .tabs { position: fixed; z-index: 39; left: 0; top: var(--side-head); bottom: 0; width: var(--side-w); margin: 0; padding: .4rem .6rem 1.5rem;
     flex-direction: column; gap: 1px; overflow-y: auto; overflow-x: hidden; background: var(--side-bg); border: 0; border-right: 1px solid var(--side-line); scrollbar-color: var(--side-line) transparent; }
@@ -353,6 +378,8 @@ body:has(#tabs:not([hidden])) footer { margin-top: 2rem; }
   body:has(#tabs:not([hidden])) .tabs .tab[aria-current="page"] { background: var(--side-active); color: var(--side-strong); font-weight: 650; }
   body:has(#tabs:not([hidden])) .tabs .tab[aria-current="page"]::after { content: ""; position: absolute; left: -.6rem; top: .35rem; bottom: .35rem; width: 3px; border-radius: 0 3px 3px 0; background: var(--side-mark); }
   body:has(#tabs:not([hidden])) .tabs .tab:focus-visible { outline: 2px solid var(--side-focus); outline-offset: -2px; }
+  body:has(#tabs:not([hidden])) .tabs .side-foot { display: flex; flex-direction: column; gap: 1px; margin-top: auto; padding-top: .8rem; border-top: 1px solid var(--side-line); }
+  body:has(#tabs:not([hidden])) .tabs .side-foot::before { content: ""; display: block; height: .4rem; }
 }
 @media (max-width: 899.98px) {
   body:has(#tabs:not([hidden])) main.app { padding-top: .5rem; }
@@ -364,7 +391,7 @@ body:has(#tabs:not([hidden])) footer { margin-top: 2rem; }
   body:has(#tabs:not([hidden])) .tabs { margin-left: -.75rem; margin-right: -.75rem; }
   .panel { padding: 0 .85rem 1rem; }
   .panel-head { margin: 0 -.85rem .85rem; padding: .85rem .85rem .7rem; }
-  .identity-actions { width: 100%; }
+  .account-menu { position: fixed; left: .75rem; right: .75rem; top: 3.5rem; width: auto !important; max-height: calc(100vh - 4.5rem); overflow: auto; }
   .console-controls > .badge { margin-left: 0; }
   .console-controls select { min-width: 0; flex: 1 1 8rem; }
   .console-detail { padding: .25rem .75rem .85rem; }

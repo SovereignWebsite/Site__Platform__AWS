@@ -77,24 +77,32 @@
     </ul>
   </div>
   <div id="step1-done" class="identity" hidden>
-    <span id="avatar" class="avatar" aria-hidden="true"></span>
-    <div class="who-text">
-      <div id="who" class="who"></div>
-      <div class="small">Google account ID <code id="sub" data-mask></code> <span id="restored" class="badge" hidden>restored from the sealed store</span></div>
-    </div>
-    <div class="identity-actions">
-      <details id="wallet" class="wallet" hidden>
-        <summary id="wallet-summary">Roles 0</summary>
-        <div class="wallet-panel">
-          <div class="row wallet-head"><h3>Roles this page holds now</h3><button type="button" id="wallet-close" class="quiet">Close</button></div>
-          <div id="wallet-body"></div>
-          <p id="wallet-status" class="status" role="status"></p>
+    <details id="account" class="account">
+      <summary id="account-chip" class="account-chip"><span class="vh">Account: </span><span id="avatar" class="avatar" aria-hidden="true"></span><span id="who-short" class="who-short"></span></summary>
+      <div class="account-menu">
+        <div class="account-head">
+          <span id="avatar-big" class="avatar" aria-hidden="true"></span>
+          <div class="who-text">
+            <div id="who" class="who"></div>
+            <div id="who-email" class="small"></div>
+          </div>
         </div>
-      </details>
-      <button type="button" id="screenshot-toggle" class="quiet" aria-pressed="false">Screenshot mode</button>
-      <button type="button" id="sign-out" class="quiet">Sign out</button>
-      <button type="button" id="forget-device" class="quiet">Forget this device</button>
-    </div>
+        <dl class="kv account-kv">
+          <dt>Signed in with</dt><dd>Google</dd>
+          <dt>Google account ID</dt><dd><code id="sub" data-mask></code></dd>
+        </dl>
+        <p id="restored" class="badge" hidden>restored from the sealed store</p>
+        <details id="wallet" class="wallet" hidden>
+          <summary id="wallet-summary">Roles 0</summary>
+          <div class="wallet-panel">
+            <div class="row wallet-head"><h3>Roles this page holds now</h3><button type="button" id="wallet-close" class="quiet">Close</button></div>
+            <div id="wallet-body"></div>
+            <p id="wallet-status" class="status" role="status"></p>
+          </div>
+        </details>
+        <div class="account-foot"><button type="button" id="forget-device" class="quiet">Forget this device</button></div>
+      </div>
+    </details>
   </div>
   <div id="wallet-change" class="warning wallet-change" role="status" hidden></div>
   <div id="screenshot-bar" class="warning shot-bar" hidden>
@@ -124,6 +132,10 @@
   <span class="tab-group" aria-hidden="true">Help</span>
   <a class="tab" id="tab-feedback" data-tab="feedback" data-route="feedback" href="/">Feedback</a>
   <a class="tab" id="tab-about" data-tab="about" data-route="about" href="/">How it works</a>
+  <div class="side-foot">
+    <a class="tab" id="tab-settings" data-tab="settings" data-route="settings" href="/">Settings</a>
+    <button type="button" id="sign-out" class="tab">Sign out</button>
+  </div>
 </nav>
 
 <section class="panel" id="home" data-panel="home" hidden>
@@ -259,6 +271,17 @@
 <section class="panel" id="feedback" data-panel="feedback" hidden>
   <div class="panel-head"><h2>Feedback</h2><p class="small">Tell the agents what to fix or build next, and share parts of your account so they know what is there. Nothing is sent until you press Send.</p></div>
   <div class="feedback-body"></div>
+</section>
+
+<section class="panel" id="settings" data-panel="settings" hidden>
+  <div class="panel-head"><h2>Settings</h2><p class="small">For this browser only: kept on this device, never sent anywhere.</p></div>
+  <div class="card setting">
+    <div class="setting-text">
+      <h3>Screenshot mode</h3>
+      <p class="small">Hides AWS account IDs, email addresses, your Google account ID and costs everywhere on the page, including what appears later, so a screenshot can be shared. A bar at the top says when it is on, with a choice to blur bucket and file names too. Display only: nothing changes in AWS or in what the page keeps.</p>
+    </div>
+    <button type="button" id="screenshot-toggle" class="quiet" aria-pressed="false">Screenshot mode</button>
+  </div>
 </section>
 
 <section class="panel" id="about" data-panel="about">

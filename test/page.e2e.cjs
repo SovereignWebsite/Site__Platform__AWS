@@ -114,7 +114,7 @@ const flip = (p) => { const q = JSON.parse(JSON.stringify(p)); if (flips++ % 2) 
   // The vault: a refresh keeps the session and the account; nothing readable is stored.
   const beforeReload = sessions.length;
   await pg.reload();
-  await pg.waitForSelector("#restored:not([hidden])", { timeout: 5000 });
+  await pg.waitForSelector("#restored:not([hidden])", { state: "attached", timeout: 5000 }); // in the account menu
   await pg.waitForTimeout(300); if (await pg.evaluate(() => window.__prompts)) throw new Error("prompted although the session was restored");
   if (!(await pg.textContent("#accounts")).includes("Main")) throw new Error("account not restored");
   const stored = await pg.evaluate(() => new Promise((res) => { const r = indexedDB.open("sws-sealed-store"); r.onsuccess = () => { const t = r.result.transaction("kv").objectStore("kv"); const all = {}; const c = t.openCursor(); c.onsuccess = () => { const cur = c.result; if (!cur) { const dk = all["device-key"]; res({ keys: Object.keys(all), extractable: dk.privateKey.extractable, text: JSON.stringify(Object.fromEntries(Object.entries(all).filter(([k]) => k !== "device-key").map(([k, v]) => [k, Array.from(new Uint8Array(v.ct))]))) }); return; } all[cur.key] = cur.value; cur.continue(); }; }; }));
@@ -244,14 +244,17 @@ const flip = (p) => { const q = JSON.parse(JSON.stringify(p)); if (flips++ % 2) 
   await pg.click("#s3-list >> text=logs/");
   await pg.waitForSelector(".crumbs >> text=logs");
   // Screenshot mode: email, Google ID, account IDs and costs hidden everywhere; off restores them.
-  await pg.click("#tab-accounts");
+  // Screenshot mode is on the Settings page (the sidebar's foot); its bar stays at the top of every page.
+  await pg.click("#tab-settings");
   await pg.click("#screenshot-toggle");
+  await pg.click("#tab-accounts");
   await pg.click("text=Read this account");
   // On the 1st of a month there is no cost yet to read, so wait for the read itself (its template line).
   await pg.waitForSelector("text=v2.2 (read and change)");
   const visible = await pg.textContent("main");
   if (/owner@example\.com|111222333444555|000000000000|12\.35/.test(visible)) throw new Error("screenshot mode left: " + (visible.match(/owner@example\.com|111222333444555|000000000000|12\.35/) || [])[0]);
   if (process.argv[4]) await pg.screenshot({ path: process.argv[4] });
+  await pg.click("#tab-settings");
   await pg.click("#screenshot-toggle");
   if (!(await pg.textContent("main")).includes("owner@example.com")) throw new Error("screenshot mode off did not restore");
   // Signed in with another Google account than the one that set the account up: the page says so.
@@ -263,6 +266,10 @@ const flip = (p) => { const q = JSON.parse(JSON.stringify(p)); if (flips++ % 2) 
   await pg.evaluate((t) => window.__cb({ credential: t }), jwt2);
   await pg.waitForSelector("#identity-warning:not([hidden])");
   if (!(await pg.textContent("#identity-warning")).includes("ending 444555")) throw new Error("warning text " + await pg.textContent("#identity-warning"));
+  // Forget this device is in the account menu (the chip at the top right); Sign out is at the foot of the sidebar.
+  if (await pg.isHidden("#tabs #sign-out")) throw new Error("no Sign out in the sidebar");
+  await pg.click("#account-chip");
+  if (!(await pg.textContent(".account-menu")).includes("other@example.com")) throw new Error("the account menu has no email");
   await pg.click("#forget-device");
   await pg.waitForSelector("text=This device's key and everything sealed with it are deleted.");
   await pg.reload(); await pg.waitForTimeout(500);
