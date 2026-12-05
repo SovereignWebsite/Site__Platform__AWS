@@ -30,6 +30,7 @@
     currentTab = name;
     Array.prototype.forEach.call(document.querySelectorAll("[data-tab]"), function (b) { if (b.getAttribute("data-tab") === name) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
     Array.prototype.forEach.call(document.querySelectorAll("[data-panel]"), function (p) { p.classList.toggle("off", !!mem.idToken && p.getAttribute("data-panel") !== name); });
+    if ($("roles")) $("roles").hidden = !mem.idToken && name !== "roles";
     var head = document.querySelector('[data-panel="' + name + '"] h2');
     document.title = (head && name !== "home" ? head.textContent + " \u00b7 " : "") + "AWS Platform Sovereign Website";
     // Look-sensitive roles are "for this tab" (design 12, security.aws.a): leaving the tab that asked drops them.
@@ -111,7 +112,9 @@
     $("sub").textContent = mem.claims.sub;
     $("step1-done").hidden = false;
     renderAccounts();
+    identity();
   }
+  function identity() { try { window.dispatchEvent(new CustomEvent("sws-identity")); } catch (e) { /* none */ } }
   // Automatic sign-in (Dinis, 23 Nov 2026: "make it so it sends these automatically when it knows me so I
   // don't have to click"): with auto_select, Google signs the owner in without a click when this browser has
   // signed in here before and has one such account; a minute before the ID token ends, it is asked again.
@@ -391,7 +394,7 @@
     document.body.classList.toggle("no-accounts", none);
     Array.prototype.forEach.call(document.querySelectorAll("[data-panel]"), function (p) {
       var name = p.getAttribute("data-panel"), n = p.querySelector(".needs-account");
-      if (name === "home" || name === "usecases" || name === "settings" || name === "accounts" || name === "about" || name === "feedback") return;
+      if (name === "home" || name === "usecases" || name === "settings" || name === "roles" || name === "accounts" || name === "about" || name === "feedback") return;
       if (none && !n) {
         var go = el("button", { type: "button", text: "Add your AWS account" }); go.onclick = function () { setTab("accounts"); $("acct-label").focus(); };
         var tw = el("button", { type: "button", class: "quiet", text: "Try it on the twin" }); tw.onclick = function () { enterTwin(true); };
@@ -400,6 +403,7 @@
       }
       if (n) n.hidden = !none;
     });
+    $("app-title").hidden = !mem.idToken; // the page's one h1 once the sign-in hero (and its h1) is hidden
     $("home").hidden = !mem.idToken; $("settings").hidden = !mem.idToken; $("usecases").hidden = !mem.idToken;
     if (none && currentTab !== "accounts" && currentTab !== "about" && currentTab !== "feedback") { currentTab = "accounts"; if (mem.idToken) R.go("accounts", null, { replace: true }); }
     show(currentTab);
@@ -638,6 +642,7 @@
     $("step1-done").hidden = true; $("signed-out-hero").hidden = false; $("tabs").hidden = true; renderAccounts();
     if (renewTimer) clearTimeout(renewTimer);
     if (window.SealedStore) SealedStore.forget(rec("session"));
+    identity();
   };
   $("forget-device").onclick = function () {
     $("sign-out").onclick();

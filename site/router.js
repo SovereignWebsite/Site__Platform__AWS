@@ -11,7 +11,7 @@
   var loc = root.location, doc = root.document;
   // view name (data-tab and data-panel in the page) -> its first path segment ("" is the home page)
   var VIEWS = { home: "", accounts: "accounts", s3: "s3", dns: "dns", stacks: "stacks", lambda: "lambda", cloudfront: "cloudfront",
-    iam: "access", plans: "plans", costs: "costs", activity: "activity", models: "models", feedback: "feedback",
+    iam: "access", plans: "plans", roles: "roles", costs: "costs", activity: "activity", models: "models", feedback: "feedback",
     about: "how-it-works", usecases: "use-cases", settings: "settings" };
   var SUB = { dns: true }; // views whose path may name one thing below them (a zone)
   var BY = {}; Object.keys(VIEWS).forEach(function (k) { BY[VIEWS[k]] = k; });

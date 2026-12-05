@@ -1,0 +1,6 @@
+{
+ "about": "A menu, not access control. With Settings > Show only what I can use, the page hides the sections whose roles a Google account is not listed for here. AWS alone decides, each time a page asks for a role; this file never chooses which role the site asks STS for.",
+ "key": "The first 8 hexadecimal characters of SHA-256 of the Google account's subject (its sub, as UTF-8), computed in the browser. Settings shows each signed-in account its own key. Nothing else about a person goes here: no ID, name, email or note.",
+ "roles": "Catalogue ids from site/iam/catalogue.json, for example read-dns or read-stacks (the Roles page lists them).",
+ "accounts": []
+}

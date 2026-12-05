@@ -112,6 +112,7 @@
   <p id="store-status" class="status"></p>
 </section>
 
+<h1 id="app-title" class="vh" hidden>AWS Platform Sovereign Website</h1>
 <nav id="tabs" class="tabs" aria-label="Sections" hidden>
   <span class="tab-group" aria-hidden="true">Overview</span>
   <a class="tab" id="tab-home" data-tab="home" data-route="home" href="/">Home</a>
@@ -125,6 +126,7 @@
   <span class="tab-group" aria-hidden="true">Access</span>
   <a class="tab" id="tab-iam" data-tab="iam" data-route="iam" href="/">Access and IAM</a>
   <a class="tab" id="tab-plans" data-tab="plans" data-route="plans" href="/">Plans</a>
+  <a class="tab" id="tab-roles" data-tab="roles" data-route="roles" href="/">Roles</a>
   <span class="tab-group" aria-hidden="true">Insight</span>
   <a class="tab" id="tab-costs" data-tab="costs" data-route="costs" href="/">Costs</a>
   <a class="tab" id="tab-activity" data-tab="activity" data-route="activity" href="/">Activity</a>
@@ -274,6 +276,25 @@
   <div class="feedback-body"></div>
 </section>
 
+<section class="panel" id="roles" data-panel="roles" hidden>
+  <div class="panel-head"><h2>Roles</h2><p class="small">Every role in this site's catalogue (<a href="/iam/">how we think about IAM</a>): what it can do, its level and which page uses it. Each is an AWS role in your account, made by its CloudFormation template; a page asks STS for one only when it needs it.</p></div>
+  <div class="s3-wrap">
+    <table class="s3-table roles-table">
+      <thead><tr><th>Role</th><th>What it can do</th><th>Level</th><th>Status</th><th>Used on</th></tr></thead>
+      <tbody id="roles-table"></tbody>
+    </table>
+  </div>
+  <h3>The access map</h3>
+  <p class="small">Which roles each Google account is listed for, by its access-map key only (the first 8 hexadecimal characters of SHA-256 of its Google subject): never an ID, a name or an email. It drives Settings &gt; Show only what I can use. A menu, not access control: AWS still decides, each time a page asks for a role. The owner adds entries to <a href="/data/access-map.json">data/access-map.json</a> (<a href="/data/README.md">how</a>).</p>
+  <p id="map-empty" class="small note">No entries yet: everyone sees every section.</p>
+  <div id="map-wrap" class="s3-wrap" hidden>
+    <table class="s3-table">
+      <thead><tr><th>Key</th><th>Roles</th></tr></thead>
+      <tbody id="map-table"></tbody>
+    </table>
+  </div>
+</section>
+
 <section class="panel" id="settings" data-panel="settings" hidden>
   <div class="panel-head"><h2>Settings</h2><p class="small">For this browser only: kept on this device, never sent anywhere.</p></div>
   <div class="card setting">
@@ -282,6 +303,16 @@
       <p class="small">Hides AWS account IDs, email addresses, your Google account ID and costs everywhere on the page, including what appears later, so a screenshot can be shared. A bar at the top says when it is on, with a choice to blur bucket and file names too. Display only: nothing changes in AWS or in what the page keeps.</p>
     </div>
     <button type="button" id="screenshot-toggle" class="quiet" aria-pressed="false">Screenshot mode</button>
+  </div>
+  <div class="card setting">
+    <div class="setting-text">
+      <h3><label for="only-mine">Show only what I can use</label></h3>
+      <p class="small">Hides the sections, home cards and use cases whose roles this Google account is not listed for in the site's access map (see <a data-route="roles" href="/">Roles</a>). Off by default. A menu, not access control: AWS still decides, each time a page asks for a role.</p>
+      <p class="small">Your access-map key: <code id="map-key" data-mask>(shown once you are signed in)</code></p>
+      <p id="map-note" class="small note" hidden>No mapping for this account yet: everything is shown.</p>
+      <p id="map-match" class="small" hidden></p>
+    </div>
+    <input type="checkbox" id="only-mine" class="toggle">
   </div>
 </section>
 
@@ -304,6 +335,7 @@
   <ul class="uses">
     <li data-uses="iam"><span>See who can use this site on the account, and every IAM role with who may assume it and the policies attached.</span> <a data-route="iam" href="/">Access and IAM</a></li>
     <li data-uses="plans"><span>Approve the site's own plans (a role's trust, this platform's stack update), each shown before and after.</span> <a data-route="plans" href="/">Plans</a></li>
+    <li data-uses="roles"><span>See every role in the site's catalogue, what it can do and which page uses it, and the access map.</span> <a data-route="roles" href="/">Roles</a></li>
   </ul>
   <h3 class="uses-group">Insight</h3>
   <ul class="uses">
@@ -344,6 +376,7 @@
   <a href="/admin/">How this site was made</a>
   <a href="/policy/">How this site is governed</a>
   <a href="/iam/">How we think about IAM</a>
+  <a data-route="roles" href="/">The roles this site uses</a>
 </nav>
 A sovereign website, made with the <a href="https://sovereignwebsite.org/">open pattern</a>. Source: <a href="https://github.com/SovereignWebsite/Site__Platform__AWS">github.com/SovereignWebsite/Site__Platform__AWS</a>.</footer>
 </main>
@@ -384,5 +417,6 @@ A sovereign website, made with the <a href="https://sovereignwebsite.org/">open 
 <script src="/feedback.js"></script>
 <script src="/mask.js"></script>
 <script src="/wallet.js"></script>
+<script src="/access.js"></script>
 </body>
 </html>
