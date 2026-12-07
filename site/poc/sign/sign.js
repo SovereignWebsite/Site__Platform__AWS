@@ -32,5 +32,7 @@ $('go').addEventListener('click', async () => {
   $('hash').textContent = signing;
   start(signing);
 });
-const m = location.hash.match(/^#text=(.*)$/); if (m) $('text').value = decodeURIComponent(m[1]);
+// A link may pre-write the statement (cl-2.security: flag it clearly; a bad encoding is refused).
+const m = location.hash.match(/^#text=(.*)$/);
+if (m) { try { $('text').value = decodeURIComponent(m[1]); $('prefill').hidden = false; } catch { $('out').textContent = 'The link holds a badly encoded statement; nothing was filled in.'; } }
 update();

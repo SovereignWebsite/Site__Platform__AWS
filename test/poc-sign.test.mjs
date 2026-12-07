@@ -33,6 +33,7 @@ const bad = {
   'another statement': [() => token({ nonce: '0'.repeat(64) }), /nonce/],
   'no nonce': [() => token({ nonce: undefined }), /nonce/],
   'another client': [() => token({ aud: 'other-client' }), /another client/],
+  'another azp': [() => token({ azp: 'other-client' }), /azp/],
   'not Google': [() => token({ iss: 'https://evil.example' }), /issuer/],
   'expired': [() => token({ exp: T - 1 }), /expired/],
   'too old': [() => token({ iat: T - 700 }), /10 minutes/],

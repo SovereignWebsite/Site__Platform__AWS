@@ -32,6 +32,7 @@ export async function verifyIdToken(token, { jwks, clientId, nonce, now = Date.n
     const t = Math.floor(now / 1000);
     if (!ISSUERS.includes(p.iss)) return { ok: false, reason: 'issuer is not Google' };
     if (p.aud !== clientId) return { ok: false, reason: 'token is for another client' };
+    if (p.azp !== undefined && p.azp !== clientId) return { ok: false, reason: 'token was requested by another client (azp)' };
     if (typeof p.exp !== 'number' || p.exp <= t) return { ok: false, reason: 'token has expired' };
     if (typeof p.iat !== 'number' || p.iat > t + 60 || t - p.iat > MAX_AGE_S) return { ok: false, reason: 'token is older than 10 minutes' };
     if (!/^[0-9a-f]{64}$/.test(nonce || '') || p.nonce !== nonce) return { ok: false, reason: 'nonce does not match the statement hash' };
