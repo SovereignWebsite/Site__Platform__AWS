@@ -6,20 +6,31 @@ const clientId = (window.SITE_CONFIG || {}).googleClientId;
 let hash = '';
 
 async function update() {
-  hash = await sha256Hex($('text').value);
-  $('hash').textContent = hash;
+  const h = await sha256Hex($('text').value);
+  if ($('text').readOnly) return;   // after the click, only the click's hash is shown
+  hash = h; $('hash').textContent = h;
   $('go').hidden = !$('text').value.trim();
 }
-function start() {
+function start(signing) {
   if (!clientId || !window.google) { $('out').textContent = 'Google sign-in is not available here.'; return; }
-  google.accounts.id.initialize({ client_id: clientId, nonce: hash, auto_select: false, callback: async r => {
-    const jwks = await (await fetch(JWKS_URL)).json();
-    const v = await verifyIdToken(r.credential, { jwks, clientId, nonce: hash });
+  $('signing').textContent = 'Signing SHA-256 ' + signing;
+  google.accounts.id.initialize({ client_id: clientId, nonce: signing, auto_select: false, callback: async r => {
+    let jwks;
+    try { const res = await fetch(JWKS_URL); if (!res.ok) throw new Error(); jwks = await res.json(); }
+    catch { $('out').textContent = "Not signed: could not fetch Google's keys"; return; }
+    const v = await verifyIdToken(r.credential, { jwks, clientId, nonce: signing });
     $('out').textContent = v.ok ? 'Signed. ' + JSON.stringify(v.claims, null, 2) : 'Not signed: ' + v.reason;
   } });
   google.accounts.id.renderButton($('button'), { type: 'standard', text: 'signin_with' });
 }
 $('text').addEventListener('input', update);
-$('go').addEventListener('click', () => { $('text').readOnly = true; $('go').hidden = true; start(); });
+// cl-2.aws.iam's review: freeze the text, then wait for its hash, then sign (no race with typing).
+// cl-2.aws.iam's review: freeze the text, hash it here (not from a keystroke's update), sign that hash.
+$('go').addEventListener('click', async () => {
+  $('text').readOnly = true; $('go').hidden = true;
+  const signing = await sha256Hex($('text').value);
+  $('hash').textContent = signing;
+  start(signing);
+});
 const m = location.hash.match(/^#text=(.*)$/); if (m) $('text').value = decodeURIComponent(m[1]);
 update();
