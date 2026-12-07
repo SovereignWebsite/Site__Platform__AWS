@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; frame-src https://accounts.google.com/gsi/; connect-src https://accounts.google.com/gsi/ https://www.googleapis.com/oauth2/v3/certs; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<title>Sign a statement with Google: AWS Platform Sovereign Website</title>
+<meta name="description" content="Proof of concept: sign a statement by signing in with Google, the statement's hash as the nonce; the token is checked in your browser and never leaves it.">
+<meta name="robots" content="noindex">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="AWS Platform Sovereign Website">
+<meta property="og:locale" content="en_GB">
+<meta property="og:url" content="https://aws.platform.sovereignweb.site/poc/sign/">
+<meta property="og:title" content="Sign a statement with Google: AWS Platform Sovereign Website">
+<meta property="og:description" content="Proof of concept: sign a statement by signing in with Google, the statement's hash as the nonce; the token is checked in your browser and never leaves it.">
+<meta property="og:image" content="https://aws.platform.sovereignweb.site/assets/share/card-1200x630.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="AWS Platform Sovereign Website">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Sign a statement with Google: AWS Platform Sovereign Website">
+<meta name="twitter:description" content="Proof of concept: sign a statement by signing in with Google, the statement's hash as the nonce; the token is checked in your browser and never leaves it.">
+<meta name="twitter:image" content="https://aws.platform.sovereignweb.site/assets/share/card-1200x630.jpg">
+<link rel="canonical" href="https://aws.platform.sovereignweb.site/poc/sign/">
+<style>
+:root{--bg:#fbfaf7;--fg:#1d1d1b;--muted:#5d5c57;--accent:#2f6b4f;--line:#e4e1d8}
+@media (prefers-color-scheme:dark){:root{--bg:#141513;--fg:#ecebe6;--muted:#a8a69e;--accent:#7fc3a0;--line:#2c2d29}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:18px/1.6 system-ui,-apple-system,Segoe UI,sans-serif}
+main{max-width:44rem;margin:0 auto;padding:6vh 1rem 4rem}
+textarea{width:100%;min-height:8rem;font:inherit;padding:.5rem;background:var(--bg);color:var(--fg);border:1px solid var(--line)}
+code,pre{font-size:.85rem;overflow-wrap:anywhere;white-space:pre-wrap}
+button{font:inherit;padding:.4rem 1rem;margin:.75rem 0;border:1px solid var(--accent);background:var(--accent);color:var(--bg);cursor:pointer}
+.muted{color:var(--muted)}
+</style>
+</head>
+<body>
+<main>
+<h1>Sign a statement with Google</h1>
+<p class="muted">Proof of concept 1 of the Licence to Execute. Your Google sign-in carries the statement's SHA-256 hash as its nonce. The token is checked here, in your browser, and then dropped: it is never stored, sent or shown. Only a short hash of your account id is shown.</p>
+<label for="text">Statement</label>
+<textarea id="text" spellcheck="false"></textarea>
+<p>SHA-256: <code id="hash"></code></p>
+<button id="go" type="button" hidden>Sign this statement</button>
+<div id="button"></div>
+<pre id="out" aria-live="polite"></pre>
+</main>
+<script src="../../config.js"></script>
+<script src="https://accounts.google.com/gsi/client" async></script>
+<script type="module" src="sign.js"></script>
+</body>
+</html>
