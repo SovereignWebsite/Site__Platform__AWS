@@ -127,6 +127,8 @@ export function c7(req, allowlist = DEFAULT_ALLOWLIST) {
   const p = req.aws.session_policy;
   if (!p || p.Version !== '2012-10-17' || !Array.isArray(p.Statement) || !p.Statement.length)
     return result('C7', false, 'session policy is not a 2012-10-17 policy with statements');
+  // AWS: the session policy's plaintext may be at most 2,048 characters (brief 11a, Site__Agent__AWS 66e3334).
+  if (JSON.stringify(p).length > 2048) return result('C7', false, 'session policy is longer than 2,048 characters');
   for (const s of p.Statement) {
     if (!s || typeof s !== 'object' || Array.isArray(s)) return result('C7', false, 'session policy has a statement that is not an object');
     const keys = Object.keys(s).filter(k => !['Sid', 'Effect', 'Action', 'Resource'].includes(k));
