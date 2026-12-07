@@ -4,6 +4,7 @@
 // licence), and C6 for real (the key's own commit chain). Twin mode: no sign-in and no AWS call yet (PoC 5).
 import { checkRequest, c3, c5k, c7a, LEDGER_URL, pinnedUrl, LICENCE_REPOS, KEY_REPOS } from '../lib/request-checks.mjs';
 import { c6Check, keyRef, apiUrl, rawUrl, historyUrl } from '../lib/c6.mjs';
+import { sealForAgent } from '../lib/envelope.mjs';   // PoC 4
 if (window.top !== window.self) { document.body.textContent = 'This page will not run inside another page. Open it directly.'; throw new Error('framed'); }
 const $ = id => document.getElementById(id);
 const RAW = 'https://raw.githubusercontent.com/';
@@ -53,6 +54,18 @@ async function main() {
     r.aws.session_policy.Statement.flatMap(s => [].concat(s.Action)).join(', ');
   $('source').href = 'https://github.com/' + repo + '/blob/' + commit + '/' + path; $('source').textContent = repo + ' @ ' + commit.slice(0, 7);
   $('request').hidden = false;
-  $('out').textContent = 'All checks passed. Twin mode: this is where Google sign-in and the AWS call would follow (PoC 5); nothing more happens here.';
+  $('out').textContent = 'All checks passed. Twin mode: Google sign-in and the AWS call come in PoC 5.';
+  // PoC 4: seal DUMMY credentials to the agent's published encryption key, as the real ones will be.
+  $('seal').hidden = false;
+  $('seal').addEventListener('click', async () => {
+    $('seal').hidden = true;
+    const rnd = n => [...crypto.getRandomValues(new Uint8Array(n))].map(b => b.toString(16).padStart(2, '0')).join('');
+    const dummy = { AccessKeyId: 'TWIN' + rnd(6).toUpperCase(), SecretAccessKey: 'twinsecret' + rnd(12), SessionToken: 'twintoken' + rnd(16),
+      Expiration: new Date(Date.now() + r.aws.duration_seconds * 1000).toISOString() };
+    const env = await sealForAgent({ encryptPem: key.bundle.encrypt, toFingerprint: key.fingerprint, requestSha256: h, credentials: dummy });
+    for (const k of Object.keys(dummy)) dummy[k] = null;
+    $('envelope').value = JSON.stringify(env);
+    $('handback').hidden = false;
+  });
 }
 main();

@@ -37,7 +37,7 @@ button{font:inherit;padding:.4rem 1rem;margin:.75rem 0;border:1px solid var(--ac
 <body>
 <main>
 <h1>Grant an agent AWS access (twin)</h1>
-<p class="muted">Proof of concept 3 of the Licence to Execute. An agent committed a request for short-lived AWS access and sent you this link. Before anything is asked of Google or AWS, your browser fetches the request at that commit and checks it: its hash, its format, its life, the agent's Licence to Operate and ledger, its key, that the key was published by a commit signed with that key, the role and actions, and the duration. Twin mode: no sign-in and no AWS call.</p>
+<p class="muted">Proof of concept 3 of the Licence to Execute. An agent committed a request for short-lived AWS access and sent you this link. Before anything is asked of Google or AWS, your browser fetches the request at that commit and checks it: its hash, its format, its life, the agent's Licence to Operate and ledger, its key, that the key was published by a commit signed with that key, the role and actions, and the duration. Twin mode: no sign-in and no AWS call; it can seal dummy credentials to the agent's key, as real ones will be.</p>
 <pre id="checks"></pre>
 <section id="request" hidden>
 <p>From <strong id="agent"></strong>, at <a id="source"></a></p>
@@ -45,6 +45,12 @@ button{font:inherit;padding:.4rem 1rem;margin:.75rem 0;border:1px solid var(--ac
 <pre id="aws"></pre>
 </section>
 <pre id="out" aria-live="polite"></pre>
+<button id="seal" type="button" hidden>Seal test credentials for the agent (twin, dummy values)</button>
+<section id="handback" hidden>
+<p><strong>Hand this back to the agent</strong> (paste it in its session). Only the agent's own key, in its container, can open it; the page has already forgotten what is inside.</p>
+<label for="envelope">Sealed credentials</label>
+<textarea id="envelope" readonly></textarea>
+</section>
 </main>
 <script type="module" src="grant.js"></script>
 </body>
