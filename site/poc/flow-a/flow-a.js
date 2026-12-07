@@ -3,7 +3,7 @@
 // The signed bundle is handed back to the agent, so it must come from the SIGNING client, which no
 // AWS role trusts: the page refuses if that client is missing or is the platform's own client.
 import { verifyIdToken, sha256Hex, JWKS_URL } from '../sign/verify-id-token.mjs';
-import { c3, c4, c5, LEDGER_URL, pinnedUrl, LICENCE_REPOS, KEY_REPOS } from '../lib/request-checks.mjs';   // PoC 0's checks
+import { c3, c4, c5, c5k, LEDGER_URL, pinnedUrl, LICENCE_REPOS, KEY_REPOS } from '../lib/request-checks.mjs';   // PoC 0's checks
 import { c6Check, keyRef, apiUrl, rawUrl, historyUrl } from '../lib/c6.mjs';   // PoC 3: the key's own commit signature, checked here
 // Refuse to run inside another page's frame (cl-2.security: an overlay could draw the one click;
 // GitHub Pages cannot send frame-ancestors as a header, so the page checks for itself).
@@ -52,7 +52,7 @@ async function main() {
   [licence, ledger, key] = (await Promise.allSettled([getJson(st.licence), getJson(LEDGER_URL), getJson(st.key)]))
     .map(r => r.status === 'fulfilled' ? r.value : null);
   const checks = [];
-  for (const [id, f] of [['C3', () => c3(st, licence)], ['C4', () => c4(licence, ledger)], ['C5', () => c5(st, key)], ['C6', () => c6Check(st, key, gh)]]) {
+  for (const [id, f] of [['C3', () => c3(st, licence)], ['C4', () => c4(licence, ledger)], ['C5', () => c5(st, key)], ['C5k', () => c5k(licence, key)], ['C6', () => c6Check(st, key, gh)]]) {
     try { checks.push(await f()); } catch (e) { checks.push({ id, ok: false, level: 'fail', message: 'check threw' }); }
   }
   $('checks').textContent = checks.map(c => (c.ok ? (c.level === 'warn' ? 'WARN ' : 'PASS ') : 'FAIL ') + c.id + ': ' + c.message).join('\n');

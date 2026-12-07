@@ -115,7 +115,16 @@ export function c5(req, key) {
   return result('C5', true, `key ${key.signing_fingerprint} active`);
 }
 
-// C6 (sshsig over the key's commit) lives in c6.mjs (PoC 3) and blocks; this stub only warns, for callers without it.
+// C5k: the key is the one the licence names (cl-2.aws.iam, 7 Dec 2026). Licences gain agent_key
+// {file, commit, signing_fingerprint} through cl-2.licence-to-operate; until a licence has it, a warning.
+export function c5k(licence, key) {
+  const ak = licence && licence.agent_key;
+  if (!ak) return result('C5k', true, 'the licence does not name its key yet (agent_key); key not bound to the licence', 'warn');
+  if (!key || ak.signing_fingerprint !== key.signing_fingerprint) return result('C5k', false, 'the key is not the one the licence names');
+  return result('C5k', true, 'key is the one the licence names');
+}
+
+// C6 (sshsig over the key's commit) is built in PoC 3; until then a warning, not a pass.
 export function c6() {
   return result('C6', true, 'key commit signature not checked in the browser yet (PoC 3); relying on the repository Signers check', 'warn');
 }
