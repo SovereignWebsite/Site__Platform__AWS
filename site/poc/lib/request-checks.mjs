@@ -115,17 +115,24 @@ export function c5(req, key) {
   return result('C5', true, `key ${key.signing_fingerprint} active`);
 }
 
-// C5k: the key is the one the licence names (cl-2.aws.iam; licences carry agent_key {repository, file, commit,
-// signing_fingerprint, encryption_fingerprint} from Site__Agent__Licence-to-Operate 122a639). The request's key address
-// must be that file at that publishing commit, and the fingerprints must match. Older licences without it: a warning.
-export function c5k(licence, key, req) {
+// C5k: the key is the one the licence names, bound by place (cl-2.aws.iam, cl-2.security gen 4 2ff128e): the
+// request's key URL must be agent_key.repository at agent_key.commit and agent_key.file (licences carry agent_key from
+// Site__Agent__Licence-to-Operate 122a639), so C5k and C6 cover the same bytes. The fingerprint fields are not compared:
+// a key file declares them about itself. strict (the grant page): a licence without agent_key fails; else a warning.
+export function c5k(licence, key, req, { strict = false } = {}) {
   const ak = licence && licence.agent_key;
-  if (!ak) return result('C5k', true, 'the licence does not name its key (issued before agent_key); key not bound to the licence', 'warn');
+  if (!ak) return strict ? result('C5k', false, 'the licence does not name its key (agent_key): re-issue it')
+    : result('C5k', true, 'the licence does not name its key (issued before agent_key); key not bound to the licence', 'warn');
   const want = 'https://raw.githubusercontent.com/' + ak.repository + '/' + ak.commit + '/' + ak.file;
   if (!req || req.key !== want) return result('C5k', false, 'the request points at another key than the licence names');
-  if (!key || ak.signing_fingerprint !== key.signing_fingerprint) return result('C5k', false, 'the key is not the one the licence names');
-  if (ak.encryption_fingerprint && ak.encryption_fingerprint !== key.fingerprint) return result('C5k', false, "the key's encryption key is not the one the licence names");
-  return result('C5k', true, 'key is the one the licence names');
+  return result('C5k', true, 'key is the one the licence names (same file, same commit)');
+}
+
+// Account labels the page knows (cl-2.aws.iam): never free text; resolved by the page's own config, never the request.
+export const ACCOUNT_LABELS = ['twin'];
+export function c7a(req, labels = ACCOUNT_LABELS) {
+  return labels.includes(req.aws.account_label) ? result('C7a', true, 'account "' + req.aws.account_label + '" is one this page knows')
+    : result('C7a', false, 'unknown account label "' + req.aws.account_label + '"');
 }
 
 // C6 (sshsig over the key's commit) is built in PoC 3; until then a warning, not a pass.

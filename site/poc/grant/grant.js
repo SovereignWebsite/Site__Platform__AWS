@@ -2,7 +2,7 @@
 // An agent commits an AWS request (6.2) and sends a link; this page fetches it at that commit and runs every
 // check before anything is asked of Google or AWS: C1 (hash), the format, C2 to C8 (PoC 0), C5k (key named by the
 // licence), and C6 for real (the key's own commit chain). Twin mode: no sign-in and no AWS call yet (PoC 5).
-import { checkRequest, c3, c5k, LEDGER_URL, pinnedUrl, LICENCE_REPOS, KEY_REPOS } from '../lib/request-checks.mjs';
+import { checkRequest, c3, c5k, c7a, LEDGER_URL, pinnedUrl, LICENCE_REPOS, KEY_REPOS } from '../lib/request-checks.mjs';
 import { c6Check, keyRef, apiUrl, rawUrl, historyUrl } from '../lib/c6.mjs';
 if (window.top !== window.self) { document.body.textContent = 'This page will not run inside another page. Open it directly.'; throw new Error('framed'); }
 const $ = id => document.getElementById(id);
@@ -31,7 +31,8 @@ async function main() {
   const res = await checkRequest({ text, h, licence, ledger, key });
   const checks = res.checks.filter(c => c.id !== 'C6');
   if (res.request) {
-    checks.push(c5k(licence, key, res.request));
+    checks.push(c5k(licence, key, res.request, { strict: true }));
+    checks.push(c7a(res.request));
     let c6 = { id: 'C6', ok: false, level: 'fail', message: 'key address is not pinned' };
     if (ref) {
       const api = async url => { const r = await fetch(url);
