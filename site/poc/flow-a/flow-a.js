@@ -39,8 +39,9 @@ async function main() {
   if (!pinnedUrl(st.licence, LICENCE_REPOS, /^site\/factory\/[\w./-]+\/licence\.json$/) || !pinnedUrl(st.key, KEY_REPOS, /^site\/keys\/[\w.-]+\.json$/))
     return stop('the licence or key address is not pinned to a commit in an allowed repository');
   const ref = keyRef(st.key);
-  try { [licence, ledger, key, keyCommit] = await Promise.all([getJson(st.licence), getJson(LEDGER_URL), getJson(st.key), getJson(apiUrl(ref.repo, ref.sha))]); }
-  catch (e) { /* the checks below say which is missing */ }
+  // Each fetch on its own: one failure fails only its own check (the checks below say which).
+  [licence, ledger, key, keyCommit] = (await Promise.allSettled([getJson(st.licence), getJson(LEDGER_URL), getJson(st.key), getJson(apiUrl(ref.repo, ref.sha))]))
+    .map(r => r.status === 'fulfilled' ? r.value : null);
   const checks = [];
   for (const [id, f] of [['C3', () => c3(st, licence)], ['C4', () => c4(licence, ledger)], ['C5', () => c5(st, key)], ['C6', () => c6Check(st, key || {}, keyCommit)]]) {
     try { checks.push(await f()); } catch (e) { checks.push({ id, ok: false, level: 'fail', message: 'check threw' }); }
