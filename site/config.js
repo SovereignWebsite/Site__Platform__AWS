@@ -6,5 +6,8 @@
 //   Empty: the page offers the template as a download for the CloudFormation console instead.
 window.SITE_CONFIG = {
   googleClientId: "374618197906-2c9maqqsu96dc63pk3uhbjog157j4nom.apps.googleusercontent.com",
-  templateUrl: ""
+  templateUrl: "",
+  // signClientId: a second OAuth client (type Web), for signatures that leave the browser (poc/flow-a/).
+  //   No AWS role may ever trust it. Empty: the flow-a page will not hand out a signed bundle.
+  signClientId: ""
 };
