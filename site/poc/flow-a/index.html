@@ -48,7 +48,7 @@ button{font:inherit;padding:.4rem 1rem;margin:.75rem 0;border:1px solid var(--ac
 </section>
 <pre id="signed" aria-live="polite"></pre>
 <section id="handback" hidden>
-<p><strong>Hand this back to the agent</strong> (paste it in its session). It proves you signed this statement; it opens nothing in AWS.</p>
+<p><strong>Hand this back to the agent</strong> (paste it in its session). It proves you signed this statement; it opens nothing in AWS. It holds your Google email and name (inside the token): the agent checks it and commits only hashes, never the bundle.</p>
 <label for="bundle">Signed bundle</label>
 <textarea id="bundle" readonly></textarea>
 <button id="copy" type="button">Copy</button>
