@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; frame-src https://accounts.google.com/gsi/; connect-src https://accounts.google.com/gsi/ https://www.googleapis.com/oauth2/v3/certs https://raw.githubusercontent.com/SovereignWebsite/; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; frame-src https://accounts.google.com/gsi/; connect-src https://accounts.google.com/gsi/ https://www.googleapis.com/oauth2/v3/certs https://raw.githubusercontent.com/SovereignWebsite/ https://api.github.com/repos/SovereignWebsite/; img-src 'self' data:; base-uri 'none'; form-action 'none'">
 <title>Sign an agent's statement: AWS Platform Sovereign Website</title>
 <meta name="description" content="Proof of concept: an agent asks you to sign a statement; this page checks it at its commit, you sign with Google, and the signed bundle goes back to the agent.">
 <meta name="robots" content="noindex">
@@ -37,7 +37,7 @@ button{font:inherit;padding:.4rem 1rem;margin:.75rem 0;border:1px solid var(--ac
 <body>
 <main>
 <h1>Sign an agent's statement</h1>
-<p class="muted">Proof of concept 2 of the Licence to Execute. An agent committed a statement and sent you this link. The page fetches it at that commit, checks its SHA-256 hash, and checks the agent's Licence to Operate (and its ledger) and its published key. If you sign, Google's sign-in carries that hash as its nonce, and you hand the signed bundle back to the agent. The bundle is made with the signing client, which no AWS role trusts.</p>
+<p class="muted">Proof of concept 2 of the Licence to Execute. An agent committed a statement and sent you this link. The page fetches it at that commit, checks its SHA-256 hash, and checks the agent's Licence to Operate (and its ledger), its published key, and that the key was published by a commit signed with that same key. If you sign, Google's sign-in carries that hash as its nonce, and you hand the signed bundle back to the agent. The bundle is made with the signing client, which no AWS role trusts.</p>
 <section id="statement" hidden>
 <p>From <strong id="agent"></strong><br><span class="muted" id="session"></span></p>
 <pre id="checks"></pre>
