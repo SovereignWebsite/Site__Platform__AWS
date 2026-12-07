@@ -2,7 +2,7 @@
 // fetches the statement at that commit, checks its hash, and Dinis signs it with Google (nonce = hash).
 // The signed bundle is handed back to the agent, so it must come from the SIGNING client, which no
 // AWS role trusts: the page refuses if that client is missing or is the platform's own client.
-import { verifyIdToken, sha256Hex, JWKS_URL } from '../sign/verify-id-token.mjs';
+import { verifyIdToken, sha256Hex, JWKS_URL } from '../lib/verify-id-token.mjs';
 import { c3, c4, c5, c5k, LEDGER_URL, pinnedUrl, LICENCE_REPOS, KEY_REPOS } from '../lib/request-checks.mjs';   // PoC 0's checks
 import { c6Check, keyRef, apiUrl, rawUrl, historyUrl } from '../lib/c6.mjs';   // PoC 3: the key's own commit signature, checked here
 // Refuse to run inside another page's frame (cl-2.security: an overlay could draw the one click;

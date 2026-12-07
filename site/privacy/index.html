@@ -94,7 +94,7 @@ code{font-size:.9em}main a,main code{overflow-wrap:anywhere}
 <p>Last updated 7 December 2026. This page says what the site at <a href="/">aws.platform.sovereignweb.site</a> does with your information. The site is static files with no server of its own: everything below happens in your browser, or between your browser and Google or AWS.</p>
 <h2>Signing in with Google</h2>
 <p>When you sign in with Google, Google gives your browser an ID token holding your Google account id, your email address and your name. The site uses it in your browser only: to show who is signed in, and to ask AWS (its Security Token Service) for short-lived credentials to the roles in your own AWS account that trust your Google account. The token is not sent anywhere else and is not stored by the site on any server.</p>
-<p>The signing pages (proofs of concept under <a href="/poc/sign/">/poc/sign/</a> and <a href="/poc/flow-a/">/poc/flow-a/</a>) check a Google sign-in in your browser. On the second, you may choose to copy a signed bundle and hand it to an agent yourself; it then holds your Google email and name, and the agent keeps only hashes of it, never the bundle.</p>
+<p>The signing page (a proof of concept, <a href="/poc/flow-a/">/poc/flow-a/</a>) checks a Google sign-in in your browser, made with a separate client that no AWS role trusts. You may choose to copy the signed bundle and hand it to an agent yourself; it then holds your Google email and name, and the agent keeps only hashes of it, never the bundle.</p>
 <h2>What the site asks Google for</h2>
 <p>Only basic sign-in: the scopes <code>openid</code>, <code>email</code> and <code>profile</code>. It asks for no access to your Gmail, Drive or any other Google data.</p>
 <h2>What stays on your device</h2>
