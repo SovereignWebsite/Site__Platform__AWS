@@ -38,6 +38,16 @@ const req = { agent: 'cl-2.aws.example@dinis', key: `https://raw.githubuserconte
 const commit = (over = {}) => ({ sha: SHA, files: [{ filename: PATH, status: 'added' }], commit: { verification: { payload, signature: sign(A, payload) } }, ...over });
 test('C6 passes for the commit that published the key, signed by it', async () => assert.equal((await c6Check(req, { ssh: A.ssh }, commit())).ok, true));
 test('C6 fails if another key signed it', async () => assert.equal((await c6Check(req, { ssh: B.ssh }, commit())).ok, false));
-test('C6 fails if the pinned commit did not add the key', async () => assert.match((await c6Check(req, { ssh: A.ssh }, commit({ files: [{ filename: PATH, status: 'modified' }] }))).message, /published/));
+test('C6 fails if the key was modified with no retired key', async () => assert.match((await c6Check(req, { ssh: A.ssh }, commit({ files: [{ filename: PATH, status: 'modified' }] }))).message, /retiring/));
+test('C6 fails if the commit did not touch the key', async () => assert.match((await c6Check(req, { ssh: A.ssh }, commit({ files: [] }))).message, /publish or swap/));
+const RET = 'site/keys/retired/cl-2.aws.example-gen1.json';
+const swap = (over = {}) => commit({ files: [{ filename: PATH, status: 'modified' }, { filename: RET, status: 'added' }], ...over });
+const getOld = (agent = req.agent, k = A) => async p => (p === RET ? { agent, ssh: k.ssh } : null);
+test('C6 passes a swap signed by the retired key (B is the new key)', async () => { const r = await c6Check(req, { ssh: B.ssh }, swap(), getOld()); assert.equal(r.ok, true, r.message); assert.match(r.message, /gen 1/); });
+test('C6 fails a swap signed by the new key instead', async () => assert.equal((await c6Check(req, { ssh: B.ssh }, swap({ commit: { verification: { payload, signature: sign(B, payload) } } }), getOld())).ok, false));
+test('C6 fails a swap whose retired key is another agent', async () => assert.match((await c6Check(req, { ssh: B.ssh }, swap(), getOld('cl-2.aws.other@dinis'))).message, /another agent/));
+test('C6 fails a swap with two retired keys', async () => assert.equal((await c6Check(req, { ssh: B.ssh }, swap({ files: [{ filename: PATH, status: 'modified' }, { filename: RET, status: 'added' }, { filename: RET.replace('gen1', 'gen2'), status: 'added' }] }), getOld())).ok, false));
+test('C6 fails closed on a truncated file list', async () => assert.match((await c6Check(req, { ssh: A.ssh }, commit({ files: Array(300).fill({ filename: 'x', status: 'added' }) }))).message, /too many/));
+test('C6 shows the rate-limit reason', async () => assert.match((await c6Check(req, { ssh: A.ssh }, { _error: "GitHub's API refused for now" })).message, /refused/));
 test('C6 fails for a commit of another agent', async () => assert.match((await c6Check({ ...req, agent: 'cl-2.aws.other@dinis' }, { ssh: A.ssh }, commit())).message, /name this agent/));
 test('C6 fails unsigned or unread', async () => { assert.equal((await c6Check(req, { ssh: A.ssh }, commit({ commit: { verification: {} } }))).ok, false); assert.equal((await c6Check(req, { ssh: A.ssh }, null)).ok, false); });
