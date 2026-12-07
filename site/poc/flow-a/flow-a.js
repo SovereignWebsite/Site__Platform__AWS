@@ -4,6 +4,9 @@
 // AWS role trusts: the page refuses if that client is missing or is the platform's own client.
 import { verifyIdToken, sha256Hex, JWKS_URL } from '../sign/verify-id-token.mjs';
 import { c3, c4, c5, c6, LEDGER_URL, pinnedUrl, LICENCE_REPOS, KEY_REPOS } from '../lib/request-checks.mjs';   // PoC 0's checks
+// Refuse to run inside another page's frame (cl-2.security: an overlay could draw the one click;
+// GitHub Pages cannot send frame-ancestors as a header, so the page checks for itself).
+if (window.top !== window.self) { document.body.textContent = 'This page will not run inside another page. Open it directly.'; throw new Error('framed'); }
 const $ = id => document.getElementById(id);
 const cfg = window.SITE_CONFIG || {};
 const RAW = 'https://raw.githubusercontent.com/';
@@ -54,8 +57,9 @@ async function main() {
 
 function sign(repo, commit, path, h) {
   if (!window.google) return stop('Google sign-in is not available here.');
-  google.accounts.id.initialize({ client_id: cfg.signClientId, nonce: h, auto_select: true, use_fedcm_for_prompt: true,
-    cancel_on_tap_outside: false, callback: async r => {
+  // The statement came from a link, so the signer confirms in Google's own prompt (no auto_select),
+  // as cl-2.aws.iam and cl-2.security advise; quiet sign-in here is Dinis's call to make.
+  google.accounts.id.initialize({ client_id: cfg.signClientId, nonce: h, auto_select: false, callback: async r => {
     let jwks;
     try { const res = await fetch(JWKS_URL); if (!res.ok) throw new Error(); jwks = await res.json(); }
     catch { return stop("could not fetch Google's keys"); }
@@ -66,7 +70,6 @@ function sign(repo, commit, path, h) {
     $('signed').textContent = 'Signed. ' + JSON.stringify(v.claims, null, 2);
     $('handback').hidden = false;
   } });
-  google.accounts.id.prompt();
   google.accounts.id.renderButton($('button'), { type: 'standard', text: 'signin_with' });
 }
 $('copy').addEventListener('click', async () => { try { await navigator.clipboard.writeText($('bundle').value); $('copy').textContent = 'Copied'; } catch { $('bundle').select(); } });

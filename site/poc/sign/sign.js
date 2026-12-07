@@ -1,6 +1,9 @@
 // PoC 1 page logic. The token from Google stays in this function's memory: it is checked, a
 // summary is shown, and it is dropped. Nothing is stored, sent anywhere or shown.
 import { verifyIdToken, sha256Hex, JWKS_URL } from './verify-id-token.mjs';
+// Refuse to run inside another page's frame (cl-2.security: an overlay could draw the one click;
+// GitHub Pages cannot send frame-ancestors as a header, so the page checks for itself).
+if (window.top !== window.self) { document.body.textContent = 'This page will not run inside another page. Open it directly.'; throw new Error('framed'); }
 const $ = id => document.getElementById(id);
 const clientId = (window.SITE_CONFIG || {}).googleClientId;
 let hash = '';
