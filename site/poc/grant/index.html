@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; frame-src https://accounts.google.com/gsi/; connect-src https://raw.githubusercontent.com/SovereignWebsite/ https://api.github.com/repos/SovereignWebsite/; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<title>Grant an agent AWS access, twin: AWS Platform Sovereign Website</title>
+<meta name="description" content="Proof of concept: the checks your browser runs on an agent's request for short-lived AWS access, before asking Google or AWS for anything.">
+<meta name="robots" content="noindex">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="AWS Platform Sovereign Website">
+<meta property="og:locale" content="en_GB">
+<meta property="og:url" content="https://aws.platform.sovereignweb.site/poc/grant/">
+<meta property="og:title" content="Grant an agent AWS access, twin: AWS Platform Sovereign Website">
+<meta property="og:description" content="Proof of concept: the checks your browser runs on an agent's request for short-lived AWS access, before asking Google or AWS for anything.">
+<meta property="og:image" content="https://aws.platform.sovereignweb.site/assets/share/card-1200x630.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="AWS Platform Sovereign Website">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Grant an agent AWS access, twin: AWS Platform Sovereign Website">
+<meta name="twitter:description" content="Proof of concept: the checks your browser runs on an agent's request for short-lived AWS access, before asking Google or AWS for anything.">
+<meta name="twitter:image" content="https://aws.platform.sovereignweb.site/assets/share/card-1200x630.jpg">
+<link rel="canonical" href="https://aws.platform.sovereignweb.site/poc/grant/">
+<style>
+:root{--bg:#fbfaf7;--fg:#1d1d1b;--muted:#5d5c57;--accent:#2f6b4f;--line:#e4e1d8}
+@media (prefers-color-scheme:dark){:root{--bg:#141513;--fg:#ecebe6;--muted:#a8a69e;--accent:#7fc3a0;--line:#2c2d29}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:18px/1.6 system-ui,-apple-system,Segoe UI,sans-serif}
+main{max-width:44rem;margin:0 auto;padding:6vh 1rem 4rem}
+textarea{width:100%;min-height:8rem;font:inherit;padding:.5rem;background:var(--bg);color:var(--fg);border:1px solid var(--line)}
+code,pre{font-size:.85rem;overflow-wrap:anywhere;white-space:pre-wrap}
+button{font:inherit;padding:.4rem 1rem;margin:.75rem 0;border:1px solid var(--accent);background:var(--accent);color:var(--bg);cursor:pointer}
+.muted{color:var(--muted)}
+</style>
+</head>
+<body>
+<main>
+<h1>Grant an agent AWS access (twin)</h1>
+<p class="muted">Proof of concept 3 of the Licence to Execute. An agent committed a request for short-lived AWS access and sent you this link. Before anything is asked of Google or AWS, your browser fetches the request at that commit and checks it: its hash, its format, its life, the agent's Licence to Operate and ledger, its key, that the key was published by a commit signed with that key, the role and actions, and the duration. Twin mode: no sign-in and no AWS call.</p>
+<pre id="checks"></pre>
+<section id="request" hidden>
+<p>From <strong id="agent"></strong>, at <a id="source"></a></p>
+<p><strong>Task:</strong> <span id="task"></span></p>
+<pre id="aws"></pre>
+</section>
+<pre id="out" aria-live="polite"></pre>
+</main>
+<script type="module" src="grant.js"></script>
+</body>
+</html>
