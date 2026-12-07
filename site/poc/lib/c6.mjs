@@ -10,7 +10,8 @@
 // Every commit in the chain: its Agent: trailer names the agent. Fetchers (the caller's, so this stays pure):
 //   gh.commit(sha) -> GitHub's GET /repos/{repo}/commits/{sha}, or { _error } on 403/429/other;
 //   gh.file(sha, path) -> that file at that commit, as JSON (null if missing);
-//   gh.lastCommit(path, sha) -> the sha of the newest commit at or before sha that touched path (null if none).
+//   gh.lastCommit(path, sha) -> the sha of the newest commit at or before sha that touched path (null if none;
+//   { _error } if GitHub would not answer).
 import { verifySshSig } from './sshsig.mjs';
 export const apiUrl = (repo, sha) => `https://api.github.com/repos/SovereignWebsite/${repo}/commits/${sha}`;
 export const historyUrl = (repo, path, sha) => `https://api.github.com/repos/SovereignWebsite/${repo}/commits?path=${encodeURIComponent(path)}&sha=${sha}&per_page=1`;
@@ -39,6 +40,13 @@ async function chain(agent, path, name, sha, key, gh, depth) {
   const status = (files.find(f => f.filename === path) || {}).status;
   if (status === 'added') {
     if (files.length !== 1) return no('the first key commit changes more than the key file');
+    // A first publication only if the path has no earlier history: a delete and re-add breaks the chain (cl-2.security gen 4).
+    const parent = commit.parents && commit.parents[0] && commit.parents[0].sha;
+    if (parent) {
+      const earlier = await gh.lastCommit(path, parent);
+      if (earlier === undefined || (earlier && earlier._error)) return no('could not read the key history');
+      if (earlier) return no('key re-added after deletion; chain broken');
+    }
     const r = await verifySshSig(v.signature, v.payload, key.ssh);
     return r.ok ? { ok: true, steps: depth } : no('first key commit: ' + r.reason);
   }
@@ -55,6 +63,8 @@ async function chain(agent, path, name, sha, key, gh, depth) {
     if (!r.ok) return no('key swap not signed by the previous key: ' + r.reason);
     const prevSha = await gh.lastCommit(path, parent);
     if (!/^[0-9a-f]{40}$/.test(prevSha || '')) return no('could not find where the previous key was published');
+    const atPrev = await gh.file(prevSha, path);   // the commit found must really hold the previous key (merge histories)
+    if (!atPrev || atPrev.ssh !== prev.ssh) return no('the previous key is not the one that commit published');
     return chain(agent, path, name, prevSha, prev, gh, depth + 1);
   }
   return no('the pinned commit did not publish or swap this key');

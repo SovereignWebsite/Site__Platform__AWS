@@ -41,7 +41,10 @@ const C = (sha, files, signer, parents = []) => ({ sha, parents: parents.map(s =
 function world(over = {}) {
   const commits = { [FIRST]: C(FIRST, [{ filename: PATH, status: 'added' }], A), [SHA]: C(SHA, [{ filename: PATH, status: 'modified' }, { filename: RET, status: 'added' }], A, [PAR]), ...over.commits };
   const files = { [PAR + PATH]: { agent: AG, ssh: A.ssh }, [SHA + RET]: { agent: AG, ssh: A.ssh }, ...over.files };
-  return { commit: async s => commits[s] || null, file: async (s, p) => files[s + p] || null, lastCommit: async (p, s) => (s === PAR ? FIRST : null) };
+  const FPAR = 'd'.repeat(40);
+  if (commits[FIRST] && !commits[FIRST].parents.length) commits[FIRST].parents = [{ sha: FPAR }];
+  const fs = { [FIRST + PATH]: { agent: AG, ssh: A.ssh }, ...files };
+  return { commit: async s => commits[s] || null, file: async (s, p) => fs[s + p] || null, lastCommit: async (p, s) => (s === PAR ? FIRST : null), ...over.gh };
 }
 test('C6 first publication passes', async () => { const r = await c6Check({ ...req, key: req.key.replace(SHA, FIRST) }, { ssh: A.ssh }, world()); assert.equal(r.ok, true, r.message); });
 test('C6 first publication that changes other files fails', async () => { const w = world({ commits: { [FIRST]: C(FIRST, [{ filename: PATH, status: 'added' }, { filename: 'x', status: 'added' }], A) } }); assert.match((await c6Check({ ...req, key: req.key.replace(SHA, FIRST) }, { ssh: A.ssh }, w)).message, /more than the key file/); });
@@ -55,5 +58,8 @@ test('C6 swap whose previous key was never validly published fails', async () =>
 test('C6 swap with an extra file fails', async () => { const w = world({ commits: { [SHA]: C(SHA, [{ filename: PATH, status: 'modified' }, { filename: RET, status: 'added' }, { filename: 'y', status: 'added' }], A, [PAR]) } }); assert.match((await c6Check(req, { ssh: B.ssh }, w)).message, /only the key file/); });
 test('C6 another agent in the trailer fails', async () => assert.match((await c6Check({ ...req, agent: 'cl-2.aws.other@dinis' }, { ssh: B.ssh }, world())).message, /name this agent/));
 test('C6 a loop is cut at the depth limit', async () => { const w = world(); w.lastCommit = async () => SHA; w.file = async () => ({ agent: AG, ssh: A.ssh }); assert.equal((await c6Check(req, { ssh: B.ssh }, w)).ok, false); });
+test('C6 FORGERY: delete and re-add with a new self-signed key fails', async () => { const w = world({ gh: { lastCommit: async (p, s) => 'e'.repeat(40) } }); assert.match((await c6Check({ ...req, key: req.key.replace(SHA, FIRST) }, { ssh: A.ssh }, w)).message, /re-added/); });
+test('C6 history unreadable at a first publication fails closed', async () => { const w = world({ gh: { lastCommit: async () => ({ _error: 'x' }) } }); assert.equal((await c6Check({ ...req, key: req.key.replace(SHA, FIRST) }, { ssh: A.ssh }, w)).ok, false); });
+test('C6 swap whose found commit does not hold the previous key fails', async () => { const w = world({ files: { [FIRST + PATH]: { agent: AG, ssh: B.ssh } } }); assert.match((await c6Check(req, { ssh: B.ssh }, w)).message, /not the one/); });
 test('C6 rate limit fails closed with its reason', async () => { const w = world(); w.commit = async () => ({ _error: "GitHub's API refused for now" }); assert.match((await c6Check(req, { ssh: B.ssh }, w)).message, /refused/); });
 test('C6 truncated file list fails closed', async () => { const w = world({ commits: { [SHA]: { ...C(SHA, [], A, [PAR]), files: Array(300).fill({ filename: 'x', status: 'added' }) } } }); assert.match((await c6Check(req, { ssh: B.ssh }, w)).message, /too many/); });

@@ -115,7 +115,7 @@ export function c5(req, key) {
   return result('C5', true, `key ${key.signing_fingerprint} active`);
 }
 
-// C6 (sshsig over the key's commit) is built in PoC 3; until then a warning, not a pass.
+// C6 (sshsig over the key's commit) lives in c6.mjs (PoC 3) and blocks; this stub only warns, for callers without it.
 export function c6() {
   return result('C6', true, 'key commit signature not checked in the browser yet (PoC 3); relying on the repository Signers check', 'warn');
 }

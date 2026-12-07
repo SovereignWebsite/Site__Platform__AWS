@@ -47,7 +47,7 @@ async function main() {
   const gh = {
     commit: sha => api(apiUrl(ref.repo, sha)),
     file: (sha, path) => getJson(rawUrl(ref.repo, sha, path)).catch(() => null),
-    lastCommit: async (path, sha) => { const l = await api(historyUrl(ref.repo, path, sha)); return Array.isArray(l) && l[0] ? l[0].sha : null; },
+    lastCommit: async (path, sha) => { const l = await api(historyUrl(ref.repo, path, sha)); if (!Array.isArray(l)) return { _error: (l && l._error) || 'no history' }; return l[0] ? l[0].sha : null; },
   };
   [licence, ledger, key] = (await Promise.allSettled([getJson(st.licence), getJson(LEDGER_URL), getJson(st.key)]))
     .map(r => r.status === 'fulfilled' ? r.value : null);
