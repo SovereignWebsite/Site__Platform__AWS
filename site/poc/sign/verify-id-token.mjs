@@ -1,9 +1,16 @@
 // PoC 1 (Licence to Execute brief, Site__Agent__AWS 8005646): check a Google ID token in the
 // browser, so it never has to leave it. Pure WebCrypto; the caller passes Google's keys (JWKS).
-// From Google's discovery document (accounts.google.com/.well-known/openid-configuration, read
-// 7 Dec 2026): issuer https://accounts.google.com, jwks_uri https://www.googleapis.com/oauth2/v3/certs,
-// alg RS256. Still to quote from Google's own pages (brief section 11): that the token carries the
-// nonce unchanged, that 'accounts.google.com' without https is also a valid iss, and key rotation.
+// Google's own words (read 7 Dec 2026, 15:50 UTC; brief section 11):
+// - Discovery document (accounts.google.com/.well-known/openid-configuration): issuer https://accounts.google.com,
+//   jwks_uri https://www.googleapis.com/oauth2/v3/certs, RS256.
+// - verify-google-id-token: "The value of iss in the ID token is equal to accounts.google.com or https://accounts.google.com."
+//   "The value of aud in the ID token is equal to one of your app's client IDs." "The expiry time ( exp ) of the ID token has
+//   not passed." Keys: "These keys are regularly rotated; examine the Cache-Control header in the response to determine
+//   when you should retrieve them again." (11.4: we fetch at each check, so no stale cache.)
+// - js-reference, nonce: "This field is a random string used by the ID token to prevent replay attacks." Shown live on
+//   7 Dec 2026: the token carried the page's nonce unchanged (11.1).
+// - openid-connect, sub: "An identifier for the user, unique among all Google Accounts and never reused." Whether it is
+//   the same for every client is not stated there (11.3, still to confirm; not relied on: approvers come from one client).
 export const JWKS_URL = 'https://www.googleapis.com/oauth2/v3/certs';
 export const ISSUERS = ['https://accounts.google.com', 'accounts.google.com'];
 export const MAX_AGE_S = 600;   // the brief: iat within 10 minutes
