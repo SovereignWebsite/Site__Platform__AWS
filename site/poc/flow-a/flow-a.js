@@ -4,7 +4,7 @@
 // AWS role trusts: the page refuses if that client is missing or is the platform's own client.
 import { verifyIdToken, sha256Hex, JWKS_URL } from '../sign/verify-id-token.mjs';
 import { c3, c4, c5, LEDGER_URL, pinnedUrl, LICENCE_REPOS, KEY_REPOS } from '../lib/request-checks.mjs';   // PoC 0's checks
-import { c6Check, keyRef, apiUrl, rawUrl } from '../lib/c6.mjs';   // PoC 3: the key's own commit signature, checked here
+import { c6Check, keyRef, apiUrl, rawUrl, historyUrl } from '../lib/c6.mjs';   // PoC 3: the key's own commit signature, checked here
 // Refuse to run inside another page's frame (cl-2.security: an overlay could draw the one click;
 // GitHub Pages cannot send frame-ancestors as a header, so the page checks for itself).
 if (window.top !== window.self) { document.body.textContent = 'This page will not run inside another page. Open it directly.'; throw new Error('framed'); }
@@ -35,18 +35,24 @@ async function main() {
   // The agent's Licence to Operate and public key (Dinis, 7 Dec 2026: "we are going to use your public key and LtO"):
   // licence and key at the commits the statement pins, ledger at dev head; C6 (sshsig) comes in PoC 3.
   const getJson = async u => { const r = await fetch(u); if (!r.ok) throw new Error(u + ': ' + r.status); return r.json(); };
-  let licence = null, ledger = null, key = null, keyCommit = null;
+  let licence = null, ledger = null, key = null;
   if (!pinnedUrl(st.licence, LICENCE_REPOS, /^site\/factory\/[\w./-]+\/licence\.json$/) || !pinnedUrl(st.key, KEY_REPOS, /^site\/keys\/[\w.-]+\.json$/))
     return stop('the licence or key address is not pinned to a commit in an allowed repository');
   const ref = keyRef(st.key);
   // Each fetch on its own: one failure fails only its own check (the checks below say which).
-  const getCommit = async () => { const r = await fetch(apiUrl(ref.repo, ref.sha));
+  if (!ref) return stop('the key address is not pinned');
+  const api = async url => { const r = await fetch(url);
     if (r.status === 403 || r.status === 429) return { _error: "GitHub's API refused for now (rate limit: 60 an hour per address); try again later" };
-    if (!r.ok) return { _error: 'could not read the key commit (' + r.status + ')' }; return r.json(); };
-  [licence, ledger, key, keyCommit] = (await Promise.allSettled([getJson(st.licence), getJson(LEDGER_URL), getJson(st.key), getCommit()]))
+    if (!r.ok) return { _error: 'GitHub answered ' + r.status }; return r.json(); };
+  const gh = {
+    commit: sha => api(apiUrl(ref.repo, sha)),
+    file: (sha, path) => getJson(rawUrl(ref.repo, sha, path)).catch(() => null),
+    lastCommit: async (path, sha) => { const l = await api(historyUrl(ref.repo, path, sha)); return Array.isArray(l) && l[0] ? l[0].sha : null; },
+  };
+  [licence, ledger, key] = (await Promise.allSettled([getJson(st.licence), getJson(LEDGER_URL), getJson(st.key)]))
     .map(r => r.status === 'fulfilled' ? r.value : null);
   const checks = [];
-  for (const [id, f] of [['C3', () => c3(st, licence)], ['C4', () => c4(licence, ledger)], ['C5', () => c5(st, key)], ['C6', () => c6Check(st, key || {}, keyCommit, path => getJson(rawUrl(ref.repo, ref.sha, path)))]]) {
+  for (const [id, f] of [['C3', () => c3(st, licence)], ['C4', () => c4(licence, ledger)], ['C5', () => c5(st, key)], ['C6', () => c6Check(st, key, gh)]]) {
     try { checks.push(await f()); } catch (e) { checks.push({ id, ok: false, level: 'fail', message: 'check threw' }); }
   }
   $('checks').textContent = checks.map(c => (c.ok ? (c.level === 'warn' ? 'WARN ' : 'PASS ') : 'FAIL ') + c.id + ': ' + c.message).join('\n');
