@@ -52,7 +52,7 @@ async function main() {
   [licence, ledger, key] = (await Promise.allSettled([getJson(st.licence), getJson(LEDGER_URL), getJson(st.key)]))
     .map(r => r.status === 'fulfilled' ? r.value : null);
   const checks = [];
-  for (const [id, f] of [['C3', () => c3(st, licence)], ['C4', () => c4(licence, ledger)], ['C5', () => c5(st, key)], ['C5k', () => c5k(licence, key)], ['C6', () => c6Check(st, key, gh)]]) {
+  for (const [id, f] of [['C3', () => c3(st, licence)], ['C4', () => c4(licence, ledger)], ['C5', () => c5(st, key)], ['C5k', () => c5k(licence, key, st)], ['C6', () => c6Check(st, key, gh)]]) {
     try { checks.push(await f()); } catch (e) { checks.push({ id, ok: false, level: 'fail', message: 'check threw' }); }
   }
   $('checks').textContent = checks.map(c => (c.ok ? (c.level === 'warn' ? 'WARN ' : 'PASS ') : 'FAIL ') + c.id + ': ' + c.message).join('\n');

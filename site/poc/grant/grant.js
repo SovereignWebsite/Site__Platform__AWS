@@ -31,7 +31,7 @@ async function main() {
   const res = await checkRequest({ text, h, licence, ledger, key });
   const checks = res.checks.filter(c => c.id !== 'C6');
   if (res.request) {
-    checks.push(c5k(licence, key));
+    checks.push(c5k(licence, key, res.request));
     let c6 = { id: 'C6', ok: false, level: 'fail', message: 'key address is not pinned' };
     if (ref) {
       const api = async url => { const r = await fetch(url);
