@@ -14,16 +14,20 @@ async function update() {
 function start(signing) {
   if (!clientId || !window.google) { $('out').textContent = 'Google sign-in is not available here.'; return; }
   $('signing').textContent = 'Signing SHA-256 ' + signing;
-  google.accounts.id.initialize({ client_id: clientId, nonce: signing, auto_select: false, callback: async r => {
+  // Route 1 (Dinis, 7 Dec 2026): one deliberate click on "Sign this statement", then Google signs in
+  // quietly with the account already signed in here (auto_select, as the platform's own sign-in does).
+  // If Google cannot do it quietly, its button is shown as a fallback.
+  google.accounts.id.initialize({ client_id: clientId, nonce: signing, auto_select: true, use_fedcm_for_prompt: true,
+    cancel_on_tap_outside: false, callback: async r => {
     let jwks;
     try { const res = await fetch(JWKS_URL); if (!res.ok) throw new Error(); jwks = await res.json(); }
     catch { $('out').textContent = "Not signed: could not fetch Google's keys"; return; }
     const v = await verifyIdToken(r.credential, { jwks, clientId, nonce: signing });
     $('out').textContent = v.ok ? 'Signed. ' + JSON.stringify(v.claims, null, 2) : 'Not signed: ' + v.reason;
   } });
+  google.accounts.id.prompt();
   google.accounts.id.renderButton($('button'), { type: 'standard', text: 'signin_with' });
 }
-$('text').addEventListener('input', update);
 // cl-2.aws.iam's review: freeze the text, then wait for its hash, then sign (no race with typing).
 // cl-2.aws.iam's review: freeze the text, hash it here (not from a keystroke's update), sign that hash.
 $('go').addEventListener('click', async () => {
