@@ -1,9 +1,13 @@
 AWSTemplateFormatVersion: "2010-09-09"
 Description: >-
-  SovereignWebsite AWS platform v2.2, bootstrap (the last console log-in). Two roles that
+  SovereignWebsite AWS platform v2.3a, bootstrap (the last console log-in). Two roles that
   the account owner's own Google sign-in, in their browser on aws.platform.sovereignweb.site, may
   assume through STS AssumeRoleWithWebIdentity for at most one hour. No IAM user, no
   access key, nothing stored. Written by aws.c@SovereignWebsite.dinis, 22 Nov 2026; the site fills in both parameters.
+  v2.3 (8 Dec 2026, cl-2.aws.dev, at Dinis's word): a third role, sws-aws-platform-read-s3-list, that the owner
+  grants to a licensed agent for 15 minutes from the Licence to Execute grant page; list S3 bucket names only
+  (Dinis, 8 Dec ~03:00 UTC: "List S3 bucket names"; Lambda listing was dropped: it returns environment variables).
+  Applied in two steps (cl-2.aws.iam gen 2, IAM propagation): v2.3a gives the change role its one new right, v2.3b adds the role.
 
 Parameters:
   GoogleClientId:
@@ -143,6 +147,15 @@ Resources:
                 Condition:
                   ForAnyValue:StringEquals:
                     aws:CalledVia: cloudformation.amazonaws.com
+              # v2.3, 8 Dec 2026: CloudFormation may create (and on rollback or removal delete) exactly one more role,
+              # the Licence to Execute read role, and nothing else; no PassRole; only through a change set.
+              - Sid: TheLicenceToExecuteReadRoleThroughCloudFormationOnly
+                Effect: Allow
+                Action: [iam:CreateRole, iam:DeleteRole]
+                Resource: !Sub arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-read-s3-list
+                Condition:
+                  ForAnyValue:StringEquals:
+                    aws:CalledVia: cloudformation.amazonaws.com
               - Sid: AttachOnlyTheseManagedPolicies
                 Effect: Allow
                 Action: iam:AttachRolePolicy
@@ -152,6 +165,7 @@ Resources:
                     aws:CalledVia: cloudformation.amazonaws.com
                   ArnEquals:
                     iam:PolicyARN: [arn:aws:iam::aws:policy/job-function/ViewOnlyAccess, arn:aws:iam::aws:policy/SecurityAudit]
+
 
 Outputs:
   ReadRoleArn: { Value: !GetAtt PlatformRead.Arn }

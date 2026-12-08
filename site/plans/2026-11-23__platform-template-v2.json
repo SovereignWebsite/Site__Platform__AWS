@@ -1,14 +1,14 @@
 {
-  "id": "2026-11-23__platform-template-v2",
-  "title": "This platform's own stack: run the site's latest template (v2.2: DNS from the site)",
-  "why": "Template v2.2 (28 Nov 2026), at Dinis's word: the change role may create public hosted zones and add, change and delete NS, A, CNAME and TXT records, so DNS is managed from the Stacks and DNS tab, each change shown as a plan first. No zone deletion, no other record types, no private zones. Note: record changes are allowed in every hosted zone of the account, including zones other systems use (for example the IaC's DNS deploys); the page asks before each change, the role does not. Earlier: v2.1 (23 Nov) fixed security.aws.c's R-001 (the change role could make itself admin); v2 added the S3 browser and let the stack update itself.",
-  "summary": "Shows the template AWS holds beside the site's; then AWS's own change set; then executes it. Parameters keep their values.",
-  "role": "sws-aws-platform-change",
-  "action": "cloudformation.update_stack",
-  "stack": "sws-aws-platform",
-  "template": "cloudformation/bootstrap.yaml",
-  "parameters": [
-    "GoogleClientId",
-    "GoogleSub"
-  ]
+ "id": "2026-11-23__platform-template-v2",
+ "title": "This platform's own stack: run the site's latest template (v2.3a: step 1 of 2 for the Licence to Execute S3 role)",
+ "why": "Template v2.3a (8 Dec 2026), at Dinis's word (\"allow me to create that role from my main account ... where we use that web-based CloudFormation\"): step 1 of 2. The change role may create and delete exactly one more role, sws-aws-platform-read-s3-list, and only through CloudFormation (a change set the owner approves); no PassRole, nothing else widened. AWS's change set should show only the change role's inline policy modified. Step 2 (v2.3b) then adds that role: s3:ListAllMyBuckets only, trusted only by this site's Google client and the owner's Google account, granted to a licensed agent for 15 minutes from the Licence to Execute grant page. Reviewed by cl-2.aws.iam gen 2 and cl-2.security gen 7 (Site__Agent__Security 866e1c4). Earlier: v2.2 (28 Nov) DNS from the site; v2.1 (23 Nov) fixed R-001; v2 added the S3 browser and let the stack update itself.",
+ "summary": "Shows the template AWS holds beside the site's; then AWS's own change set; then executes it. Parameters keep their values.",
+ "role": "sws-aws-platform-change",
+ "action": "cloudformation.update_stack",
+ "stack": "sws-aws-platform",
+ "template": "cloudformation/bootstrap.yaml",
+ "parameters": [
+  "GoogleClientId",
+  "GoogleSub"
+ ]
 }
