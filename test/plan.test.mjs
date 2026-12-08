@@ -81,8 +81,8 @@ console.log("OK (plan same, IAM list of one)");
 
 // Reviewed exceptions (Dinis, 8 Dec 2026, cl-2.aws.dev's session): only for the pinned v2.3a and v2.3b templates.
 {
-  const tA = readFileSync(new URL("../site/cloudformation/bootstrap.yaml", import.meta.url), "utf8");
-  const tB = readFileSync(new URL("../site/cloudformation/bootstrap-v2.3b-draft.yaml", import.meta.url), "utf8");
+  const tA = readFileSync(new URL("./fixtures/bootstrap-v2.3a.yaml", import.meta.url), "utf8");
+  const tB = readFileSync(new URL("../site/cloudformation/bootstrap.yaml", import.meta.url), "utf8");
   const hA = await ctx.Plans.templateHash(tA), hB = await ctx.Plans.templateHash(tB);
   if (!ctx.Plans.REVIEWED[hA] || !ctx.Plans.REVIEWED[hB]) fail("the reviewed templates' hashes are not pinned (a template changed after review?)");
   const P = ['GoogleClientId', 'GoogleSub'];

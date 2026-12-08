@@ -1,6 +1,6 @@
 AWSTemplateFormatVersion: "2010-09-09"
 Description: >-
-  SovereignWebsite AWS platform v2.3a, bootstrap (the last console log-in). Two roles that
+  SovereignWebsite AWS platform v2.3b, bootstrap (the last console log-in). Two roles that
   the account owner's own Google sign-in, in their browser on aws.platform.sovereignweb.site, may
   assume through STS AssumeRoleWithWebIdentity for at most one hour. No IAM user, no
   access key, nothing stored. Written by aws.c@SovereignWebsite.dinis, 22 Nov 2026; the site fills in both parameters.
@@ -166,7 +166,39 @@ Resources:
                   ArnEquals:
                     iam:PolicyARN: [arn:aws:iam::aws:policy/job-function/ViewOnlyAccess, arn:aws:iam::aws:policy/SecurityAudit]
 
+  # v2.3, 8 Dec 2026: the Licence to Execute read role (proofs of concept 6 and 7). Dinis Cruz, in cl-2.aws.dev's
+  # session: "allow me to create that role from my main account ... where we use that web-based CloudFormation".
+  # Same trust as the two roles above (this site's Google client and the owner's Google account, nothing else).
+  # Each grant narrows it further with a session policy and lasts 900 seconds; the agent never holds a key.
+  PlatformReadS3List:
+    Type: AWS::IAM::Role
+    DependsOn: PlatformChange
+    Properties:
+      RoleName: sws-aws-platform-read-s3-list
+      Description: Licence to Execute, the owner grants an agent 15 minutes of S3 bucket listing from the AWS platform site
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Federated: accounts.google.com }
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                accounts.google.com:aud: !Ref GoogleClientId
+                accounts.google.com:sub: !Ref GoogleSub
+      Policies:
+        - PolicyName: s3-bucket-names
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              # Bucket names and creation dates only: no object listing, no reads, no bucket settings.
+              - Sid: ListAllMyBucketsOnly
+                Effect: Allow
+                Action: s3:ListAllMyBuckets
+                Resource: "*"
 
 Outputs:
   ReadRoleArn: { Value: !GetAtt PlatformRead.Arn }
   ChangeRoleArn: { Value: !GetAtt PlatformChange.Arn }
+  ReadS3ListRoleArn: { Value: !GetAtt PlatformReadS3List.Arn }
