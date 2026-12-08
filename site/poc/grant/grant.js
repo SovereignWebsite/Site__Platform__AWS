@@ -56,7 +56,9 @@ const PART_CHECKS = { repo: ['C1', 'F'], commit: ['C1', 'C2'], path: ['F', 'C3',
 function linkParts() {
   const on = (part, yes) => { for (const el of document.querySelectorAll(`[data-part="${part}"]`)) el.classList.toggle('hl', yes);
     for (const id of PART_CHECKS[part] || []) { const c = $('ck-' + id); if (c) c.classList.toggle('hl', yes); } };
-  for (const ev of ['mouseover', 'focusin']) document.addEventListener(ev, e => { const t = e.target.closest && e.target.closest('[data-part]'); if (t) on(t.dataset.part, true); });
+  for (const ev of ['mouseover', 'focusin']) document.addEventListener(ev, e => { const t = e.target.closest && e.target.closest('[data-part]'); if (!t) return; on(t.dataset.part, true);
+    // By keyboard, bring the first lit check into view (design.b round 2).
+    if (ev === 'focusin') { const c = $('ck-' + (PART_CHECKS[t.dataset.part] || [])[0]); if (c) c.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); } });
   for (const ev of ['mouseout', 'focusout']) document.addEventListener(ev, e => { const t = e.target.closest && e.target.closest('[data-part]'); if (t) on(t.dataset.part, false); });
 }
 linkParts();

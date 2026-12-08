@@ -145,7 +145,7 @@ textarea{width:100%;min-height:7rem;font:.8rem/1.4 var(--mono);padding:.6rem;bac
 
 .example-banner{display:inline-block;font-weight:700;font-size:.9rem;padding:.3rem .8rem;border-radius:8px;background:var(--seal-soft);color:var(--seal);border:1px solid var(--seal);margin:0 0 1rem}
 /* Lanes: who acts at each step */
-.lane{display:inline-block;font-style:normal;font-size:.68rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;padding:.1rem .5rem;border-radius:999px;margin:0 0 .45rem;border:1px solid var(--line)}
+.lane{display:inline-block;font-style:normal;font-size:.9rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;padding:.1rem .5rem;border-radius:999px;margin:0 0 .45rem;border:1px solid var(--line)}
 .lane-agent{background:var(--accent-soft);color:var(--accent)}.lane-you{background:var(--card);color:var(--fg)}.lane-google{color:var(--c-commit);border-color:var(--c-commit)}.lane-aws{background:var(--warn-soft);color:var(--warn);border-color:var(--warn)}
 /* Hover linking between the link's parts and the checks */
 [data-part]{cursor:help;border-radius:4px;transition:background .2s}
@@ -270,7 +270,7 @@ footer{margin-top:2.5rem;padding-top:1rem;border-top:1px solid var(--line);font-
 <p class="eyebrow">Under the hood</p>
 <h2>Every request this page made, and how the data links up</h2>
 <p class="muted">Nothing here is hidden from you: this is everything your browser fetched or was sent, in order, with what each one is for. Click a box in the graph or a row in the list to see exactly what was sent and received, and follow the links in the data. Secrets (your Google ID token, AWS secret keys, session tokens and signatures) are never shown; your Google account appears only as a hash.</p>
-<div id="xp-graph" tabindex="0" role="region" aria-label="Diagram of how the data links up; scroll sideways on small screens"></div>
+<div id="xp-graph"></div>
 <div class="filters" role="group" aria-label="Show"><button type="button" data-filter="all">Everything</button><button type="button" data-filter="network">Fetched</button><button type="button" data-filter="code">Code steps</button><button type="button" data-filter="google">Google</button><button type="button" data-filter="twin">AWS</button><button type="button" data-filter="page">Page files</button></div>
 <div class="legend"><span><i style="background:var(--muted)"></i>this page's own code</span><span><i style="background:var(--c-path)"></i>fetched over the network</span><span><i style="background:var(--c-commit)"></i>from Google at sign-in</span><span><i style="background:var(--warn)"></i>answered by the AWS twin in this page</span><span><i style="background:var(--accent)"></i>made in your browser</span><span><i style="background:var(--fg)"></i>code steps</span><span id="xp-count"></span></div>
 <div class="xp-grid">
