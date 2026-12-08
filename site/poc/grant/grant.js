@@ -37,13 +37,19 @@ const EXPLAIN = {
   C8: ['Short lived', 'At most 900 seconds: the credentials end on their own.'],
   C9: ['A person decides', "Only an approved Google account may grant. Checked when you sign in."],
 };
-const ORDER = ['C1', 'F', 'C2', 'C3', 'C4', 'C5', 'C5k', 'C6', 'C7', 'C7a', 'C8', 'C9'];
+// Grouped as four questions so they read as a story (design.b's idea).
+const GROUPS = [['Is it genuine?', ['C1', 'F', 'C2']], ['Is the agent licensed?', ['C3', 'C4', 'C5']], ['Is it really the agent?', ['C5k', 'C6', 'C9']], ['Is it small?', ['C7', 'C7a', 'C8']]];
+let LAST = [];
 function renderChecks(list) {
+  LAST = list;
   const by = Object.fromEntries(list.map(c => [c.id, c]));
-  $('checks').innerHTML = ORDER.map(id => { const c = by[id]; const [t, p] = EXPLAIN[id];
+  const card = id => { const c = by[id]; const [t, p] = EXPLAIN[id];
     const cls = !c ? '' : c.ok ? (c.level === 'warn' ? 'warn' : 'pass') : 'fail';
     const st = !c ? '' : c.ok ? (c.level === 'warn' ? 'AT SIGN-IN' : 'PASS') : 'FAIL';
-    return `<div class="check ${cls}" id="ck-${id}"><span class="st">${st}</span><b>${id}</b><span class="t">${t}</span><p>${p}</p>${c ? `<span class="r">${esc(c.message)}</span>` : ''}</div>`; }).join('');
+    return `<div class="check ${cls}" id="ck-${id}"><span class="st">${st}</span><b>${id}</b><span class="t">${t}</span><p>${p}</p>${c ? `<span class="r">${esc(c.message)}</span>` : ''}</div>`; };
+  $('checks').innerHTML = GROUPS.map(([q, ids]) => `<h3 class="cq">${q}</h3><div class="checks-row">${ids.map(card).join('')}</div>`).join('');
+  const passed = list.filter(c => c.ok && c.level !== 'warn').length;
+  if ($('proof')) $('proof').textContent = list.length ? passed + ' of 12 checks passed' + (list.some(c => !c.ok) ? ', one failed' : '') : '';
 }
 function renderUrl(repo, commit, path, h) {
   $('url').innerHTML = '<span class="k">' + esc(location.origin + location.pathname) + '#</span>' +
@@ -126,15 +132,22 @@ async function main() {
       pending = token; token = null;
       $('out').className = ''; flow(3, 'active');
       $('out').textContent = 'Signed in as a granter (Google account ' + subHash.slice(0, 8) + '). Grant the agent this access?';
-      $('button').hidden = true; $('grant').hidden = false; $('grant').focus();
+      $('button').hidden = true; $('grant').hidden = false;
+      // G2 (cl-2.security gen 5): never focused, and clickable only after a second, so a stray Enter cannot grant.
+      $('grant').disabled = true; setTimeout(() => { $('grant').disabled = false; }, 1000);
+      $('summary').textContent = 'You are granting ' + r.agent + ': role ' + r.aws.role + ', only ' + r.aws.session_policy.Statement.flatMap(s => [].concat(s.Action)).join(', ') + ', account "' + r.aws.account_label + '", for ' + r.aws.duration_seconds + ' seconds.';
+      $('summary').hidden = false;
       clearTimeout(dropTimer);
       dropTimer = setTimeout(() => { pending = null; $('grant').hidden = true; $('button').hidden = false; $('out').textContent = 'The sign-in was not used for 5 minutes and has been dropped. Sign in again to grant.'; }, 5 * 60 * 1000);
     } finally { token = null; }
   } });
+  // A sign-in left behind in a hidden tab is dropped (cl-2.security gen 5 guidance).
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && pending) { pending = null; clearTimeout(dropTimer);
+    $('grant').hidden = true; $('summary').hidden = true; $('button').hidden = false; $('out').textContent = 'The sign-in was dropped when this tab was hidden. Sign in again to grant.'; } });
   $('grant').onclick = async () => {
     if (!pending) return;
     const t = pending; pending = null; clearTimeout(dropTimer);
-    $('grant').hidden = true; flow(4);
+    $('grant').hidden = true; $('summary').hidden = true; flow(4);
     await grantTwin(r, t, h);
   };
   google.accounts.id.renderButton($('button'), { type: 'standard', theme: 'outline', size: 'large', text: 'signin_with' });
@@ -155,6 +168,7 @@ async function grantTwin(r, token, h) {
   if (!res.ok || !tag('AccessKeyId')) return stop('STS (twin) refused: ' + (tag('Message') || res.status));
   let creds = { AccessKeyId: tag('AccessKeyId'), SecretAccessKey: tag('SecretAccessKey'), SessionToken: tag('SessionToken'), Expiration: tag('Expiration') };
   const arn = tag('Arn');
+  const creds_end = new Date(Date.parse(tag('Expiration'))).toISOString().slice(11, 16);
   const life = Math.round((Date.parse(creds.Expiration) - Date.now()) / 1000);
   const rows = [];
   const row = (ok, code, title, detail) => rows.push(`<div class="res ${ok ? 'ok' : 'no'}"><span class="code">${esc(code)}</span><div>${esc(title)}<small>${esc(detail)}</small></div></div>`);
@@ -181,6 +195,7 @@ async function grantTwin(r, token, h) {
   $('copy').onclick = async () => { try { await navigator.clipboard.writeText($('envelope').value); clear(); } catch { $('out').textContent = 'Could not copy: select the text and copy it by hand.'; } };
   setTimeout(clear, Math.max(0, life) * 1000);
   $('out').textContent = 'Granted on the twin. Hand the sealed credentials back to the agent.';
+  if ($('proof')) $('proof').textContent = '12 of 12 checks passed · a granter signed in · credentials sealed to the agent\'s key · they end at ' + creds_end + ' UTC (twin)';
   flow(6);
 }
 main();

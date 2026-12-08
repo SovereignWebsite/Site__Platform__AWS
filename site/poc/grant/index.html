@@ -25,9 +25,9 @@
 <link rel="canonical" href="https://aws.platform.sovereignweb.site/poc/grant/">
 <style>
 :root{--bg:#f7f6f1;--card:#ffffff;--fg:#1b1c1a;--muted:#5f5e58;--accent:#2f6b4f;--accent-soft:#e3efe8;--line:#e2dfd5;--warn:#7a5300;--warn-soft:#fbf1d9;--bad:#a23a2a;--bad-soft:#f8e3df;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
-  --c-repo:#2f6b4f;--c-commit:#5a4fb0;--c-path:#1f6f9a;--c-hash:#a0522d}
+  --seal:#8a5a12;--seal-soft:#fbefd9;--c-repo:#2f6b4f;--c-commit:#5a4fb0;--c-path:#1f6f9a;--c-hash:#a0522d}
 @media (prefers-color-scheme:dark){:root{--bg:#121311;--card:#1a1b19;--fg:#ecebe6;--muted:#a8a69e;--accent:#7fc3a0;--accent-soft:#1f3229;--line:#2c2d29;--warn:#e2b54f;--warn-soft:#332a14;--bad:#f08a78;--bad-soft:#3a1f1a;
-  --c-repo:#7fc3a0;--c-commit:#b3a8f5;--c-path:#7cc4ea;--c-hash:#eba47c}}
+  --seal:#e0a84a;--seal-soft:#33280f;--c-repo:#7fc3a0;--c-commit:#b3a8f5;--c-path:#7cc4ea;--c-hash:#eba47c}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.55 system-ui,-apple-system,Segoe UI,sans-serif}
 main{max-width:84rem;margin:0 auto;padding:3rem 1.25rem 4rem}
@@ -49,6 +49,7 @@ h2{font-size:1.15rem;margin:0 0 .75rem}
 .node{position:relative;z-index:1;width:3.2rem;height:3.2rem;margin:0 auto .5rem;border-radius:50%;display:grid;place-items:center;font-size:1.35rem;background:var(--card);border:3px solid var(--line);transition:all .4s}
 .flow li.done .node{border-color:var(--accent);background:var(--accent-soft)}
 .flow li.active .node{border-color:var(--accent);animation:pulse 1.6s ease-in-out infinite}
+.flow #f5.done .node,.flow #f5.active .node{border-color:var(--seal);background:var(--seal-soft)}
 .flow li.bad .node{border-color:var(--bad);background:var(--bad-soft)}
 @keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(47,107,79,.45)}50%{box-shadow:0 0 0 .7rem rgba(47,107,79,0)}}
 @media (prefers-reduced-motion:reduce){.flow li.active .node{animation:none;box-shadow:0 0 0 .3rem var(--accent-soft)}}
@@ -63,7 +64,12 @@ h2{font-size:1.15rem;margin:0 0 .75rem}
 .task{font-size:1.15rem;margin:.2rem 0 1rem}
 .chip{display:inline-block;font-family:var(--mono);font-size:.78rem;padding:.1rem .5rem;border-radius:6px;background:var(--accent-soft);color:var(--accent);margin:0 .25rem .25rem 0}
 /* Checks */
-.checks{display:grid;grid-template-columns:repeat(auto-fill,minmax(15rem,1fr));gap:.65rem}
+.checks-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.65rem;margin-bottom:.4rem}
+.cq{font-size:.9rem;margin:.8rem 0 .4rem;color:var(--fg)}.cq:first-child{margin-top:0}
+@media (max-width:40rem){.checks-row{grid-template-columns:1fr}}
+#proof{font-family:var(--mono);font-size:.85rem;color:var(--accent);margin:.6rem 0 .9rem;font-weight:600}
+#summary{font-size:.95rem;background:var(--accent-soft);border-radius:8px;padding:.5rem .75rem;margin:.25rem 0}
+button:disabled{opacity:.6;cursor:wait}
 .check{border:1px solid var(--line);border-radius:10px;padding:.6rem .75rem;border-left:5px solid var(--line);border-style:dashed;transition:border-color .3s}
 .check.pass,.check.warn,.check.fail{border-style:solid}
 .check.pass{border-left-color:var(--accent)}.check.warn{border-left-color:var(--warn)}.check.fail{border-left-color:var(--bad);background:var(--bad-soft)}
@@ -142,6 +148,7 @@ footer{margin-top:2.5rem;padding-top:1rem;border-top:1px solid var(--line);font-
 <main>
 <p class="eyebrow">Licence to Execute · proof of concept 5 of 8</p>
 <h1>An agent asks for AWS access.<br>You decide, in one click.</h1>
+<p id="proof" aria-live="polite"></p>
 <p class="lede">An AI agent needs short-lived access to an AWS account for one task. It does not hold any AWS keys. It commits a signed request and sends you a link. Your browser checks that request against the agent's licence and keys, you approve with Google, and AWS issues credentials that last 15 minutes, can only do what the task needs, and can only be opened by that agent.</p>
 <div class="badges"><span class="badge twin">Twin mode: AWS is simulated inside this page; no real AWS address can be reached</span><span class="badge">Every check runs in your browser</span><span class="badge">No server, no stored secrets</span></div>
 
@@ -175,6 +182,7 @@ footer{margin-top:2.5rem;padding-top:1rem;border-top:1px solid var(--line);font-
 <p id="out" aria-live="polite">Checking the request…</p>
 <div class="who" id="who" hidden></div>
 <div id="button"></div>
+<p id="summary" hidden></p>
 <p><button type="button" id="grant" hidden>Grant 15 minutes of access</button></p>
 <div class="results" id="twin"></div>
 <section id="handback" hidden>
