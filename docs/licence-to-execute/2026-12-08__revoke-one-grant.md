@@ -48,6 +48,14 @@ nobody needs.
    only write is iam:PutRolePolicy (and iam:GetRole, iam:GetRolePolicy) for that one policy name on the
    sws-aws-platform-* read roles. Whether the template has such a role, or needs one, is to settle with cl-2.aws.iam and
    cl-2.security, and the change on a real account is Dinis's yes on the exact change.
+   cl-2.aws.iam gen 2 (8 Dec 2026, 00:14 UTC) on that role: a separate role, e.g. sws-aws-platform-revoke, trusted
+   like the others (StringEquals aud = the platform client, sub = Dinis), never in any grant allowlist, holding only
+   iam:PutRolePolicy and iam:DeleteRolePolicy on arn:aws:iam::<account>:role/sws-aws-platform-read-*. Caution:
+   PutRolePolicy can write ANY inline policy, an Allow included, so whoever holds it could widen a read role. Two guards
+   first: (a) every read role carries a permissions boundary equal to its read scope, and the revoke role is denied
+   iam:PutRolePermissionsBoundary, iam:DeleteRolePermissionsBoundary and every other iam: write, so an inline Allow cannot
+   pass the boundary; (b) the page only ever writes the one fixed-name Deny document. Whether IAM has a condition key that
+   limits PutRolePolicy by policy name: to confirm in the Service Authorization Reference (IAM page); none known.
 5. Pruning: a revoked entry only matters while its credentials could still be live (900 s). Each write drops entries older
    than that (the grant page knows each grant's expiry), so the inline policy stays small; a role's inline policies share a
    size limit (to quote from IAM's quotas page before building).
