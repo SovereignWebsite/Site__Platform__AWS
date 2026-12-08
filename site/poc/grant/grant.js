@@ -89,8 +89,8 @@ function example() {
   $('request').hidden = false;
   const arn = 'arn:aws:sts::000000000000:assumed-role/example-read-lambda/example.agent.1a2b3c4d';
   $('twin').innerHTML = [[true, 'STS', 'Credentials issued for 900 seconds', arn + ' (example)'], [true, '200', 'lambda:ListFunctions: in the session policy, so allowed', 'allowed'],
-    [false, '403', 'lambda:GetFunctionConfiguration: the role allows it, the session policy does not', 'refused: not authorized to perform: lambda:GetFunctionConfiguration']]
-    .map(([ok, c, t, d]) => `<div class="res ${ok ? 'ok' : 'no'}"><span class="code">${c}</span><div>${esc(t)}<small>${esc(d)}</small></div></div>`).join('');
+    [false, '403', 'lambda:GetFunctionConfiguration: blocked, because you did not grant it', 'Blocked, as intended: the agent was not given this.']]
+    .map(([ok, c, t, d]) => `<div class="res ${ok ? 'ok' : 'guard'}"><span class="code">${c}</span><div>${esc(t)}<small>${esc(d)}</small></div></div>`).join('');
   $('envelope').value = '{"schema":"licence-to-execute/grant/0.1","example":"not a real envelope","alg":"sgit-v2: RSA-OAEP-256 + A256GCM","payload":"EXAMPLE...EXAMPLE"}';
   $('handback').hidden = false; $('copy').disabled = true;
   $('out').textContent = 'Example: granted. In a live grant you would now hand the sealed credentials back to the agent.';
@@ -217,13 +217,16 @@ async function main() {
       $('grant').disabled = true; setTimeout(() => { $('grant').disabled = false; }, 1000);
       $('summary').textContent = 'You are granting ' + r.agent + ': role ' + r.aws.role + ', only ' + r.aws.session_policy.Statement.flatMap(s => [].concat(s.Action)).join(', ') + ', account "' + r.aws.account_label + '", for ' + r.aws.duration_seconds + ' seconds.';
       $('summary').hidden = false;
+      $('actionCard').scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
       clearTimeout(dropTimer);
       dropTimer = setTimeout(() => { pending = null; $('grant').hidden = true; $('button').hidden = false; $('out').textContent = 'The sign-in was not used for 5 minutes and has been dropped. Sign in again to grant.'; }, 5 * 60 * 1000);
     } finally { token = null; }
   } });
   // A sign-in left behind in a hidden tab is dropped (cl-2.security gen 5 guidance).
+  // Back on the tab with no sign-in held: ask Google again (automatic where this browser allows), so no extra click.
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !pending && STEP === 3 && $('grant').hidden && $('handback').hidden) { try { google.accounts.id.prompt(); } catch { /* the button still works */ } } });
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && pending) { pending = null; clearTimeout(dropTimer);
-    $('grant').hidden = true; $('summary').hidden = true; $('button').hidden = false; $('out').textContent = 'The sign-in was dropped when this tab was hidden. Sign in again to grant.'; } });
+    $('grant').hidden = true; $('summary').hidden = true; $('button').hidden = false; $('out').textContent = 'For safety, the sign-in was dropped while this tab was hidden. Signing you in again…'; } });
   $('grant').onclick = async () => {
     if (!pending) return;
     const t = pending; pending = null; clearTimeout(dropTimer);
@@ -252,8 +255,9 @@ async function grantTwin(r, token, h) {
   const creds_end = new Date(Date.parse(tag('Expiration'))).toISOString().slice(11, 16);
   const life = Math.round((Date.parse(creds.Expiration) - Date.now()) / 1000);
   const rows = [];
-  const row = (ok, code, title, detail) => rows.push(`<div class="res ${ok ? 'ok' : 'no'}"><span class="code">${esc(code)}</span><div>${esc(title)}<small>${esc(detail)}</small></div></div>`);
-  row(true, 'STS', 'Credentials issued for ' + life + ' seconds', arn);
+  // cls: ok (allowed), guard (refused as intended: the session policy doing its job, not an error for you).
+  const row = (cls, code, title, detail, tag = '') => rows.push(`<div class="res ${cls}"><span class="code">${esc(code)}</span><div>${esc(title)}${tag ? `<span class="tag">${esc(tag)}</span>` : ''}<small>${esc(detail)}</small></div></div>`);
+  row('ok', 'STS', 'Credentials issued for ' + life + ' seconds', arn + '. 111122223333 is the twin\'s example account: real AWS comes in proof of concept 6.', 'twin');
   const call = async (path, label) => {
     const url = 'https://lambda.' + r.aws.region + '.amazonaws.com' + path;
     const headers = await SigV4.sign({ method: 'GET', url, headers: {}, body: '' }, { accessKeyId: creds.AccessKeyId, secretAccessKey: creds.SecretAccessKey, sessionToken: creds.SessionToken }, r.aws.region, 'lambda');
@@ -261,10 +265,10 @@ async function grantTwin(r, token, h) {
       note('code:sigv4', JSON.stringify({ request: 'GET ' + url.replace(/^https:\/\/[^/]+/, ''), scope: (au.match(/Credential=[^/]+\/([^,]+)/) || [])[1] || '', signed_headers: (au.match(/SignedHeaders=([^,]+)/) || [])[1] || '', algorithm: 'AWS4-HMAC-SHA256', signature: '[not shown]' }, null, 2)); }
     const x = await T.handle(url, { method: 'GET', headers });
     const body = await x.text(); let msg = ''; try { msg = JSON.parse(body).message || JSON.parse(body).Message || ''; } catch { /* xml or empty */ }
-    row(x.ok, String(x.status), label, x.ok ? 'allowed' : 'refused: ' + msg.slice(0, 160));
+    row(x.ok ? 'ok' : 'guard', String(x.status), label, x.ok ? 'allowed' : 'Blocked, as intended: the agent was not given this. AWS said: ' + msg.slice(0, 160), 'twin');
   };
   await call('/2015-03-31/functions/', 'lambda:ListFunctions: in the session policy, so allowed');
-  await call('/2015-03-31/functions/demo-handler/configuration', 'lambda:GetFunctionConfiguration: the role allows it, the session policy does not');
+  await call('/2015-03-31/functions/demo-handler/configuration', 'lambda:GetFunctionConfiguration: blocked, because you did not grant it');
   $('twin').innerHTML = rows.join('');
   flow(5);
   const env = await sealForAgent({ encryptPem: KEY.bundle.encrypt, toFingerprint: KEY.fingerprint, requestSha256: h, credentials: creds, assumedRoleArn: arn });

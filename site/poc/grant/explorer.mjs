@@ -282,7 +282,9 @@ ${e.sent ? `<p class="eyebrow">Sent</p><pre tabindex="0" aria-label="What was se
 ${Object.keys(e.headers || {}).length ? `<p class="eyebrow">Headers</p><pre tabindex="0" aria-label="Headers">${esc(JSON.stringify(e.headers, null, 2))}</pre>` : ''}
 <p class="eyebrow">Received</p><pre tabindex="0" aria-label="What was received">${esc(e.body || '(nothing yet)')}</pre></details>`;
 }
-function selectId(id) { selected = id; render(); }
+function selectId(id, refocus = false) { selected = id; render();
+  // The list is re-drawn on each selection; keep keyboard focus on the chosen row so the arrows keep working.
+  if (refocus) { const r = document.querySelector(`#xp-list .xr[data-id="${id}"]`); if (r) { r.focus({ preventScroll: true }); r.scrollIntoView({ block: 'nearest' }); } } }
 export function mount() {
   onChange = render;
   // The page's own files, loaded before this script ran: from the browser's timing records (no bodies kept).
@@ -294,8 +296,15 @@ export function mount() {
   document.addEventListener('click', ev => {
     const t = ev.target.closest('[data-toggle]'); if (t && $('xp').contains(t)) { OPEN_PAGE = !OPEN_PAGE; render(); return; }
     const f = ev.target.closest('[data-filter]'); if (f && $('xp').contains(f)) { FILTER = f.dataset.filter; render(); return; }
-    const b = ev.target.closest('[data-id]'); if (b && $('xp').contains(b)) { selectId(+b.dataset.id); return; }
+    const b = ev.target.closest('[data-id]'); if (b && $('xp').contains(b)) { selectId(+b.dataset.id, !!b.closest('#xp-list')); return; }
     const g = ev.target.closest('[data-node]'); if (g) { const n = g.dataset.node; const m = n === 'link' ? null : [...entries].reverse().find(x => x.kind.node === n); if (m) selectId(m.id); }
+  });
+  // Up and down arrows move through the request log and show each one on the right (Dinis's ask).
+  document.addEventListener('keydown', ev => {
+    const r = ev.target.closest && ev.target.closest('#xp-list .xr'); if (!r || (ev.key !== 'ArrowDown' && ev.key !== 'ArrowUp')) return;
+    ev.preventDefault(); const all = [...document.querySelectorAll('#xp-list .xr')]; const i = all.indexOf(r);
+    const next = all[Math.max(0, Math.min(all.length - 1, i + (ev.key === 'ArrowDown' ? 1 : -1)))]; if (!next) return;
+    if (next.dataset.id !== undefined) selectId(+next.dataset.id, true); else next.focus();
   });
   document.addEventListener('keydown', ev => { const g = ev.target.closest && ev.target.closest('[data-node]'); if (g && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); g.dispatchEvent(new MouseEvent('click', { bubbles: true })); } });
   render();
