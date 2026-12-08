@@ -605,7 +605,7 @@
             });
             out.appendChild(el("h4", { text: "AWS says this will change" })); out.appendChild(list);
             // The narrower refusal (security.aws.a, 2b.3): never offered while it touches either role's rights.
-            var refused = Plans.refuseChangeSet(after, changes, tplHash);   // tplHash: a reviewed exception, if pinned (plan.js REVIEWED)
+            var refused = Plans.refuseChangeSet(after, changes, tplHash, plan.parameters || []);   // every plan parameter is sent as UsePreviousValue (above)   // tplHash: a reviewed exception, if pinned (plan.js REVIEWED)
             // One page of changes only: a change set too long for one answer is refused, never judged in part.
             if (xmlText(d, "NextToken")) refused.push("AWS's change set has more changes than one answer holds; the page judges whole change sets only");
             if (refused.length) {

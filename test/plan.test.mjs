@@ -85,7 +85,8 @@ console.log("OK (plan same, IAM list of one)");
   const tB = readFileSync(new URL("../site/cloudformation/bootstrap-v2.3b-draft.yaml", import.meta.url), "utf8");
   const hA = await ctx.Plans.templateHash(tA), hB = await ctx.Plans.templateHash(tB);
   if (!ctx.Plans.REVIEWED[hA] || !ctx.Plans.REVIEWED[hB]) fail("the reviewed templates' hashes are not pinned (a template changed after review?)");
-  const R = (t, c, h) => ctx.Plans.refuseChangeSet(t, c, h);
+  const P = ['GoogleClientId', 'GoogleSub'];
+  const R = (t, c, h, keys = P) => ctx.Plans.refuseChangeSet(t, c, h, keys);
   const pol = { action: "Modify", logicalId: "PlatformChange", physicalId: "sws-aws-platform-change", type: "AWS::IAM::Role", replacement: "False", details: [{ attribute: "Properties", name: "Policies" }] };
   const add = { action: "Add", logicalId: "PlatformReadS3List", physicalId: "", type: "AWS::IAM::Role", replacement: "", details: [] };
   if (R(tA, [pol], hA).length) fail("v2.3a: refused its reviewed change");
@@ -100,5 +101,12 @@ console.log("OK (plan same, IAM list of one)");
   if (!R(tB, [{ ...pol, details: [] }], hB).length) fail("v2.3b allowed an undetailed change");
   if (!R(tB, [add, { ...add, logicalId: "Other" }], hB).length) fail("v2.3b allowed a second new role");
   if (!R(tB, [add, { action: "Add", logicalId: "P", type: "AWS::IAM::Policy", details: [] }], hB).length) fail("v2.3b allowed another IAM resource");
+  // cl-2.aws.iam gen 2: the trust comes from parameters, so the exception needs every parameter kept as it was.
+  if (JSON.stringify(ctx.Plans.templateParameters(tB)) !== JSON.stringify(P)) fail("templateParameters did not read GoogleClientId and GoogleSub");
+  if (!R(tB, [add], hB, ['GoogleClientId']).length) fail("allowed the new role with GoogleSub not kept at its previous value");
+  if (!R(tB, [add], hB, []).length) fail("allowed the new role with no parameter kept");
+  const withDefault = tB.replace(/(\n  GoogleSub:\n    Type: String\n)/, "$1    Default: \"999\"\n");
+  if (withDefault === tB) fail("test could not add a Default line");
+  if (!R(withDefault, [add], await ctx.Plans.templateHash(withDefault)).length) fail("a template with a Default line kept the pinned exception");
   console.log("OK (reviewed exceptions, pinned)");
 }

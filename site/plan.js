@@ -121,9 +121,9 @@
   // Reviewed: template v2.3a/v2.3b by cl-2.aws.iam gen 2 and cl-2.security gen 7 (Site__Agent__Security 866e1c4).
   var REVIEWED = {
     // v2.3a: the change role may create and delete exactly role/sws-aws-platform-read-s3-list, via CloudFormation.
-    "b1c59a913d3f1e245582da2aacd5ad91bd4b213c687b444a9f75a17cced487c4": [{ logicalId: "PlatformChange", action: "Modify", props: ["Policies"] }],
+    "e2f384e2965740f520dc7a557371b1df1a2a4254c3755bdc50a56eb263484058": [{ logicalId: "PlatformChange", action: "Modify", props: ["Policies"] }],
     // v2.3b: v2.3a plus the role itself (s3:ListAllMyBuckets only; trust: this site's client and the owner's sub).
-    "049a3be045910a15d856bef9688da958311d608473cec33333222063d05ab2bf": [{ logicalId: "PlatformChange", action: "Modify", props: ["Policies"] },
+    "3b626df0d3426cc54d2b64bf70194b32f2fe8b648168d6d46a4723ea35e8f58f": [{ logicalId: "PlatformChange", action: "Modify", props: ["Policies"] },
       { logicalId: "PlatformReadS3List", action: "Add", type: "AWS::IAM::Role" }]
   };
   function allowedByReview(c, allow) {
@@ -136,15 +136,24 @@
       return d.length > 0 && d.every(function (x) { return x.attribute === "Properties" && a.props.indexOf(x.name) >= 0; });
     });
   }
-  // SHA-256 (hex) of a template as the page compares it: parameter Default lines dropped.
+  // SHA-256 (hex) of a template's exact text (line endings normalised only). Default lines are NOT dropped here
+  // (cl-2.aws.iam gen 2: a Default could otherwise change the new role's trust under a matching hash).
   function templateHash(t) {
-    var n = String(t || "").replace(/\r/g, "").split("\n").filter(function (l) { return !/^    Default: /.test(l); }).join("\n").trim();
+    var n = String(t || "").replace(/\r/g, "");
     return globalThis.crypto.subtle.digest("SHA-256", new TextEncoder().encode(n)).then(function (b) {
       return Array.prototype.map.call(new Uint8Array(b), function (x) { return x.toString(16).padStart(2, "0"); }).join("");
     });
   }
-  function refuseChangeSet(template, changes, hash) {
+  // The parameters a template declares (top-level Parameters block, two-space keys).
+  function templateParameters(t) {
+    var m = String(t || "").replace(/\r/g, "").match(/\nParameters:\n((?:  .*\n|\n)*)/);
+    return m ? (m[1].match(/^  ([A-Za-z0-9]+):/gm) || []).map(function (x) { return x.trim().replace(/:$/, ""); }) : [];
+  }
+  // previousKeys: the parameters the change set sends as UsePreviousValue. A reviewed exception holds only when every
+  // parameter the template declares is among them, so the trust (GoogleClientId, GoogleSub) stays the live stack's.
+  function refuseChangeSet(template, changes, hash, previousKeys) {
     var why = [], t = String(template || ""), allow = hash && Object.prototype.hasOwnProperty.call(REVIEWED, hash) ? REVIEWED[hash] : null;
+    if (allow && !templateParameters(t).every(function (k) { return (previousKeys || []).indexOf(k) >= 0; })) allow = null;
     if (/^Transform\s*:/m.test(t) || /"Transform"\s*:/.test(t)) why.push("the template has a Transform (a macro rewrites it before AWS runs it)");
     if (/AWS::CloudFormation::(CustomResource|Macro)|Custom::|AWS::Serverless::/.test(t)) why.push("the template has a custom resource or macro");
     (changes || []).forEach(function (c) {
@@ -165,5 +174,5 @@
     return why;
   }
 
-  root.Plans = { apply: apply, same: same, lineDiff: lineDiff, corsPlan: corsPlan, sameTemplate: sameTemplate, refuseChangeSet: refuseChangeSet, templateHash: templateHash, REVIEWED: REVIEWED };
+  root.Plans = { apply: apply, same: same, lineDiff: lineDiff, corsPlan: corsPlan, sameTemplate: sameTemplate, refuseChangeSet: refuseChangeSet, templateHash: templateHash, templateParameters: templateParameters, REVIEWED: REVIEWED };
 })(typeof window !== "undefined" ? window : globalThis);
