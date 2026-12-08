@@ -72,6 +72,7 @@ const getJson = async u => { const r = await fetch(u); if (!r.ok) throw new Erro
 function example() {
   document.title = 'Example, not a live grant: ' + document.title;
   $('exampleBanner').hidden = false;
+  if (new URLSearchParams(location.search).has('card')) document.body.classList.add('sharecard');   // the share image
   const req = { agent: 'example.agent@team', task: 'Example: list the Lambda functions in eu-west-2, names and runtimes only',
     aws: { role: 'example-read-lambda', region: 'eu-west-2', account_label: 'example', duration_seconds: 900, role_session_name: 'example.agent.1a2b3c4d', session_policy: { Statement: [{ Action: ['lambda:ListFunctions'] }] } } };
   const H = '0000example0000example0000example0000example0000example00000000';
@@ -174,7 +175,10 @@ async function main() {
   KEY = key;
   flow(3);
   $('out').textContent = 'Every check passed. Signing you in with Google…';
-  if (!window.google || !cfg.googleClientId) return stop('Google sign-in is not available here');
+  // Google's script is loaded only now, when sign-in is needed (design.b round 1); the example view never loads it.
+  if (!cfg.googleClientId) return stop('Google sign-in is not available here');
+  if (!window.google) await new Promise(res => { const sc = document.createElement('script'); sc.src = 'https://accounts.google.com/gsi/client'; sc.async = true; sc.onload = res; sc.onerror = res; document.head.appendChild(sc); });
+  if (!window.google) return stop('Google sign-in is not available here');
   // The platform client: its token is what AWS roles trust. It stays in this page's memory and goes only to STS (here,
   // the twin's STS inside this page). Sign-in is automatic where this browser has signed in here before (auto_select,
   // as on the main page, Dinis's ask 8 Dec 2026); granting still needs a deliberate click on the Grant button, and an

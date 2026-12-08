@@ -172,7 +172,7 @@ function graphSvg(selectedNode) {
     return `<path d="${d}" class="e${on ? ' on' : ''}"/><text x="${lx}" y="${ly}" class="el"${sameCol ? '' : ' text-anchor="middle"'}>${esc(l)}</text>`; }).join('');
   const nodes = NODES.map(n => { const p = pos[n.id]; const on = have.has(n.id);
     return `<g class="n${on ? ' on' : ''}${selectedNode === n.id ? ' sel' : ''}" data-node="${n.id}" tabindex="0" role="button" aria-label="${esc(n.label)}"><rect x="${p.x}" y="${p.y}" width="${NW}" height="${NH}" rx="9"/><text x="${p.x + NW / 2}" y="${p.y + NH / 2 + 5}" text-anchor="middle">${esc(n.label)}</text></g>`; }).join('');
-  return `<svg viewBox="0 0 ${W} ${H}" class="graph" role="img" aria-label="How the data links up">${edges}${nodes}</svg>`;
+  return `<svg viewBox="0 0 ${W} ${H}" class="graph" role="group" aria-label="How the data links up: select a box to inspect it">${edges}${nodes}</svg>`;
 }
 
 // "What this shows": a reading of each kind of data, above the raw JSON (Dinis: "even more interesting is what does
@@ -278,9 +278,9 @@ ${view ? `<p class="eyebrow">What this shows</p><div class="view">${view}</div>`
 <p class="mono xurl">${esc(e.method)} ${esc(e.url)} ${ghLink} ${src}</p>
 ${links.length ? `<p class="eyebrow">Links in this data</p><p class="xlinks">${linked}</p>` : ''}
 <details${view ? '' : ' open'}><summary>The raw data${e.status !== null ? ' · ' + esc(e.status) : ''}${e.size ? ' · ' + e.size + ' bytes' : ''}</summary>
-${e.sent ? `<p class="eyebrow">Sent</p><pre>${esc(e.sent)}</pre>` : ''}
-${Object.keys(e.headers || {}).length ? `<p class="eyebrow">Headers</p><pre>${esc(JSON.stringify(e.headers, null, 2))}</pre>` : ''}
-<p class="eyebrow">Received</p><pre>${esc(e.body || '(nothing yet)')}</pre></details>`;
+${e.sent ? `<p class="eyebrow">Sent</p><pre tabindex="0" aria-label="What was sent">${esc(e.sent)}</pre>` : ''}
+${Object.keys(e.headers || {}).length ? `<p class="eyebrow">Headers</p><pre tabindex="0" aria-label="Headers">${esc(JSON.stringify(e.headers, null, 2))}</pre>` : ''}
+<p class="eyebrow">Received</p><pre tabindex="0" aria-label="What was received">${esc(e.body || '(nothing yet)')}</pre></details>`;
 }
 function selectId(id) { selected = id; render(); }
 export function mount() {

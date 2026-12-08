@@ -13,15 +13,15 @@
 <meta property="og:url" content="https://aws.platform.sovereignweb.site/poc/grant/">
 <meta property="og:title" content="Grant an agent AWS access, twin: AWS Platform Sovereign Website">
 <meta property="og:description" content="Proof of concept: the checks your browser runs on an agent's request for short-lived AWS access, before asking Google or AWS for anything.">
-<meta property="og:image" content="https://aws.platform.sovereignweb.site/assets/share/card-1200x630.jpg">
+<meta property="og:image" content="https://aws.platform.sovereignweb.site/poc/grant/share-1200x630.jpg">
 <meta property="og:image:type" content="image/jpeg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="AWS Platform Sovereign Website">
+<meta property="og:image:alt" content="Example, not a live grant: an agent asks for AWS access and you decide in one click, shown as six steps from request to sealed credentials">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Grant an agent AWS access, twin: AWS Platform Sovereign Website">
 <meta name="twitter:description" content="Proof of concept: the checks your browser runs on an agent's request for short-lived AWS access, before asking Google or AWS for anything.">
-<meta name="twitter:image" content="https://aws.platform.sovereignweb.site/assets/share/card-1200x630.jpg">
+<meta name="twitter:image" content="https://aws.platform.sovereignweb.site/poc/grant/share-1200x630.jpg">
 <link rel="canonical" href="https://aws.platform.sovereignweb.site/poc/grant/">
 <style>
 :root{--bg:#f7f6f1;--card:#ffffff;--fg:#1b1c1a;--muted:#5f5e58;--accent:#2f6b4f;--accent-soft:#e3efe8;--line:#e2dfd5;--warn:#7a5300;--warn-soft:#fbf1d9;--bad:#a23a2a;--bad-soft:#f8e3df;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
@@ -29,21 +29,25 @@
 @media (prefers-color-scheme:dark){:root{--bg:#121311;--card:#1a1b19;--fg:#ecebe6;--muted:#a8a69e;--accent:#7fc3a0;--accent-soft:#1f3229;--line:#2c2d29;--warn:#e2b54f;--warn-soft:#332a14;--bad:#f08a78;--bad-soft:#3a1f1a;
   --seal:#e0a84a;--seal-soft:#33280f;--c-repo:#7fc3a0;--c-commit:#b3a8f5;--c-path:#7cc4ea;--c-hash:#eba47c}}
 *{box-sizing:border-box}
+[hidden]{display:none!important}
+.grid>*,.xp-grid>*,.vk dd,.req dd{min-width:0}
+dd,code,a,.task{overflow-wrap:anywhere}
+.skip{position:absolute;left:-999px}.skip:focus{left:1rem;top:1rem;z-index:9;background:var(--card);padding:.5rem 1rem;border-radius:8px}
 body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.55 system-ui,-apple-system,Segoe UI,sans-serif}
 main{max-width:112rem;margin:0 auto;padding:3rem 1.25rem 4rem}
 a{color:var(--accent)}
 code,.mono{font-family:var(--mono);font-size:.82em}
-.eyebrow{font-size:.78rem;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);font-weight:700;margin:0}
+.eyebrow{font-size:.85rem;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);font-weight:700;margin:0}
 h1{font-size:clamp(2rem,4.4vw,3.2rem);line-height:1.08;margin:.4rem 0 .6rem;letter-spacing:-.01em}
 h2{font-size:1.15rem;margin:0 0 .75rem}
 .lede{color:var(--muted);font-size:1.12rem;max-width:52rem;margin:0}
 .badges{display:flex;flex-wrap:wrap;gap:.5rem;margin:1rem 0 0}
-.badge{font-size:.8rem;padding:.2rem .65rem;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--muted)}
+.badge{font-size:.95rem;padding:.2rem .65rem;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--muted)}
 .badge.twin{border-color:var(--warn);color:var(--warn);background:var(--warn-soft)}
 /* The flow */
 .flow{list-style:none;margin:2rem 0;padding:0;display:grid;grid-template-columns:repeat(6,1fr);gap:0;counter-reset:s}
 .flow li{position:relative;padding:0 .5rem;text-align:center}
-.flow li::before{content:"";position:absolute;top:1.6rem;left:-50%;width:100%;height:3px;background:var(--line);z-index:0}
+.flow li::before{content:"";position:absolute;top:3.25rem;left:-50%;width:100%;height:3px;background:var(--line);z-index:0}
 .flow li:first-child::before{display:none}
 .flow li.done::before,.flow li.active::before{background:var(--accent)}
 .node{position:relative;z-index:1;width:3.2rem;height:3.2rem;margin:0 auto .5rem;border-radius:50%;display:grid;place-items:center;font-size:1.35rem;background:var(--card);border:3px solid var(--line);transition:all .4s}
@@ -54,7 +58,7 @@ h2{font-size:1.15rem;margin:0 0 .75rem}
 @keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(47,107,79,.45)}50%{box-shadow:0 0 0 .7rem rgba(47,107,79,0)}}
 @media (prefers-reduced-motion:reduce){.flow li.active .node{animation:none;box-shadow:0 0 0 .3rem var(--accent-soft)}}
 .flow strong{display:block;font-size:.95rem}
-.flow span{display:block;font-size:.8rem;color:var(--muted);line-height:1.35}
+.flow span{display:block;font-size:.95rem;color:var(--muted);line-height:1.35}
 /* Layout */
 .grid{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap:1.5rem;align-items:start}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:1.25rem 1.35rem;margin:0 0 1.25rem}
@@ -75,7 +79,7 @@ button:disabled{opacity:.6;cursor:wait}
 .check.pass{border-left-color:var(--accent)}.check.warn{border-left-color:var(--warn)}.check.fail{border-left-color:var(--bad);background:var(--bad-soft)}
 .check b{font-family:var(--mono);font-size:.8rem;margin-right:.35rem}
 .check .t{font-weight:600}
-.check p{margin:.2rem 0 0;font-size:.84rem;color:var(--muted);line-height:1.4}
+.check p{margin:.2rem 0 0;font-size:.95rem;color:var(--muted);line-height:1.4}
 .check .r{display:block;margin-top:.3rem;font-size:.78rem;font-family:var(--mono);overflow-wrap:anywhere}
 .st{float:right;font-size:.72rem;font-weight:700;letter-spacing:.06em}
 .pass .st{color:var(--accent)}.warn .st{color:var(--warn)}.fail .st{color:var(--bad)}
@@ -89,6 +93,7 @@ button{font:inherit;font-weight:600;padding:.65rem 1.3rem;border-radius:10px;bor
 button.ghost{background:transparent;color:var(--accent)}
 button:focus-visible{outline:3px solid var(--fg);outline-offset:2px}
 .results{display:grid;gap:.5rem;margin:.5rem 0 0}
+.res>div{min-width:0;overflow-wrap:anywhere}
 .res{display:flex;gap:.75rem;align-items:baseline;border:1px solid var(--line);border-radius:10px;padding:.55rem .75rem}
 .res .code{font-family:var(--mono);font-weight:700;min-width:3.2rem}
 .res.ok .code{color:var(--accent)}.res.no .code{color:var(--bad)}
@@ -99,11 +104,11 @@ textarea{width:100%;min-height:7rem;font:.8rem/1.4 var(--mono);padding:.6rem;bac
 .url .k{color:var(--muted)}
 .p-repo{color:var(--c-repo);font-weight:700}.p-commit{color:var(--c-commit);font-weight:700}.p-path{color:var(--c-path);font-weight:700}.p-hash{color:var(--c-hash);font-weight:700}
 .parts{list-style:none;margin:0;padding:0;display:grid;gap:.6rem}
-.parts li{border-left:4px solid var(--line);padding-left:.65rem;font-size:.88rem;color:var(--muted)}
+.parts li{border-left:4px solid var(--line);padding-left:.65rem;font-size:.95rem;color:var(--muted)}
 .parts li strong{color:var(--fg)}
 .parts .l-repo{border-color:var(--c-repo)}.parts .l-commit{border-color:var(--c-commit)}.parts .l-path{border-color:var(--c-path)}.parts .l-hash{border-color:var(--c-hash)}
 .why{list-style:none;margin:0;padding:0;display:grid;gap:.7rem}
-.why li{font-size:.9rem;color:var(--muted)}.why strong{color:var(--fg);display:block}
+.why li{font-size:.95rem;color:var(--muted)}.why strong{color:var(--fg);display:block}
 
 /* Under the hood */
 .hood{margin-top:.5rem}
@@ -115,7 +120,7 @@ textarea{width:100%;min-height:7rem;font:.8rem/1.4 var(--mono);padding:.6rem;bac
 .graph .n.on rect{stroke:var(--accent);stroke-dasharray:none;fill:var(--accent-soft)}
 .graph .n.sel rect{stroke-width:4}
 .graph .n text{font-size:13px;fill:var(--fg);font-weight:600}
-.graph .n.on{cursor:pointer}.graph .n:focus{outline:none}.graph .n:focus rect{stroke:var(--fg)}
+.graph .n.on{cursor:pointer}.graph .n:focus{outline:none}.graph .n:focus rect,.graph .n:focus-visible rect{stroke:var(--fg);stroke-width:5}
 .xp-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:1rem;align-items:start}
 .xr{display:grid;grid-template-columns:minmax(0,1.6fr) 3.2rem 3.6rem 3.6rem minmax(0,1.2fr);gap:.5rem;align-items:center;width:100%;text-align:left;font:inherit;font-size:.85rem;font-weight:400;color:var(--fg);background:transparent;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:.4rem .3rem;margin:0;cursor:pointer}
 .xr:hover{background:var(--accent-soft)}.xr.sel{background:var(--accent-soft);box-shadow:inset 4px 0 0 var(--accent)}
@@ -162,13 +167,16 @@ textarea{width:100%;min-height:7rem;font:.8rem/1.4 var(--mono);padding:.6rem;bac
 .view{border-left:4px solid var(--accent);padding-left:.9rem;margin-bottom:1rem}
 #xp-detail details{margin-top:.5rem}#xp-detail summary{cursor:pointer;font-weight:600;color:var(--accent);margin-bottom:.5rem}
 
+body.sharecard .lede,body.sharecard .badges,body.sharecard .grid,body.sharecard #xp,body.sharecard footer{display:none}body.sharecard main{padding-top:2.2rem}body.sharecard .flow{margin-top:2.4rem}
 .muted{color:var(--muted)}
 footer{margin-top:2.5rem;padding-top:1rem;border-top:1px solid var(--line);font-size:.85rem;color:var(--muted)}
 @media (max-width:60rem){.grid{grid-template-columns:1fr}.side{position:static}.flow{grid-template-columns:repeat(3,1fr);row-gap:1.25rem}.flow li:nth-child(4)::before{display:none}}
-@media (max-width:30rem){.flow{grid-template-columns:repeat(2,1fr)}.flow li:nth-child(3)::before,.flow li:nth-child(5)::before{display:none}.flow li:nth-child(4)::before{display:block}}
+@media (max-width:40rem){.flow{grid-template-columns:1fr;gap:.6rem;margin:1.25rem 0}.flow li{display:grid;grid-template-columns:3.2rem 1fr;column-gap:.8rem;text-align:left;align-items:center;padding:0}.flow li::before{display:none!important}.flow li .lane{grid-column:2;justify-self:start;margin:0}.flow li .node{grid-row:1/span 3;margin:0}.flow li strong,.flow li span{grid-column:2}
+.lede{font-size:1rem;order:2}main{display:flex;flex-direction:column}#flow{order:1}.badges{order:3}.grid,#xp,footer{order:4}#xp-graph{overflow-x:auto}#xp-graph .graph{min-width:56rem}.main-top{display:flex;flex-direction:column}}
 </style>
 </head>
 <body>
+<a class="skip" href="#actionCard">Skip to your decision</a>
 <main>
 <p class="example-banner" id="exampleBanner" hidden>Example, not a live grant: every value on this page is made up</p>
 <p class="eyebrow">Licence to Execute · proof of concept 5 of 8</p>
@@ -239,7 +247,7 @@ footer{margin-top:2.5rem;padding-top:1rem;border-top:1px solid var(--line);font-
 <section class="card">
 <p class="eyebrow">"Wait, Google can grant AWS access?"</p>
 <p class="muted">Yes. AWS can trust another identity provider instead of its own users and passwords (web identity federation, part of the OpenID Connect standard). The AWS role says, in its trust policy, exactly whose Google sign-ins it accepts:</p>
-<pre class="policy">"Principal": { "Federated": "accounts.google.com" },
+<pre class="policy" tabindex="0" aria-label="Trust policy shape">"Principal": { "Federated": "accounts.google.com" },
 "Action": "sts:AssumeRoleWithWebIdentity",
 "Condition": { "StringEquals": {
   "accounts.google.com:aud": "&lt;this site's Google app&gt;",
@@ -262,7 +270,7 @@ footer{margin-top:2.5rem;padding-top:1rem;border-top:1px solid var(--line);font-
 <p class="eyebrow">Under the hood</p>
 <h2>Every request this page made, and how the data links up</h2>
 <p class="muted">Nothing here is hidden from you: this is everything your browser fetched or was sent, in order, with what each one is for. Click a box in the graph or a row in the list to see exactly what was sent and received, and follow the links in the data. Secrets (your Google ID token, AWS secret keys, session tokens and signatures) are never shown; your Google account appears only as a hash.</p>
-<div id="xp-graph"></div>
+<div id="xp-graph" tabindex="0" role="region" aria-label="Diagram of how the data links up; scroll sideways on small screens"></div>
 <div class="filters" role="group" aria-label="Show"><button type="button" data-filter="all">Everything</button><button type="button" data-filter="network">Fetched</button><button type="button" data-filter="code">Code steps</button><button type="button" data-filter="google">Google</button><button type="button" data-filter="twin">AWS</button><button type="button" data-filter="page">Page files</button></div>
 <div class="legend"><span><i style="background:var(--muted)"></i>this page's own code</span><span><i style="background:var(--c-path)"></i>fetched over the network</span><span><i style="background:var(--c-commit)"></i>from Google at sign-in</span><span><i style="background:var(--warn)"></i>answered by the AWS twin in this page</span><span><i style="background:var(--accent)"></i>made in your browser</span><span><i style="background:var(--fg)"></i>code steps</span><span id="xp-count"></span></div>
 <div class="xp-grid">
@@ -273,7 +281,6 @@ footer{margin-top:2.5rem;padding-top:1rem;border-top:1px solid var(--line);font-
 <footer>Licence to Execute, a Sovereign Website proof of concept. <a href="/privacy/">Privacy</a> · <a href="/terms-of-service/">Terms of service</a></footer>
 </main>
 <script src="../../config.js"></script>
-<script src="https://accounts.google.com/gsi/client" async></script>
 <script src="../../twin-roles.js"></script>
 <script src="../../twin.js"></script>
 <script src="../../sigv4.js"></script>
