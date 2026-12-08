@@ -58,18 +58,24 @@ const kindOf = url => {
 };
 
 // Redaction: applied before anything is kept.
-const SECRET_KEYS = /^(SecretAccessKey|SessionToken|WebIdentityToken|credential|AccessKeyId|authorization|x-amz-security-token)$/i;
-function redactText(t) {
+const SECRET_KEYS = /^(SecretAccessKey|SessionToken|WebIdentityToken|SubjectFromWebIdentityToken|credential|AccessKeyId|authorization|x-amz-security-token)$/i;
+// Exported for tests (test/poc-explorer.test.mjs). Real STS answers also carry SubjectFromWebIdentityToken: the
+// Google account id in clear, so it is hidden too. Tokens split across lines are caught; any AWS access key id shape
+// anywhere is hidden as well.
+const HIDE = 'SecretAccessKey|SessionToken|AccessKeyId|SubjectFromWebIdentityToken|WebIdentityToken';
+export function redactText(t) {
   return String(t)
-    .replace(/<(SecretAccessKey|SessionToken|AccessKeyId)>[^<]*<\//g, (m, k) => `<${k}>[${k}: not shown]</`)
-    .replace(/("(?:SecretAccessKey|SessionToken|AccessKeyId)"\s*:\s*")[^"]*"/g, '$1[not shown]"')
-    .replace(/eyJ[\w-]{10,}\.[\w-]{10,}\.[\w-]{10,}/g, '[Google ID token: not shown]');
+    .replace(new RegExp(`<(${HIDE})>[^<]*</`, 'g'), (m, k) => `<${k}>[${k}: not shown]</`)
+    .replace(new RegExp(`("(?:${HIDE})"\\s*:\\s*")[^"]*"`, 'g'), '$1[not shown]"')
+    .replace(/eyJ[\w-]{5,}(?:\s*\.\s*[\w-]{5,}){1,2}/g, '[Google ID token: not shown]')
+    .replace(/eyJ[\w-]{20,}/g, '[token part: not shown]')
+    .replace(/\b(?:AKIA|ASIA)[A-Z0-9]{12,}\b/g, '[access key id: not shown]');
 }
-function redactForm(body) {
+export function redactForm(body) {
   try { const f = new URLSearchParams(body); const o = {}; for (const [k, v] of f) o[k] = SECRET_KEYS.test(k) ? `[${k}: not shown]` : (k === 'Policy' ? JSON.parse(v) : v); return o; }
   catch { return redactText(body); }
 }
-function redactHeaders(h) {
+export function redactHeaders(h) {
   const o = {}; for (const [k, v] of Object.entries(h || {})) o[k] = SECRET_KEYS.test(k) ? (k.toLowerCase() === 'authorization' ? String(v).replace(/Credential=[^/]+/, 'Credential=[access key id: not shown]').replace(/Signature=\w+/, 'Signature=[not shown]') : '[not shown]') : v;
   return o;
 }
@@ -78,8 +84,8 @@ const pretty = t => { try { return JSON.stringify(JSON.parse(t), null, 2); } cat
 function add(e) { e.id = entries.length; e.kind = kindOf(e.url); entries.push(e); onChange(); return e; }
 
 // Every fetch the page makes passes through here.
-const realFetch = window.fetch.bind(window);
-window.fetch = async (input, init = {}) => {
+const realFetch = typeof window !== 'undefined' ? window.fetch.bind(window) : null;
+if (realFetch) window.fetch = async (input, init = {}) => {
   const url = typeof input === 'string' ? input : input.url;
   const e = add({ url, method: (init.method || 'GET').toUpperCase(), start: performance.now() - T0, end: null, status: null, size: 0, sent: init.body ? redactText(init.body) : '', headers: redactHeaders(init.headers), body: '', where: 'network' });
   try {
