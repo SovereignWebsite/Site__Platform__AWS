@@ -104,6 +104,22 @@ export async function readKeys() {
   }
   const r = await fetchRetry(KEYS_URL, {}, "the Factory's team/keys.json (raw)"); if (!r.ok) throw new Error(`the Factory's team/keys.json: HTTP ${r.status}`); return { text: await r.text(), at: 'raw.githubusercontent.com (cached)' };
 }
+// Infra overrides: org/signer-overrides.json in the IaC names commits that infra has accepted, per repository, when a
+// commit can never pass (e.g. signed before its key was published) and history cannot be rewritten. Only the infra agents
+// may change org/ (policy/abp.json); only this check reads it. Dinis, 8 Dec 2026 01:18 UTC, in b.maestro's session:
+// "the infrastructure needs to fix this and override it ... only the infrastructure should be making these changes".
+// If the file cannot be read, nothing is overridden (the safe side).
+export const OVERRIDES_PATH = 'org/signer-overrides.json';
+export async function readOverrides(repo) {
+  const pick = (text) => { try { const d = JSON.parse(text); return new Map((Array.isArray(d.overrides) ? d.overrides : []).filter((o) => o && o.repo === repo && /^[0-9a-f]{40}$/.test(o.commit || '')).map((o) => [o.commit, o])); } catch { return new Map(); } };
+  if (process.env.SIGNERS_OVERRIDES_FILE) return pick(readFileSync(process.env.SIGNERS_OVERRIDES_FILE, 'utf8'));
+  if (!repo) return new Map();
+  const api = `https://api.github.com/repos/SovereignWebsite/SovereignWebsite__IaC/contents/${OVERRIDES_PATH}?ref=dev`;
+  const raw = `https://raw.githubusercontent.com/SovereignWebsite/SovereignWebsite__IaC/dev/${OVERRIDES_PATH}`;
+  const h = process.env.GH_TOKEN ? { authorization: `Bearer ${process.env.GH_TOKEN}`, 'user-agent': 'sws-signers', accept: 'application/vnd.github.raw+json', 'cache-control': 'no-cache' } : null;
+  const r = await (h ? fetchRetry(api, { headers: h }, "the IaC's signer overrides (API)") : fetchRetry(raw, {}, "the IaC's signer overrides (raw)")).catch(() => null);
+  return r?.ok ? pick(await r.text()) : new Map();
+}
 export const SITE_KEYS = 'site/keys';
 // The people whose own GitHub-verified commits may carry an assistant's Agent: trailer: {"people": ["<github login>"]}.
 export const PEOPLE = '.github/ci/people.json';
@@ -120,7 +136,7 @@ const fp = (k) => { try { return `sha256:${createHash('sha256').update(createPub
 const lines = (s) => (s ? s.split('\n').map((x) => x.trim()).filter(Boolean) : []);
 
 // keys: the Factory's team/keys.json entries. personVerified(sha): { verified, login } from GitHub, for commits with no Agent:.
-export async function checkSigners({ cwd = process.cwd(), before, after, keys, personVerified, since = null }) {
+export async function checkSigners({ cwd = process.cwd(), before, after, keys, personVerified, since = null, infra = new Map() }) {
   const git = (...a) => execFileSync('git', a, { cwd, encoding: 'utf8' }).trim();
   // A push that creates the branch (before all zeros) checks its whole history; a force push whose old head is gone checks only the new head.
   const known = (r) => { try { git('rev-parse', '--verify', '--quiet', `${r}^{commit}`); return true; } catch { return false; } };
@@ -202,6 +218,8 @@ export async function checkSigners({ cwd = process.cwd(), before, after, keys, p
         if (pin && p?.verified) { refused.push(`${short} ${subject}: no Agent: trailer, and this repository is pinned (${PIN}): only its agents' keys or the Factory's App`); continue; }
         why = p?.verified ? `no Agent: trailer, and GitHub verifies it as ${p.login || 'an unknown account'}, which is not a person or the Factory's App` : 'no Agent: trailer and not a commit GitHub verified';
       }
+      const io = infra.get(c);
+      if (io) { overrides.push(`${short} (${why}); infra override (${OVERRIDES_PATH}): ${io.reason || ''}${io.words ? ` (${io.words})` : ''}`); continue; }
       if (override && !pin) overrides.push(`${short} (${why}); Owner override: ${override}`);
       else refused.push(`${short} ${subject}: ${why}`);
     }
@@ -213,7 +231,7 @@ export function summary(r) {
   const l = [`### Signers: ${r.checked} new commit(s)`];
   if (r.ok.length) l.push(`- signed by a published agent key: ${r.ok.join('; ')}`);
   for (const x of r.people) l.push(`- a person's commit, verified by GitHub: ${x}`);
-  for (const x of r.overrides) l.push(`- **owner override:** ${x}`);
+  for (const x of r.overrides) l.push(`- **override:** ${x}`);
   for (const x of r.refused) l.push(`- **refused:** ${x}`);
   if (r.refused.length) l.push('\nNot deployed. Publish the agent\'s key first (in this repository, alone in its own commit, at site/keys/<name>.json; or in the Factory\'s team/keys.json), or record the owner\'s override in the commit message: "Owner override: <their words>, <where>".');
   return l.join('\n');
@@ -237,7 +255,8 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     const local = process.env.SIGNERS_LOCAL === '1' && process.env.GITHUB_ACTIONS !== 'true';
     const since = !local && process.env.REPO ? await lastDeployed({ head: after, runs: actionsRuns(process.env.REPO, process.env.GH_TOKEN, runsWorkflow()), trusted: runsWorkflow() === 'pages.yml' ? () => true : await (async () => { const v = await managedVersions(); return v ? managedAt(process.cwd(), v) : () => false; })() }) : null;
     // No deployed ancestor: the whole history from the head, never only this push's range (R-031).
-    const r = await checkSigners({ before: local ? before : since ? null : undefined, after, keys, personVerified, since });
+    const infra = await readOverrides(process.env.REPO);
+    const r = await checkSigners({ before: local ? before : since ? null : undefined, after, keys, personVerified, since, infra });
     out(`Keys: the Factory's team/keys.json at ${at}. Range: ${local ? `the commits not yet pushed (${before.slice(0, 12)}..${after})` : since ? `every commit since the last deployed commit ${since.slice(0, 12)}` : 'the whole history (no earlier deploy found)'}.`);
     out(summary(r));
     process.exit(r.refused.length ? 1 : 0);
