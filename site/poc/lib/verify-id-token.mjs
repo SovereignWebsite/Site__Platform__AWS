@@ -43,7 +43,8 @@ export async function verifyIdToken(token, { jwks, clientId, nonce, now = Date.n
     if (typeof p.exp !== 'number' || p.exp <= t) return { ok: false, reason: 'token has expired' };
     if (typeof p.iat !== 'number' || p.iat > t + 60 || t - p.iat > MAX_AGE_S) return { ok: false, reason: 'token is older than 10 minutes' };
     if (!/^[0-9a-f]{64}$/.test(nonce || '') || p.nonce !== nonce) return { ok: false, reason: 'nonce does not match the statement hash' };
-    return { ok: true, claims: { iss: p.iss, aud: p.aud, sub_sha256_8: (await sha256Hex(String(p.sub))).slice(0, 8),
+    const subHash = await sha256Hex(String(p.sub));
+    return { ok: true, claims: { iss: p.iss, aud: p.aud, sub_sha256: subHash, sub_sha256_8: subHash.slice(0, 8),
       nonce_match: true, iat: new Date(p.iat * 1000).toISOString(), exp: new Date(p.exp * 1000).toISOString() } };
   } catch (e) { return { ok: false, reason: 'check threw: ' + (e && e.message) }; }
 }

@@ -70,8 +70,7 @@ async function main() {
       let jwks; try { jwks = await (await fetch(JWKS_URL)).json(); } catch { return stop("could not fetch Google's keys"); }
       const v = await verifyIdToken(token, { jwks, clientId: cfg.googleClientId, nonce: h });
       if (!v.ok) return stop('sign-in not accepted: ' + v.reason);
-      const sub = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).sub;
-      const subHash = await sha256Hex(String(sub));
+      const subHash = v.claims.sub_sha256;   // from the verified payload, never a second decode of the token
       if (!GRANTERS.includes(subHash)) return stop('C9: this Google account (' + subHash.slice(0, 8) + ') may not grant');
       $('checks').textContent = $('checks').textContent.replace(/^WARN C9:.*$/m, 'PASS C9: a granter signed in (' + subHash.slice(0, 8) + ')');
       await grantTwin(r, token, h);
@@ -109,6 +108,11 @@ async function grantTwin(r, token, h) {
   creds = null;
   $('envelope').value = JSON.stringify(env);
   $('handback').hidden = false;
+  KEY = null;   // the page keeps the agent's key no longer than the grant
+  // The sealed text leaves the page by "Copy and clear", or is cleared when the credentials inside would expire.
+  const clear = () => { $('envelope').value = ''; $('handback').hidden = true; $('out').textContent = 'Handed back; the page has cleared the sealed credentials.'; };
+  $('copy').onclick = async () => { try { await navigator.clipboard.writeText($('envelope').value); clear(); } catch { $('out').textContent = 'Could not copy: select the text and copy it by hand.'; } };
+  setTimeout(clear, Math.max(0, life) * 1000);
   $('out').textContent = 'Granted on the twin. Hand the sealed credentials back to the agent.';
 }
 main();

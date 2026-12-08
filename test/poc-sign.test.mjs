@@ -25,6 +25,7 @@ test('a good token passes and shows only the sub hash', async () => {
   const r = await check(token());
   assert.equal(r.ok, true, r.reason);
   assert.equal(r.claims.sub_sha256_8, (await sha256Hex('dummy-subject')).slice(0, 8));
+  assert.equal(r.claims.sub_sha256, await sha256Hex('dummy-subject'));
   assert.ok(!JSON.stringify(r.claims).includes('dummy-subject'));
 });
 test('the short issuer form passes', async () => assert.equal((await check(token({ iss: 'accounts.google.com' }))).ok, true));
