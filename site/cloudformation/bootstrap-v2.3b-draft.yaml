@@ -4,8 +4,9 @@ Description: >-
   the account owner's own Google sign-in, in their browser on aws.platform.sovereignweb.site, may
   assume through STS AssumeRoleWithWebIdentity for at most one hour. No IAM user, no
   access key, nothing stored. Written by aws.c@SovereignWebsite.dinis, 22 Nov 2026; the site fills in both parameters.
-  v2.3 (8 Dec 2026, cl-2.aws.dev, at Dinis's word): a third role, sws-aws-platform-read-lambda, that the owner
-  grants to a licensed agent for 15 minutes from the Licence to Execute grant page; list Lambda functions only.
+  v2.3 (8 Dec 2026, cl-2.aws.dev, at Dinis's word): a third role, sws-aws-platform-read-s3-list, that the owner
+  grants to a licensed agent for 15 minutes from the Licence to Execute grant page; list S3 bucket names only
+  (Dinis, 8 Dec ~03:00 UTC: "List S3 bucket names"; Lambda listing was dropped: it returns environment variables).
   Applied in two steps (cl-2.aws.iam gen 2, IAM propagation): v2.3a gives the change role its one new right, v2.3b adds the role.
 
 Parameters:
@@ -151,7 +152,7 @@ Resources:
               - Sid: TheLicenceToExecuteReadRoleThroughCloudFormationOnly
                 Effect: Allow
                 Action: [iam:CreateRole, iam:DeleteRole]
-                Resource: !Sub arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-read-lambda
+                Resource: !Sub arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-read-s3-list
                 Condition:
                   ForAnyValue:StringEquals:
                     aws:CalledVia: cloudformation.amazonaws.com
@@ -169,12 +170,12 @@ Resources:
   # session: "allow me to create that role from my main account ... where we use that web-based CloudFormation".
   # Same trust as the two roles above (this site's Google client and the owner's Google account, nothing else).
   # Each grant narrows it further with a session policy and lasts 900 seconds; the agent never holds a key.
-  PlatformReadLambda:
+  PlatformReadS3List:
     Type: AWS::IAM::Role
     DependsOn: PlatformChange
     Properties:
-      RoleName: sws-aws-platform-read-lambda
-      Description: Licence to Execute, the owner grants an agent 15 minutes of Lambda listing from the AWS platform site
+      RoleName: sws-aws-platform-read-s3-list
+      Description: Licence to Execute, the owner grants an agent 15 minutes of S3 bucket listing from the AWS platform site
       MaxSessionDuration: 3600
       AssumeRolePolicyDocument:
         Version: "2012-10-17"
@@ -187,20 +188,17 @@ Resources:
                 accounts.google.com:aud: !Ref GoogleClientId
                 accounts.google.com:sub: !Ref GoogleSub
       Policies:
-        - PolicyName: lambda-list-read
+        - PolicyName: s3-bucket-names
           PolicyDocument:
             Version: "2012-10-17"
             Statement:
-              # cl-2.aws.iam gen 2: list only. GetFunctionConfiguration is left out (it returns a function's
-              # environment variables). Note ListFunctions' response also carries each function's Environment
-              # (Lambda API reference, ListFunctions response schema): the owner confirms before a grant that no
-              # function in the account keeps secrets in environment variables. ListFunctions has no resource type.
-              - Sid: ListFunctionsOnly
+              # Bucket names and creation dates only: no object listing, no reads, no bucket settings.
+              - Sid: ListAllMyBucketsOnly
                 Effect: Allow
-                Action: lambda:ListFunctions
+                Action: s3:ListAllMyBuckets
                 Resource: "*"
 
 Outputs:
   ReadRoleArn: { Value: !GetAtt PlatformRead.Arn }
   ChangeRoleArn: { Value: !GetAtt PlatformChange.Arn }
-  ReadLambdaRoleArn: { Value: !GetAtt PlatformReadLambda.Arn }
+  ReadS3ListRoleArn: { Value: !GetAtt PlatformReadS3List.Arn }

@@ -13,6 +13,9 @@ export const CLOCK_SKEW_MS = 2 * 60 * 1000;
 // PoC values for cl-2.aws.iam to review; the real list comes with PoC 3.
 export const DEFAULT_ALLOWLIST = {
   'sws-aws-platform-read-lambda': ['lambda:ListFunctions'],
+  // PoC 6's first real call (Dinis Cruz, 8 Dec ~03:00 UTC: "List S3 bucket names"): names and creation dates only,
+  // no contents and no secret-bearing fields (cl-2.aws.iam gen 2's suggestion; Lambda listing returns env vars).
+  'sws-aws-platform-read-s3-list': ['s3:ListAllMyBuckets'],
 };
 
 // Where the page fetches from (cl-2.aws.iam's review of PoC 0, point 1): the licence and key
