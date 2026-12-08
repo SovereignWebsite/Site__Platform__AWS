@@ -24,35 +24,165 @@
 <meta name="twitter:image" content="https://aws.platform.sovereignweb.site/assets/share/card-1200x630.jpg">
 <link rel="canonical" href="https://aws.platform.sovereignweb.site/poc/grant/">
 <style>
-:root{--bg:#fbfaf7;--fg:#1d1d1b;--muted:#5d5c57;--accent:#2f6b4f;--line:#e4e1d8}
-@media (prefers-color-scheme:dark){:root{--bg:#141513;--fg:#ecebe6;--muted:#a8a69e;--accent:#7fc3a0;--line:#2c2d29}}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:18px/1.6 system-ui,-apple-system,Segoe UI,sans-serif}
-main{max-width:44rem;margin:0 auto;padding:6vh 1rem 4rem}
-textarea{width:100%;min-height:8rem;font:inherit;padding:.5rem;background:var(--bg);color:var(--fg);border:1px solid var(--line)}
-code,pre{font-size:.85rem;overflow-wrap:anywhere;white-space:pre-wrap}
-button{font:inherit;padding:.4rem 1rem;margin:.75rem 0;border:1px solid var(--accent);background:var(--accent);color:var(--bg);cursor:pointer}
+:root{--bg:#f7f6f1;--card:#ffffff;--fg:#1b1c1a;--muted:#5f5e58;--accent:#2f6b4f;--accent-soft:#e3efe8;--line:#e2dfd5;--warn:#7a5300;--warn-soft:#fbf1d9;--bad:#a23a2a;--bad-soft:#f8e3df;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --c-repo:#2f6b4f;--c-commit:#5a4fb0;--c-path:#1f6f9a;--c-hash:#a0522d}
+@media (prefers-color-scheme:dark){:root{--bg:#121311;--card:#1a1b19;--fg:#ecebe6;--muted:#a8a69e;--accent:#7fc3a0;--accent-soft:#1f3229;--line:#2c2d29;--warn:#e2b54f;--warn-soft:#332a14;--bad:#f08a78;--bad-soft:#3a1f1a;
+  --c-repo:#7fc3a0;--c-commit:#b3a8f5;--c-path:#7cc4ea;--c-hash:#eba47c}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.55 system-ui,-apple-system,Segoe UI,sans-serif}
+main{max-width:84rem;margin:0 auto;padding:3rem 1.25rem 4rem}
+a{color:var(--accent)}
+code,.mono{font-family:var(--mono);font-size:.82em}
+.eyebrow{font-size:.78rem;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);font-weight:700;margin:0}
+h1{font-size:clamp(2rem,4.4vw,3.2rem);line-height:1.08;margin:.4rem 0 .6rem;letter-spacing:-.01em}
+h2{font-size:1.15rem;margin:0 0 .75rem}
+.lede{color:var(--muted);font-size:1.12rem;max-width:52rem;margin:0}
+.badges{display:flex;flex-wrap:wrap;gap:.5rem;margin:1rem 0 0}
+.badge{font-size:.8rem;padding:.2rem .65rem;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--muted)}
+.badge.twin{border-color:var(--warn);color:var(--warn);background:var(--warn-soft)}
+/* The flow */
+.flow{list-style:none;margin:2rem 0;padding:0;display:grid;grid-template-columns:repeat(6,1fr);gap:0;counter-reset:s}
+.flow li{position:relative;padding:0 .5rem;text-align:center}
+.flow li::before{content:"";position:absolute;top:1.6rem;left:-50%;width:100%;height:3px;background:var(--line);z-index:0}
+.flow li:first-child::before{display:none}
+.flow li.done::before,.flow li.active::before{background:var(--accent)}
+.node{position:relative;z-index:1;width:3.2rem;height:3.2rem;margin:0 auto .5rem;border-radius:50%;display:grid;place-items:center;font-size:1.35rem;background:var(--card);border:3px solid var(--line);transition:all .4s}
+.flow li.done .node{border-color:var(--accent);background:var(--accent-soft)}
+.flow li.active .node{border-color:var(--accent);animation:pulse 1.6s ease-in-out infinite}
+.flow li.bad .node{border-color:var(--bad);background:var(--bad-soft)}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(47,107,79,.45)}50%{box-shadow:0 0 0 .7rem rgba(47,107,79,0)}}
+@media (prefers-reduced-motion:reduce){.flow li.active .node{animation:none;box-shadow:0 0 0 .3rem var(--accent-soft)}}
+.flow strong{display:block;font-size:.95rem}
+.flow span{display:block;font-size:.8rem;color:var(--muted);line-height:1.35}
+/* Layout */
+.grid{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap:1.5rem;align-items:start}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:1.25rem 1.35rem;margin:0 0 1.25rem}
+.side{position:sticky;top:1rem}
+.req dl{display:grid;grid-template-columns:max-content 1fr;gap:.35rem 1rem;margin:0}
+.req dt{color:var(--muted);font-size:.9rem}.req dd{margin:0}
+.task{font-size:1.15rem;margin:.2rem 0 1rem}
+.chip{display:inline-block;font-family:var(--mono);font-size:.78rem;padding:.1rem .5rem;border-radius:6px;background:var(--accent-soft);color:var(--accent);margin:0 .25rem .25rem 0}
+/* Checks */
+.checks{display:grid;grid-template-columns:repeat(auto-fill,minmax(15rem,1fr));gap:.65rem}
+.check{border:1px solid var(--line);border-radius:10px;padding:.6rem .75rem;border-left:5px solid var(--line);border-style:dashed;transition:border-color .3s}
+.check.pass,.check.warn,.check.fail{border-style:solid}
+.check.pass{border-left-color:var(--accent)}.check.warn{border-left-color:var(--warn)}.check.fail{border-left-color:var(--bad);background:var(--bad-soft)}
+.check b{font-family:var(--mono);font-size:.8rem;margin-right:.35rem}
+.check .t{font-weight:600}
+.check p{margin:.2rem 0 0;font-size:.84rem;color:var(--muted);line-height:1.4}
+.check .r{display:block;margin-top:.3rem;font-size:.78rem;font-family:var(--mono);overflow-wrap:anywhere}
+.st{float:right;font-size:.72rem;font-weight:700;letter-spacing:.06em}
+.pass .st{color:var(--accent)}.warn .st{color:var(--warn)}.fail .st{color:var(--bad)}
+/* Action */
+.action{border-color:var(--accent);box-shadow:0 0 0 4px var(--accent-soft)}
+#out{font-size:1rem;margin:.25rem 0 .75rem}
+#handback{margin-top:1.25rem}
+#out.stop{color:var(--bad);font-weight:600}
+.who{display:flex;align-items:center;gap:.75rem;margin:.5rem 0}
+button{font:inherit;font-weight:600;padding:.65rem 1.3rem;border-radius:10px;border:1px solid var(--accent);background:var(--accent);color:var(--bg);cursor:pointer}
+button.ghost{background:transparent;color:var(--accent)}
+button:focus-visible{outline:3px solid var(--fg);outline-offset:2px}
+.results{display:grid;gap:.5rem;margin:.5rem 0 0}
+.res{display:flex;gap:.75rem;align-items:baseline;border:1px solid var(--line);border-radius:10px;padding:.55rem .75rem}
+.res .code{font-family:var(--mono);font-weight:700;min-width:3.2rem}
+.res.ok .code{color:var(--accent)}.res.no .code{color:var(--bad)}
+.res small{display:block;color:var(--muted)}
+textarea{width:100%;min-height:7rem;font:.8rem/1.4 var(--mono);padding:.6rem;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:8px}
+/* Link anatomy */
+.url{font-family:var(--mono);font-size:.78rem;line-height:1.7;overflow-wrap:anywhere;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:.6rem .75rem;margin:0 0 .75rem}
+.url .k{color:var(--muted)}
+.p-repo{color:var(--c-repo);font-weight:700}.p-commit{color:var(--c-commit);font-weight:700}.p-path{color:var(--c-path);font-weight:700}.p-hash{color:var(--c-hash);font-weight:700}
+.parts{list-style:none;margin:0;padding:0;display:grid;gap:.6rem}
+.parts li{border-left:4px solid var(--line);padding-left:.65rem;font-size:.88rem;color:var(--muted)}
+.parts li strong{color:var(--fg)}
+.parts .l-repo{border-color:var(--c-repo)}.parts .l-commit{border-color:var(--c-commit)}.parts .l-path{border-color:var(--c-path)}.parts .l-hash{border-color:var(--c-hash)}
+.why{list-style:none;margin:0;padding:0;display:grid;gap:.7rem}
+.why li{font-size:.9rem;color:var(--muted)}.why strong{color:var(--fg);display:block}
+
 .muted{color:var(--muted)}
+footer{margin-top:2.5rem;padding-top:1rem;border-top:1px solid var(--line);font-size:.85rem;color:var(--muted)}
+@media (max-width:60rem){.grid{grid-template-columns:1fr}.side{position:static}.flow{grid-template-columns:repeat(3,1fr);row-gap:1.25rem}.flow li:nth-child(4)::before{display:none}}
+@media (max-width:30rem){.flow{grid-template-columns:repeat(2,1fr)}.flow li:nth-child(3)::before,.flow li:nth-child(5)::before{display:none}.flow li:nth-child(4)::before{display:block}}
 </style>
 </head>
 <body>
 <main>
-<h1>Grant an agent AWS access (twin)</h1>
-<p class="muted">Proof of concept 3 of the Licence to Execute. An agent committed a request for short-lived AWS access and sent you this link. Before anything is asked of Google or AWS, your browser fetches the request at that commit and checks it: its hash, its format, its life, the agent's Licence to Operate and ledger, its key, that the key was published by a commit signed with that key, the role and actions, and the duration. Then you sign in with Google; only a granter's account may grant. Twin mode: AWS answers come from the twin inside this page, and the page's security policy lets it reach no AWS address at all.</p>
-<pre id="checks"></pre>
-<section id="request" hidden>
-<p>From <strong id="agent"></strong>, at <a id="source"></a></p>
-<p><strong>Task:</strong> <span id="task"></span></p>
-<pre id="aws"></pre>
+<p class="eyebrow">Licence to Execute · proof of concept 5 of 8</p>
+<h1>An agent asks for AWS access.<br>You decide, in one click.</h1>
+<p class="lede">An AI agent needs short-lived access to an AWS account for one task. It does not hold any AWS keys. It commits a signed request and sends you a link. Your browser checks that request against the agent's licence and keys, you approve with Google, and AWS issues credentials that last 15 minutes, can only do what the task needs, and can only be opened by that agent.</p>
+<div class="badges"><span class="badge twin">Twin mode: AWS is simulated inside this page; no real AWS address can be reached</span><span class="badge">Every check runs in your browser</span><span class="badge">No server, no stored secrets</span></div>
+
+<ol class="flow" id="flow" aria-label="The six steps">
+<li id="f1"><div class="node" aria-hidden="true">📝</div><strong>Request</strong><span>The agent commits what it needs and sends you a link</span></li>
+<li id="f2"><div class="node" aria-hidden="true">🔎</div><strong>Checks</strong><span>Your browser verifies the request, licence and keys</span></li>
+<li id="f3"><div class="node" aria-hidden="true">👤</div><strong>You</strong><span>Google confirms it is you, a person allowed to grant</span></li>
+<li id="f4"><div class="node" aria-hidden="true">🔑</div><strong>AWS STS</strong><span>Issues 15-minute credentials, limited to the task</span></li>
+<li id="f5"><div class="node" aria-hidden="true">🔒</div><strong>Sealed</strong><span>Encrypted to the agent's own key, then forgotten here</span></li>
+<li id="f6"><div class="node" aria-hidden="true">🤖</div><strong>Agent runs</strong><span>Only the agent's container can open them</span></li>
+</ol>
+
+<div class="grid">
+<div>
+<section class="card req" id="request" hidden>
+<p class="eyebrow">The request</p>
+<p class="task" id="task"></p>
+<dl>
+<dt>From</dt><dd><strong id="agent"></strong></dd>
+<dt>Source</dt><dd><a id="source"></a></dd>
+<dt>Role</dt><dd><code id="role"></code></dd>
+<dt>May only</dt><dd id="actions"></dd>
+<dt>Account</dt><dd id="account"></dd>
+<dt>For</dt><dd id="duration"></dd>
+<dt>Session name</dt><dd><code id="sname"></code> <small class="muted">(unique to this grant, so it can be revoked on its own)</small></dd>
+</dl>
 </section>
-<pre id="out" aria-live="polite"></pre>
+
+<section class="card action" id="actionCard">
+<p class="eyebrow">Your decision</p>
+<p id="out" aria-live="polite">Checking the request…</p>
+<div class="who" id="who" hidden></div>
 <div id="button"></div>
-<pre id="twin"></pre>
+<p><button type="button" id="grant" hidden>Grant 15 minutes of access</button></p>
+<div class="results" id="twin"></div>
 <section id="handback" hidden>
-<p><strong>Hand this back to the agent</strong> (paste it in its session). Only the agent's own key, in its container, can open it; the page has already forgotten what is inside.</p>
-<label for="envelope">Sealed credentials</label>
+<h2>Hand this back to the agent</h2>
+<p class="muted">Paste it in the agent's session. It is encrypted to the agent's own key: only its container can open it, and this page has already forgotten what is inside.</p>
+<label for="envelope" class="muted">Sealed credentials</label>
 <textarea id="envelope" readonly></textarea>
 <p><button type="button" id="copy">Copy and clear</button></p>
 </section>
+</section>
+
+<section class="card">
+<p class="eyebrow">The checks, before anything is asked of Google or AWS</p>
+<div class="checks" id="checks"></div>
+</section>
+</div>
+
+<aside class="side">
+<section class="card">
+<p class="eyebrow">What came in your link</p>
+<div class="url" id="url">No request in this link.</div>
+<ul class="parts">
+<li class="l-repo"><strong>Repository</strong> where the agent committed its request. Only allowed repositories are accepted.</li>
+<li class="l-commit"><strong>Commit</strong> pinned in full, so the request cannot change after the link was sent.</li>
+<li class="l-path"><strong>Path</strong> to the request file, inside that agent's own area.</li>
+<li class="l-hash"><strong>Hash</strong> of the request. It is also the sign-in nonce, so Google's answer is tied to this exact request.</li>
+</ul>
+</section>
+<section class="card">
+<p class="eyebrow">Why it matters</p>
+<ul class="why">
+<li><strong>No standing keys</strong>Agents never hold AWS keys. Each grant is fresh and ends on its own after 15 minutes.</li>
+<li><strong>A person decides</strong>Only an approved Google account can grant, and it takes a deliberate click.</li>
+<li><strong>Least privilege</strong>The session policy narrows the role to the exact actions the task needs.</li>
+<li><strong>Accountable</strong>Every request is a signed commit by a licensed agent, so there is a record of who asked for what.</li>
+<li><strong>Revocable</strong>Each grant has its own session name, so one grant can be cut off without touching the others.</li>
+</ul>
+</section>
+</aside>
+</div>
+<footer>Licence to Execute, a Sovereign Website proof of concept. <a href="/privacy/">Privacy</a> · <a href="/terms-of-service/">Terms of service</a></footer>
 </main>
 <script src="../../config.js"></script>
 <script src="https://accounts.google.com/gsi/client" async></script>
