@@ -37,7 +37,7 @@ body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.55 system-ui,-app
 main{max-width:112rem;margin:0 auto;padding:3rem 1.25rem 4rem}
 a{color:var(--accent)}
 code,.mono{font-family:var(--mono);font-size:.82em}
-.eyebrow{font-size:.85rem;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);font-weight:700;margin:0}
+.eyebrow{font-size:.95rem;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);font-weight:700;margin:0}
 h1{font-size:clamp(2rem,4.4vw,3.2rem);line-height:1.08;margin:.4rem 0 .6rem;letter-spacing:-.01em}
 h2{font-size:1.15rem;margin:0 0 .75rem}
 .lede{color:var(--muted);font-size:1.12rem;max-width:52rem;margin:0}
@@ -146,13 +146,13 @@ textarea{width:100%;min-height:7rem;font:.8rem/1.4 var(--mono);padding:.6rem;bac
 
 .example-banner{display:inline-block;font-weight:700;font-size:.9rem;padding:.3rem .8rem;border-radius:8px;background:var(--seal-soft);color:var(--seal);border:1px solid var(--seal);margin:0 0 1rem}
 /* Lanes: who acts at each step */
-.lane{display:inline-block;font-style:normal;font-size:.9rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;padding:.1rem .5rem;border-radius:999px;margin:0 0 .45rem;border:1px solid var(--line)}
+.lane{display:inline-block;white-space:nowrap;font-style:normal;font-size:.95rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;padding:.1rem .5rem;border-radius:999px;margin:0 0 .45rem;border:1px solid var(--line)}
 .lane-agent{background:var(--accent-soft);color:var(--accent)}.lane-you{background:var(--card);color:var(--fg)}.lane-google{color:var(--c-commit);border-color:var(--c-commit)}.lane-aws{background:var(--warn-soft);color:var(--warn);border-color:var(--warn)}
 /* Hover linking between the link's parts and the checks */
 [data-part]{cursor:help;border-radius:4px;transition:background .2s}
 [data-part].hl{background:var(--accent-soft);outline:2px solid var(--accent)}
 .check.hl{box-shadow:0 0 0 3px var(--accent);transform:translateY(-1px)}
-.check{transition:box-shadow .2s,transform .2s}
+.check{transition:box-shadow .2s,transform .2s;scroll-margin:6rem 0}
 /* Explorer: filters, groups, viewers */
 .filters{display:flex;flex-wrap:wrap;gap:.4rem;margin:.25rem 0 .75rem}
 .filters button{font-size:.95rem;font-weight:600;padding:.25rem .8rem;border-radius:999px;background:var(--card);color:var(--fg);border:1px solid var(--line)}

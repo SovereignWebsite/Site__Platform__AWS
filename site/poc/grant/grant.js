@@ -58,7 +58,7 @@ function linkParts() {
     for (const id of PART_CHECKS[part] || []) { const c = $('ck-' + id); if (c) c.classList.toggle('hl', yes); } };
   for (const ev of ['mouseover', 'focusin']) document.addEventListener(ev, e => { const t = e.target.closest && e.target.closest('[data-part]'); if (!t) return; on(t.dataset.part, true);
     // By keyboard, bring the first lit check into view (design.b round 2).
-    if (ev === 'focusin') { const c = $('ck-' + (PART_CHECKS[t.dataset.part] || [])[0]); if (c) c.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); } });
+    if (ev === 'focusin') { const c = $('ck-' + (PART_CHECKS[t.dataset.part] || [])[0]); if (c) c.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); } });
   for (const ev of ['mouseout', 'focusout']) document.addEventListener(ev, e => { const t = e.target.closest && e.target.closest('[data-part]'); if (t) on(t.dataset.part, false); });
 }
 linkParts();
