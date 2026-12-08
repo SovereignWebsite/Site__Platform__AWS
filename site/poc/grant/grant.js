@@ -16,7 +16,62 @@ const cfg = window.SITE_CONFIG || {};
 const REPOS = ['SovereignWebsite/Site__Agent__AWS'];
 const PATH_RE = /^site\/factory\/[\w-]+\/[\w-]+\/[\w-]+\/requests\/[\w.-]+\.json$/;
 let KEY = null;
-let REAL = null;   // PoC 6: { id, label } of a real account from this device, or null for the twin
+let REAL = null;
+// PoC 6 delivery (Dinis Cruz, 8 Dec 2026, relayed ~02:56 UTC and confirmed in cl-2.aws.dev's session ~03:05 UTC): the
+// agent gives a QR, not a link. It holds the request's pinned reference and the agent's vault append lane; the agent's
+// public key is NOT taken from the QR but from its pinned, checked key file (C5, C5k, C6). After the grant the page
+// appends the sealed credentials to that lane, so nothing is pasted back by hand.
+let LANE = null;
+const LANE_ENDPOINT = 'https://dev.send.sgraph.ai';
+const b64uJson = t => JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(t.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0))));
+function checkLane(l) {
+  if (!l || typeof l !== 'object') return null;
+  if (l.endpoint !== LANE_ENDPOINT) return null;
+  if (!/^[a-z0-9]{6,32}$/.test(String(l.vault_id || ''))) return null;
+  if (!/^[A-Za-z0-9_.:-]{8,256}$/.test(String(l.append_token || ''))) return null;
+  return { endpoint: l.endpoint, vault_id: l.vault_id, append_token: l.append_token };
+}
+// The QR's text: 'sws-lte:' + base64url of { v: 1, repo, commit, path, h, lane: { endpoint, vault_id, append_token } }.
+function readLteQr(text) {
+  const m = String(text || '').trim().match(/^sws-lte:([A-Za-z0-9_-]+)$/); if (!m) return null;
+  let o; try { o = b64uJson(m[1]); } catch { return null; }
+  if (!o || o.v !== 1 || !o.repo || !o.commit || !o.path || !o.h) return null;
+  const lane = checkLane(o.lane); if (!lane) return null;
+  return { repo: o.repo, commit: o.commit, path: o.path, h: o.h, lane };
+}
+async function qrFromImage(file) {
+  const bmp = await createImageBitmap(file);
+  const cv = document.createElement('canvas'); cv.width = bmp.width; cv.height = bmp.height;
+  const cx = cv.getContext('2d'); cx.drawImage(bmp, 0, 0);
+  const img = cx.getImageData(0, 0, cv.width, cv.height);
+  const r = window.jsQR && window.jsQR(img.data, img.width, img.height); return r ? r.data : null;
+}
+function intake() {
+  $('intake').hidden = false;
+  const use = text => { const q = readLteQr(text);
+    if (!q) { $('intakeOut').textContent = 'That is not an agent\'s request QR (it must start sws-lte: and name the sgraph append lane).'; return; }
+    const lane = btoa(JSON.stringify(q.lane)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    location.hash = new URLSearchParams({ repo: q.repo, commit: q.commit, path: q.path, h: q.h, lane }).toString(); location.reload(); };
+  $('intakeText').addEventListener('paste', e => { const f = [...(e.clipboardData && e.clipboardData.files || [])][0]; if (f) { e.preventDefault(); qrFromImage(f).then(t => t ? use(t) : ($('intakeOut').textContent = 'No QR code found in that picture.')); } });
+  $('intakeGo').onclick = () => use($('intakeText').value);
+  const dz = $('intake');
+  dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('drag'); });
+  dz.addEventListener('dragleave', () => dz.classList.remove('drag'));
+  dz.addEventListener('drop', e => { e.preventDefault(); dz.classList.remove('drag'); const f = e.dataTransfer.files[0]; if (f) qrFromImage(f).then(t => t ? use(t) : ($('intakeOut').textContent = 'No QR code found in that picture.')); });
+  $('intakeFile').onchange = () => { const f = $('intakeFile').files[0]; if (f) qrFromImage(f).then(t => t ? use(t) : ($('intakeOut').textContent = 'No QR code found in that picture.')); };
+}
+// Append the sealed envelope to the agent's lane. Only sealed bytes leave; the append token is write-only.
+async function deliver(env) {
+  if (!LANE) return;
+  $('delivery').hidden = false; $('delivery').textContent = 'Delivering to the agent\'s vault lane…';
+  try {
+    const payload = btoa(JSON.stringify(env));
+    const r = await fetch(LANE.endpoint + '/api/vault/append/write/' + encodeURIComponent(LANE.vault_id), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ append_token: LANE.append_token, payload }) });
+    if (!r.ok) throw new Error('the lane answered ' + r.status);
+    $('delivery').textContent = 'Delivered to the agent\'s vault lane ' + LANE.vault_id + ' at ' + new Date().toISOString().slice(11, 16) + ' UTC, sealed to its key. Nothing to paste.';
+    $('delivery').className = 'delivered';
+  } catch (e) { $('delivery').textContent = 'Could not reach the agent\'s lane (' + (e && e.message) + '): use Copy and clear below instead.'; }
+}   // PoC 6: { id, label } of a real account from this device, or null for the twin
 // The six steps along the top: done, active or stopped.
 let STEP = 1;
 const flow = (n, state = 'active') => { STEP = n; for (let i = 1; i <= 6; i++) { const li = $('f' + i); if (!li) continue;
@@ -130,7 +185,8 @@ async function main() {
   const q = new URLSearchParams(location.hash.slice(1));
   const repo = q.get('repo'), commit = q.get('commit'), path = q.get('path'), h = q.get('h');
   renderChecks([]); mountExplorer();
-  if (!repo) { $('out').textContent = 'Open this page from a link an agent gives you.'; return; }
+  if (q.get('lane')) { try { LANE = checkLane(b64uJson(q.get('lane'))); } catch { LANE = null; } if (!LANE) return stop('the agent\'s lane in this link is not one this page accepts'); }
+  if (!repo) { $('out').textContent = 'Bring the agent\'s QR code (drop, paste or choose its picture), or open a link an agent gives you.'; intake(); return; }
   renderUrl(repo, commit, path, h); flow(2);
   if (!REPOS.includes(repo)) return stop('the request is not in an allowed repository');
   if (!/^[0-9a-f]{40}$/.test(commit || '')) return stop('the link does not pin a full commit');
@@ -274,6 +330,7 @@ async function grantReal(r, token, h) {
   creds = null;
   note('local:envelope', JSON.stringify(env, null, 2)); selectFirst('sts');
   $('envelope').value = JSON.stringify(env);
+  deliver(env);
   $('handback').hidden = false;
   KEY = null;
   const clear = () => { $('envelope').value = ''; $('handback').hidden = true; $('out').textContent = 'Handed back; the page has cleared the sealed credentials.'; flow(7); };
@@ -320,6 +377,7 @@ async function grantTwin(r, token, h) {
   creds = null;
   note('local:envelope', JSON.stringify(env, null, 2)); selectFirst('sts');
   $('envelope').value = JSON.stringify(env);
+  deliver(env);
   $('handback').hidden = false;
   KEY = null;   // the page keeps the agent's key no longer than the grant
   // The sealed text leaves the page by "Copy and clear", or is cleared when the credentials inside would expire.

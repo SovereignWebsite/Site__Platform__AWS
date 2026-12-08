@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; frame-src https://accounts.google.com/gsi/; connect-src 'self' https://accounts.google.com/gsi/ https://www.googleapis.com/oauth2/v3/certs https://raw.githubusercontent.com/SovereignWebsite/ https://api.github.com/repos/SovereignWebsite/ https://sts.amazonaws.com/; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; frame-src https://accounts.google.com/gsi/; connect-src 'self' https://accounts.google.com/gsi/ https://www.googleapis.com/oauth2/v3/certs https://raw.githubusercontent.com/SovereignWebsite/ https://api.github.com/repos/SovereignWebsite/ https://sts.amazonaws.com/ https://dev.send.sgraph.ai/api/vault/append/write/; img-src 'self' data:; base-uri 'none'; form-action 'none'">
 <title>Grant an agent AWS access, twin: AWS Platform Sovereign Website</title>
 <meta name="description" content="Proof of concept: the checks your browser runs on an agent's request for short-lived AWS access, before asking Google or AWS for anything.">
 <meta name="robots" content="noindex">
@@ -172,6 +172,8 @@ body.sharecard .lede,body.sharecard .badges,body.sharecard .grid,body.sharecard 
 .res.guard .code{color:var(--accent)}.res.guard{border-color:var(--accent);background:var(--accent-soft)}
 .res .tag{display:inline-block;font-size:.85rem;font-weight:700;padding:.05rem .5rem;border-radius:999px;margin-left:.4rem;background:var(--warn-soft);color:var(--warn);border:1px solid var(--warn)}
 .badge.real,.res .tag.real{background:var(--accent);color:var(--bg);border-color:var(--accent)}
+.intake{border-style:dashed}.intake.drag{border-color:var(--accent);background:var(--accent-soft)}
+#delivery.delivered{color:var(--accent);font-weight:700}
 .muted{color:var(--muted)}
 footer{margin-top:2.5rem;padding-top:1rem;border-top:1px solid var(--line);font-size:1rem;color:var(--muted)}
 @media (max-width:60rem){.grid{grid-template-columns:1fr}.side{position:static}.flow{grid-template-columns:repeat(3,1fr);row-gap:1.25rem}.flow li:nth-child(4)::before{display:none}}
@@ -201,6 +203,16 @@ footer{margin-top:2.5rem;padding-top:1rem;border-top:1px solid var(--line);font-
 
 <div class="grid">
 <div>
+<section class="card intake" id="intake" hidden>
+<p class="eyebrow">Bring the agent's QR code</p>
+<p>The agent shows a QR code holding its request and its vault lane. Drop its picture here, paste it, or choose the file; or paste its text (it starts <code>sws-lte:</code>). The agent's key is not taken from the QR: this page fetches it from its signed commit and checks it.</p>
+<p><input type="file" id="intakeFile" accept="image/*" aria-label="Choose the QR picture"></p>
+<label for="intakeText" class="muted">Or paste the QR's text or picture</label>
+<textarea id="intakeText" rows="3"></textarea>
+<p><button type="button" id="intakeGo">Use this QR</button></p>
+<p id="intakeOut" aria-live="polite"></p>
+</section>
+
 <section class="card action" id="actionCard">
 <p class="eyebrow">Your decision</p>
 <p id="out" aria-live="polite">Checking the request…</p>
@@ -213,6 +225,7 @@ footer{margin-top:2.5rem;padding-top:1rem;border-top:1px solid var(--line);font-
 <h2>Hand this back to the agent</h2>
 <p class="muted">Paste it in the agent's session. It is encrypted to the agent's own key: only its container can open it, and this page has already forgotten what is inside.</p>
 <label for="envelope" class="muted">Sealed credentials</label>
+<p id="delivery" hidden aria-live="polite"></p>
 <textarea id="envelope" readonly></textarea>
 <p><button type="button" id="copy">Copy and clear</button></p>
 </section>
@@ -289,6 +302,7 @@ footer{margin-top:2.5rem;padding-top:1rem;border-top:1px solid var(--line);font-
 </main>
 <script src="../../config.js"></script>
 <script src="../../twin-roles.js"></script>
+<script src="../../vendor/jsqr/1.4.0/jsQR.js"></script>
 <script src="../../sealed-store.js"></script>
 <script src="../../twin.js"></script>
 <script src="../../sigv4.js"></script>
