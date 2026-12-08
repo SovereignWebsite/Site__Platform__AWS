@@ -66,6 +66,15 @@ export function checkFormat(text) {
   if (missing.length) return [result('F', false, 'missing: ' + missing.join(', ')), null];
   if (req.schema !== SCHEMA) return [result('F', false, `schema is not ${SCHEMA}`), null];
   if (!/^[0-9a-f]{32}$/.test(req.request_id)) return [result('F', false, 'request_id is not 128-bit hex'), null];
+  // The agent's vault lane, when delivery is by QR (cl-2.security gen 7, Q1, Site__Agent__Security ba71490): the
+  // endpoint and vault id are part of the committed, hashed request, so a QR cannot pair this request with another
+  // lane. Only these two fields; the write-only append token stays outside the request.
+  if (req.lane !== undefined) {
+    const l = req.lane;
+    if (!l || typeof l !== 'object' || Array.isArray(l) || Object.keys(l).some(k => k !== 'endpoint' && k !== 'vault_id')
+      || l.endpoint !== 'https://dev.send.sgraph.ai' || !/^[a-z0-9]{6,32}$/.test(String(l.vault_id || '')))
+      return [result('F', false, 'lane is not { endpoint: https://dev.send.sgraph.ai, vault_id }'), null];
+  }
   // Our rule: no AWS account id anywhere in a request (brief 6.2). Tested on the parsed
   // keys and values, so JSON escapes cannot hide one (security review of PoC 0, point 1).
   if (parsedStrings(req).some(v => /(^|[^0-9])[0-9]{12}([^0-9]|$)/.test(v))) return [result('F', false, 'request holds a 12-digit number (an AWS account id?)'), null];

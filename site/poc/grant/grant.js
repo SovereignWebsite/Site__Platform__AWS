@@ -232,6 +232,9 @@ async function main() {
   renderChecks(checks); selectFirst('request');
   if (!checks.every(c => c.ok)) return stop('the request did not pass its checks; nothing is asked of Google or AWS');
   const r = res.request;
+  // Q1 (cl-2.security gen 7): a lane from the QR must be the one the agent committed in its hashed request.
+  if (LANE && !(r.lane && r.lane.endpoint === LANE.endpoint && r.lane.vault_id === LANE.vault_id))
+    return stop('the QR names a vault lane the agent did not commit in its request; nothing is asked of Google or AWS');
   $('agent').textContent = r.agent; $('task').textContent = r.task;
   $('role').textContent = r.aws.role; $('sname').textContent = r.aws.role_session_name;
   $('actions').innerHTML = r.aws.session_policy.Statement.flatMap(s => [].concat(s.Action)).map(a => '<span class="chip">' + esc(a) + '</span>').join('');
