@@ -13,9 +13,10 @@ export async function importEncryptKey(pem) {
 
 // credentials: { AccessKeyId, SecretAccessKey, SessionToken, Expiration }. Returns the envelope (JSON-able); the caller
 // shows or copies only this, then drops its own references to the credentials.
-export async function sealForAgent({ encryptPem, toFingerprint, requestSha256, credentials }) {
+// assumedRoleArn: STS's AssumedRoleUser.Arn, so the container can check whose credentials these are (PoC 5 condition).
+export async function sealForAgent({ encryptPem, toFingerprint, requestSha256, credentials, assumedRoleArn }) {
   const plain = te.encode(JSON.stringify({ schema: 'licence-to-execute/credentials/0.1', request_sha256: requestSha256,
-    expiration: credentials.Expiration, credentials }));
+    expiration: credentials.Expiration, assumed_role_arn: assumedRoleArn || null, credentials }));
   const aes = crypto.getRandomValues(new Uint8Array(32)), iv = crypto.getRandomValues(new Uint8Array(12));
   const aesKey = await crypto.subtle.importKey('raw', aes, 'AES-GCM', false, ['encrypt']);
   const c = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, aesKey, plain));

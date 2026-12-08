@@ -5,11 +5,16 @@
 import { checkRequest, c3, c5k, c7a, LEDGER_URL, pinnedUrl, LICENCE_REPOS, KEY_REPOS } from '../lib/request-checks.mjs';
 import { c6Check, keyRef, apiUrl, rawUrl, historyUrl } from '../lib/c6.mjs';
 import { sealForAgent } from '../lib/envelope.mjs';   // PoC 4
+import { verifyIdToken, sha256Hex, JWKS_URL } from '../lib/verify-id-token.mjs';   // PoC 5: C9 at sign-in
 if (window.top !== window.self) { document.body.textContent = 'This page will not run inside another page. Open it directly.'; throw new Error('framed'); }
 const $ = id => document.getElementById(id);
 const RAW = 'https://raw.githubusercontent.com/';
+// Who may grant: full SHA-256 of the Google sub. Dinis Cruz, 7 Dec 2026, in cl-2.aws.dev's session: "use e1badfe9".
+const GRANTERS = ['e1badfe925322d8229ff277e6f4af71c5928ac2f731c798c974b134e6fd33cae'];
+const cfg = window.SITE_CONFIG || {};
 const REPOS = ['SovereignWebsite/Site__Agent__AWS'];
 const PATH_RE = /^site\/factory\/[\w-]+\/[\w-]+\/[\w-]+\/requests\/[\w.-]+\.json$/;
+let KEY = null;
 const stop = msg => { $('out').textContent = 'Stopped: ' + msg; };
 const getJson = async u => { const r = await fetch(u); if (!r.ok) throw new Error(r.status); return r.json(); };
 
@@ -44,7 +49,7 @@ async function main() {
       try { c6 = await c6Check(res.request, key, gh); } catch { c6 = { id: 'C6', ok: false, level: 'fail', message: 'check threw' }; }
     }
     checks.push(c6);
-    checks.push({ id: 'C9', ok: true, level: 'warn', message: 'which Google account signs is checked at sign-in (PoC 5); twin mode has no sign-in' });
+    checks.push({ id: 'C9', ok: true, level: 'warn', message: 'checked at sign-in: only a granter\'s Google account may grant' });
   }
   $('checks').textContent = checks.map(c => (c.ok ? (c.level === 'warn' ? 'WARN ' : 'PASS ') : 'FAIL ') + c.id + ': ' + c.message).join('\n');
   if (!checks.every(c => c.ok)) return stop('the request did not pass its checks; nothing is asked of Google or AWS');
@@ -54,18 +59,56 @@ async function main() {
     r.aws.session_policy.Statement.flatMap(s => [].concat(s.Action)).join(', ');
   $('source').href = 'https://github.com/' + repo + '/blob/' + commit + '/' + path; $('source').textContent = repo + ' @ ' + commit.slice(0, 7);
   $('request').hidden = false;
-  $('out').textContent = 'All checks passed. Twin mode: Google sign-in and the AWS call come in PoC 5.';
-  // PoC 4: seal DUMMY credentials to the agent's published encryption key, as the real ones will be.
-  $('seal').hidden = false;
-  $('seal').addEventListener('click', async () => {
-    $('seal').hidden = true;
-    const rnd = n => [...crypto.getRandomValues(new Uint8Array(n))].map(b => b.toString(16).padStart(2, '0')).join('');
-    const dummy = { AccessKeyId: 'TWIN' + rnd(6).toUpperCase(), SecretAccessKey: 'twinsecret' + rnd(12), SessionToken: 'twintoken' + rnd(16),
-      Expiration: new Date(Date.now() + r.aws.duration_seconds * 1000).toISOString() };
-    const env = await sealForAgent({ encryptPem: key.bundle.encrypt, toFingerprint: key.fingerprint, requestSha256: h, credentials: dummy });
-    for (const k of Object.keys(dummy)) dummy[k] = null;
-    $('envelope').value = JSON.stringify(env);
-    $('handback').hidden = false;
-  });
+  KEY = key;
+  $('out').textContent = 'All checks passed. Sign in with Google to grant (twin: the AWS answers come from the twin in this page; this page cannot reach real AWS).';
+  if (!window.google || !cfg.googleClientId) return stop('Google sign-in is not available here');
+  // The platform client: its token is what AWS roles trust. It stays in this function and is never shown, kept or sent
+  // anywhere but to STS (here, the twin's STS inside this page).
+  google.accounts.id.initialize({ client_id: cfg.googleClientId, nonce: h, auto_select: false, callback: async resp => {
+    let token = resp.credential;
+    try {
+      let jwks; try { jwks = await (await fetch(JWKS_URL)).json(); } catch { return stop("could not fetch Google's keys"); }
+      const v = await verifyIdToken(token, { jwks, clientId: cfg.googleClientId, nonce: h });
+      if (!v.ok) return stop('sign-in not accepted: ' + v.reason);
+      const sub = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).sub;
+      const subHash = await sha256Hex(String(sub));
+      if (!GRANTERS.includes(subHash)) return stop('C9: this Google account (' + subHash.slice(0, 8) + ') may not grant');
+      $('checks').textContent = $('checks').textContent.replace(/^WARN C9:.*$/m, 'PASS C9: a granter signed in (' + subHash.slice(0, 8) + ')');
+      await grantTwin(r, token, h);
+    } finally { token = null; }
+  } });
+  google.accounts.id.renderButton($('button'), { type: 'standard', text: 'signin_with' });
+}
+
+// PoC 5, twin: AssumeRoleWithWebIdentity with the request's role, session name, session policy and 900 s, answered by
+// the twin in this page; then one call the session policy allows and one it does not; then seal for the agent.
+async function grantTwin(r, token, h) {
+  const T = window.AwsTwin;
+  if (!T) return stop('the twin is not loaded');
+  const form = new URLSearchParams({ Action: 'AssumeRoleWithWebIdentity', Version: '2011-06-15', RoleArn: 'arn:aws:iam::' + T.account + ':role/' + r.aws.role,
+    RoleSessionName: r.aws.role_session_name, WebIdentityToken: token, DurationSeconds: String(r.aws.duration_seconds), Policy: JSON.stringify(r.aws.session_policy) });
+  const res = await T.handle('https://sts.amazonaws.com/', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: form.toString() });
+  const xml = new DOMParser().parseFromString(await res.text(), 'application/xml');
+  const tag = n => (xml.getElementsByTagName(n)[0] || {}).textContent;
+  if (!res.ok || !tag('AccessKeyId')) return stop('STS (twin) refused: ' + (tag('Message') || res.status));
+  let creds = { AccessKeyId: tag('AccessKeyId'), SecretAccessKey: tag('SecretAccessKey'), SessionToken: tag('SessionToken'), Expiration: tag('Expiration') };
+  const arn = tag('Arn');
+  const life = Math.round((Date.parse(creds.Expiration) - Date.now()) / 1000);
+  const lines = ['STS (twin): role ' + r.aws.role + ', identity ' + arn + ', expires in ' + life + ' s'];
+  const call = async (path, label) => {
+    const url = 'https://lambda.' + r.aws.region + '.amazonaws.com' + path;
+    const headers = await SigV4.sign({ method: 'GET', url, headers: {}, body: '' }, { accessKeyId: creds.AccessKeyId, secretAccessKey: creds.SecretAccessKey, sessionToken: creds.SessionToken }, r.aws.region, 'lambda');
+    const x = await T.handle(url, { method: 'GET', headers });
+    const body = await x.text(); let msg = ''; try { msg = JSON.parse(body).message || JSON.parse(body).Message || ''; } catch { /* xml or empty */ }
+    lines.push(label + ': HTTP ' + x.status + (x.ok ? ' (allowed)' : ' (refused: ' + msg.slice(0, 160) + ')'));
+  };
+  await call('/2015-03-31/functions/', 'lambda:ListFunctions, in the session policy');
+  await call('/2015-03-31/functions/demo-handler/configuration', 'lambda:GetFunctionConfiguration, allowed by the role but not by the session policy');
+  $('twin').textContent = lines.join('\n');
+  const env = await sealForAgent({ encryptPem: KEY.bundle.encrypt, toFingerprint: KEY.fingerprint, requestSha256: h, credentials: creds, assumedRoleArn: arn });
+  creds = null;
+  $('envelope').value = JSON.stringify(env);
+  $('handback').hidden = false;
+  $('out').textContent = 'Granted on the twin. Hand the sealed credentials back to the agent.';
 }
 main();
