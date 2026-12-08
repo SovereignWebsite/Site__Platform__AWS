@@ -51,10 +51,19 @@ function renderChecks(list) {
   const passed = list.filter(c => c.ok && c.level !== 'warn').length;
   if ($('proof')) $('proof').textContent = list.length ? passed + ' of 12 checks passed' + (list.some(c => !c.ok) ? ', one failed' : '') : '';
 }
+// Hover or focus on a part of the link lights the checks that rely on it (design.b's idea).
+const PART_CHECKS = { repo: ['C1', 'F'], commit: ['C1', 'C2'], path: ['F', 'C3', 'C5'], hash: ['C1', 'C9'] };
+function linkParts() {
+  const on = (part, yes) => { for (const el of document.querySelectorAll(`[data-part="${part}"]`)) el.classList.toggle('hl', yes);
+    for (const id of PART_CHECKS[part] || []) { const c = $('ck-' + id); if (c) c.classList.toggle('hl', yes); } };
+  for (const ev of ['mouseover', 'focusin']) document.addEventListener(ev, e => { const t = e.target.closest && e.target.closest('[data-part]'); if (t) on(t.dataset.part, true); });
+  for (const ev of ['mouseout', 'focusout']) document.addEventListener(ev, e => { const t = e.target.closest && e.target.closest('[data-part]'); if (t) on(t.dataset.part, false); });
+}
+linkParts();
 function renderUrl(repo, commit, path, h) {
   $('url').innerHTML = '<span class="k">' + esc(location.origin + location.pathname) + '#</span>' +
-    'repo=<span class="p-repo">' + esc(repo || '') + '</span>&amp;commit=<span class="p-commit">' + esc(commit || '') + '</span>' +
-    '&amp;path=<span class="p-path">' + esc(path || '') + '</span>&amp;h=<span class="p-hash">' + esc(h || '') + '</span>';
+    'repo=<span class="p-repo" data-part="repo">' + esc(repo || '') + '</span>&amp;commit=<span class="p-commit" data-part="commit">' + esc(commit || '') + '</span>' +
+    '&amp;path=<span class="p-path" data-part="path">' + esc(path || '') + '</span>&amp;h=<span class="p-hash" data-part="hash">' + esc(h || '') + '</span>';
 }
 const getJson = async u => { const r = await fetch(u); if (!r.ok) throw new Error(r.status); return r.json(); };
 
@@ -86,8 +95,16 @@ function example() {
   flow(6, 'done'); for (let i = 1; i <= 6; i++) $('f' + i).className = 'done';
   mountExplorer();
   const ex = (url, where, start, end, body, status = 200, sent = '') => ({ url, where, start, end, body, status, sent });
-  addExample([
+  addExample(([
     ex('https://raw.githubusercontent.com/ExampleOrg/Example__Agents/1111111111111111111111111111111111111111/site/factory/example/team/agent/requests/example.json', 'network', 400, 520, JSON.stringify({ schema: 'licence-to-execute/request/0.1', agent: req.agent, task: req.task, aws: { account_label: 'example', role: req.aws.role, region: 'eu-west-2', session_policy: { Version: '2012-10-17', Statement: [{ Effect: 'Allow', Action: ['lambda:ListFunctions'], Resource: '*' }] }, duration_seconds: 900, role_session_name: req.aws.role_session_name }, request_id: '1a2b3c4d0000example', note: 'Example, not a live grant' }, null, 2)),
+    ex('code:hash', 'code', 525, 526, JSON.stringify({ input: 'example.json, 1150 bytes, as fetched', sha256_computed: H, hash_in_your_link: H, they_match: true }, null, 2), 'ok'),
+    ex('code:checks', 'code', 680, 681, JSON.stringify({ results: ['PASS C1: request hash matches the link', 'PASS F: format licence-to-execute/request/0.1', 'PASS C2: request is live, under 15 minutes', 'PASS C3: licence issued to example.agent@team gen 1', 'PASS C4: ledger: issued, no halt', 'PASS C5: key sha256:example0key0 active', 'PASS C7: role and session policy within the read allowlist', 'PASS C8: duration 900 s'] }, null, 2), 'ok'),
+    ex('code:c6', 'code', 805, 806, JSON.stringify({ key_file: 'site/keys/example.agent.json', key_commit: '333333333333', signature_algorithm: 'SSH signature, ECDSA P-256 (Web Crypto)', signature_valid_and_chain_ok: true, result: 'key published by a commit signed with that key' }, null, 2), 'ok'),
+    ex('code:google-prompt', 'code', 820, 821, JSON.stringify({ nonce: H, auto_select: true, client_id: 'example.apps.googleusercontent.com' }, null, 2), 'ok'),
+    ex('code:verify-token', 'code', 2165, 2166, JSON.stringify({ signature_RS256_with_Google_key: true, issuer_is_Google: true, audience_is_this_app: true, not_expired: true, issued_under_10_minutes_ago: true, nonce_is_request_hash: true }, null, 2), 'ok'),
+    ex('code:c9', 'code', 2172, 2173, JSON.stringify({ account: 'sha256 example...', allowed: true, how: 'its hash is in the list of granters' }, null, 2), 'ok'),
+    ex('code:sigv4', 'code', 4345, 4346, JSON.stringify({ request: 'GET /2015-03-31/functions/', scope: '20261208/eu-west-2/lambda/aws4_request', signed_headers: 'host;x-amz-date;x-amz-security-token', algorithm: 'AWS4-HMAC-SHA256', signature: '[not shown]' }, null, 2), 'ok'),
+    ex('code:seal', 'code', 4495, 4496, JSON.stringify({ to_key: 'sha256:example0enc0', data_cipher: 'AES-256-GCM, fresh key and 12-byte IV', key_wrap: 'RSA-OAEP with SHA-256', inside: 'credentials, the expected identity and the request hash', credentials_forgotten_by_this_page: true }, null, 2), 'ok'),
     ex('https://raw.githubusercontent.com/ExampleOrg/Example__Licences/2222222222222222222222222222222222222222/site/factory/example/licences/example.agent/gen1/licence.json', 'network', 530, 640, JSON.stringify({ agent: req.agent, generation: 1, agent_key: { file: 'site/keys/example.agent.json', commit: '3333333' }, note: 'Example' }, null, 2)),
     ex('https://raw.githubusercontent.com/ExampleOrg/Example__Licences/dev/ledger.json', 'network', 530, 650, JSON.stringify({ licences: [{ agent: req.agent, status: 'issued' }], halt: null, note: 'Example' }, null, 2)),
     ex('https://raw.githubusercontent.com/ExampleOrg/Example__Agents/3333333333333333333333333333333333333333/site/keys/example.agent.json', 'network', 530, 660, JSON.stringify({ agent: req.agent, status: 'active', signing_fingerprint: 'sha256:example0key0', ssh: 'ecdsa-sha2-nistp256 AAAA...EXAMPLE', note: 'public keys only' }, null, 2)),
@@ -100,7 +117,7 @@ function example() {
     ex('https://lambda.eu-west-2.amazonaws.com/2015-03-31/functions/', 'twin', 4350, 4450, JSON.stringify({ Functions: [{ FunctionName: 'example-handler', Runtime: 'nodejs22.x' }] }, null, 2)),
     ex('https://lambda.eu-west-2.amazonaws.com/2015-03-31/functions/example-handler/configuration', 'twin', 4460, 4470, JSON.stringify({ Message: 'User: ' + arn + ' is not authorized to perform: lambda:GetFunctionConfiguration' }, null, 2), 403),
     ex('local:envelope', 'browser', 4500, 4501, $('envelope').value, 'ok'),
-  ]);
+  ]).sort((a, b) => a.start - b.start));
   selectFirst('sts');
 }
 
@@ -123,7 +140,10 @@ async function main() {
     ref = keyRef(req.key);
     [licence, ledger, key] = (await Promise.allSettled([getJson(req.licence), getJson(LEDGER_URL), getJson(req.key)])).map(r => r.status === 'fulfilled' ? r.value : null);
   }
+  const own = await sha256Hex(text);
+  note('code:hash', JSON.stringify({ input: path.split('/').pop() + ', ' + text.length + ' bytes, as fetched', sha256_computed: own, hash_in_your_link: h, they_match: own === h }, null, 2));
   const res = await checkRequest({ text, h, licence, ledger, key });
+  note('code:checks', JSON.stringify({ results: res.checks.filter(c => c.id !== 'C6').map(c => (c.ok ? 'PASS ' : 'FAIL ') + c.id + ': ' + c.message) }, null, 2));
   const checks = res.checks.filter(c => c.id !== 'C6');
   if (res.request) {
     checks.push(c5k(licence, key, res.request, { strict: true }));
@@ -136,6 +156,7 @@ async function main() {
       const gh = { commit: sha => api(apiUrl(ref.repo, sha)), file: (sha, p) => getJson(rawUrl(ref.repo, sha, p)).catch(() => null),
         lastCommit: async (p, sha) => { const l = await api(historyUrl(ref.repo, p, sha)); if (!Array.isArray(l)) return { _error: (l && l._error) || 'no history' }; return l[0] ? l[0].sha : null; } };
       try { c6 = await c6Check(res.request, key, gh); } catch { c6 = { id: 'C6', ok: false, level: 'fail', message: 'check threw' }; }
+      note('code:c6', JSON.stringify({ key_file: ref.path, key_commit: ref.sha.slice(0, 12), signature_algorithm: 'SSH signature, ECDSA P-256 (Web Crypto)', signature_valid_and_chain_ok: c6.ok, result: c6.message }, null, 2));
     }
     checks.push(c6);
     checks.push({ id: 'C9', ok: true, level: 'warn', message: 'checked at sign-in: only a granter\'s Google account may grant' });
@@ -164,6 +185,8 @@ async function main() {
     try {
       let jwks; try { jwks = await (await fetch(JWKS_URL)).json(); } catch { return stop("could not fetch Google's keys"); }
       const v = await verifyIdToken(token, { jwks, clientId: cfg.googleClientId, nonce: h });
+      note('code:verify-token', JSON.stringify(v.ok ? { signature_RS256_with_Google_key: true, issuer_is_Google: true, audience_is_this_app: true, not_expired: true, issued_under_10_minutes_ago: true, nonce_is_request_hash: true }
+        : { accepted: false, reason: v.reason }, null, 2));
       if (!v.ok) return stop('sign-in not accepted: ' + v.reason);
       const subHash = v.claims.sub_sha256;   // from the verified payload, never a second decode of the token
       note('google:id-token', JSON.stringify({ signature: 'RS256, verified with Google\'s key', iss: v.claims.iss, aud: v.claims.aud, sub: 'sha256 ' + subHash.slice(0, 8) + '... (your Google account, as a hash)', nonce: h + ' (= the request hash)', iat: v.claims.iat, exp: v.claims.exp }, null, 2));
@@ -171,11 +194,15 @@ async function main() {
       if (!GRANTERS.includes(subHash)) {
         renderChecks(checks.map(c => c.id === 'C9' ? { id: 'C9', ok: false, level: 'fail', message: 'this Google account (' + subHash.slice(0, 8) + ') may not grant' } : c));
         google.accounts.id.disableAutoSelect();
+        note('code:c9', JSON.stringify({ step: 'Is this Google account allowed to grant?', account: 'sha256 ' + subHash.slice(0, 8) + '...', allowed: false, granters: GRANTERS.length }, null, 2));
         $('out').className = 'stop'; flow(3, 'bad');
-        $('out').textContent = 'This Google account (' + subHash.slice(0, 8) + ') may not grant. Choose the granter\'s account:';
+        $('out').textContent = 'Google signed you in as an account that may not grant (' + subHash.slice(0, 8) + '). Choose the granter\'s account in Google\'s box, or press the button below and pick another account.';
+        // Ask Google again: with auto-select off, it shows the account chooser instead of picking the same account.
+        setTimeout(() => { try { google.accounts.id.prompt(); } catch { /* the button still works */ } }, 400);
         return;
       }
       renderChecks(checks.map(c => c.id === 'C9' ? { id: 'C9', ok: true, level: 'pass', message: 'a granter signed in (' + subHash.slice(0, 8) + ')' } : c));
+      note('code:c9', JSON.stringify({ account: 'sha256 ' + subHash.slice(0, 8) + '...', allowed: true, how: 'its hash is in the list of granters' }, null, 2));
       pending = token; token = null;
       $('out').className = ''; flow(3, 'active');
       $('out').textContent = 'Signed in as a granter (Google account ' + subHash.slice(0, 8) + '). Grant the agent this access?';
@@ -198,6 +225,7 @@ async function main() {
     await grantTwin(r, t, h);
   };
   google.accounts.id.renderButton($('button'), { type: 'standard', theme: 'outline', size: 'large', text: 'signin_with' });
+  note('code:google-prompt', JSON.stringify({ nonce: h, auto_select: true, client_id: cfg.googleClientId }, null, 2));
   google.accounts.id.prompt();
 }
 
@@ -223,6 +251,8 @@ async function grantTwin(r, token, h) {
   const call = async (path, label) => {
     const url = 'https://lambda.' + r.aws.region + '.amazonaws.com' + path;
     const headers = await SigV4.sign({ method: 'GET', url, headers: {}, body: '' }, { accessKeyId: creds.AccessKeyId, secretAccessKey: creds.SecretAccessKey, sessionToken: creds.SessionToken }, r.aws.region, 'lambda');
+    { const au = String(headers.authorization || headers.Authorization || '');
+      note('code:sigv4', JSON.stringify({ request: 'GET ' + url.replace(/^https:\/\/[^/]+/, ''), scope: (au.match(/Credential=[^/]+\/([^,]+)/) || [])[1] || '', signed_headers: (au.match(/SignedHeaders=([^,]+)/) || [])[1] || '', algorithm: 'AWS4-HMAC-SHA256', signature: '[not shown]' }, null, 2)); }
     const x = await T.handle(url, { method: 'GET', headers });
     const body = await x.text(); let msg = ''; try { msg = JSON.parse(body).message || JSON.parse(body).Message || ''; } catch { /* xml or empty */ }
     row(x.ok, String(x.status), label, x.ok ? 'allowed' : 'refused: ' + msg.slice(0, 160));
@@ -232,6 +262,7 @@ async function grantTwin(r, token, h) {
   $('twin').innerHTML = rows.join('');
   flow(5);
   const env = await sealForAgent({ encryptPem: KEY.bundle.encrypt, toFingerprint: KEY.fingerprint, requestSha256: h, credentials: creds, assumedRoleArn: arn });
+  note('code:seal', JSON.stringify({ to_key: KEY.fingerprint, data_cipher: 'AES-256-GCM, fresh key and 12-byte IV', key_wrap: 'RSA-OAEP with SHA-256', inside: 'credentials, the expected identity and the request hash', credentials_forgotten_by_this_page: true }, null, 2));
   creds = null;
   note('local:envelope', JSON.stringify(env, null, 2)); selectFirst('sts');
   $('envelope').value = JSON.stringify(env);

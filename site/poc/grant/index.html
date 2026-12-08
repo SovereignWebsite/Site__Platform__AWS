@@ -30,7 +30,7 @@
   --seal:#e0a84a;--seal-soft:#33280f;--c-repo:#7fc3a0;--c-commit:#b3a8f5;--c-path:#7cc4ea;--c-hash:#eba47c}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.55 system-ui,-apple-system,Segoe UI,sans-serif}
-main{max-width:84rem;margin:0 auto;padding:3rem 1.25rem 4rem}
+main{max-width:112rem;margin:0 auto;padding:3rem 1.25rem 4rem}
 a{color:var(--accent)}
 code,.mono{font-family:var(--mono);font-size:.82em}
 .eyebrow{font-size:.78rem;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);font-weight:700;margin:0}
@@ -116,7 +116,7 @@ textarea{width:100%;min-height:7rem;font:.8rem/1.4 var(--mono);padding:.6rem;bac
 .graph .n.sel rect{stroke-width:4}
 .graph .n text{font-size:13px;fill:var(--fg);font-weight:600}
 .graph .n.on{cursor:pointer}.graph .n:focus{outline:none}.graph .n:focus rect{stroke:var(--fg)}
-.xp-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:1rem;align-items:start}
+.xp-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:1rem;align-items:start}
 .xr{display:grid;grid-template-columns:minmax(0,1.6fr) 3.2rem 3.6rem 3.6rem minmax(0,1.2fr);gap:.5rem;align-items:center;width:100%;text-align:left;font:inherit;font-size:.85rem;font-weight:400;color:var(--fg);background:transparent;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:.4rem .3rem;margin:0;cursor:pointer}
 .xr:hover{background:var(--accent-soft)}.xr.sel{background:var(--accent-soft);box-shadow:inset 4px 0 0 var(--accent)}
 .xr .xn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -128,7 +128,7 @@ textarea{width:100%;min-height:7rem;font:.8rem/1.4 var(--mono);padding:.6rem;bac
 .xp-head{display:grid;grid-template-columns:minmax(0,1.6fr) 3.2rem 3.6rem 3.6rem minmax(0,1.2fr);gap:.5rem;font-size:.72rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);padding:0 .3rem .3rem;border-bottom:2px solid var(--line)}
 .legend{display:flex;flex-wrap:wrap;gap:1rem;font-size:.8rem;color:var(--muted);margin:.5rem 0}
 .legend i{display:inline-block;width:.9rem;height:.6rem;border-radius:3px;margin-right:.3rem;vertical-align:middle}
-#xp-detail{position:sticky;top:1rem;max-height:calc(100vh - 2rem);overflow:auto}
+#xp-detail{position:sticky;top:1rem;max-height:calc(100vh - 2rem);overflow:auto;padding:1.4rem 1.6rem}
 #xp-detail h3{margin:.1rem 0 .4rem;font-size:1.15rem}
 #xp-detail p{font-size:.92rem}
 #xp-detail pre{font:.76rem/1.45 var(--mono);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:.6rem .7rem;white-space:pre-wrap;overflow-wrap:anywhere;max-height:22rem;overflow:auto;margin:0 0 .8rem}
@@ -139,6 +139,29 @@ textarea{width:100%;min-height:7rem;font:.8rem/1.4 var(--mono);padding:.6rem;bac
 @media (max-width:60rem){.xp-grid{grid-template-columns:1fr}#xp-detail{position:static;max-height:none}}
 
 .example-banner{display:inline-block;font-weight:700;font-size:.9rem;padding:.3rem .8rem;border-radius:8px;background:var(--seal-soft);color:var(--seal);border:1px solid var(--seal);margin:0 0 1rem}
+/* Lanes: who acts at each step */
+.lane{display:inline-block;font-style:normal;font-size:.68rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;padding:.1rem .5rem;border-radius:999px;margin:0 0 .45rem;border:1px solid var(--line)}
+.lane-agent{background:var(--accent-soft);color:var(--accent)}.lane-you{background:var(--card);color:var(--fg)}.lane-google{color:var(--c-commit);border-color:var(--c-commit)}.lane-aws{background:var(--warn-soft);color:var(--warn);border-color:var(--warn)}
+/* Hover linking between the link's parts and the checks */
+[data-part]{cursor:help;border-radius:4px;transition:background .2s}
+[data-part].hl{background:var(--accent-soft);outline:2px solid var(--accent)}
+.check.hl{box-shadow:0 0 0 3px var(--accent);transform:translateY(-1px)}
+.check{transition:box-shadow .2s,transform .2s}
+/* Explorer: filters, groups, viewers */
+.filters{display:flex;flex-wrap:wrap;gap:.4rem;margin:.25rem 0 .75rem}
+.filters button{font-size:.82rem;font-weight:600;padding:.25rem .8rem;border-radius:999px;background:var(--card);color:var(--fg);border:1px solid var(--line)}
+.filters button[aria-pressed=true]{background:var(--accent);color:var(--bg);border-color:var(--accent)}
+.xr.xg{font-weight:600;color:var(--muted)}
+.xr.code .xb i{background:var(--fg)}
+.vk{display:grid;grid-template-columns:max-content 1fr;gap:.45rem 1rem;margin:0 0 1rem;font-size:.92rem}
+.vk dt{color:var(--muted);font-size:.85rem}.vk dd{margin:0;overflow-wrap:anywhere}
+.vk small{display:block;color:var(--muted);font-size:.78rem}
+.vt{border-collapse:collapse;width:100%;font-size:.85rem;margin:0 0 1rem}.vt th,.vt td{text-align:left;border-bottom:1px solid var(--line);padding:.3rem .4rem}
+.pill{display:inline-block;font-size:.78rem;font-weight:700;padding:.08rem .55rem;border-radius:999px}
+.pill.ok{background:var(--accent-soft);color:var(--accent)}.pill.no{background:var(--bad-soft);color:var(--bad)}
+.view{border-left:4px solid var(--accent);padding-left:.9rem;margin-bottom:1rem}
+#xp-detail details{margin-top:.5rem}#xp-detail summary{cursor:pointer;font-weight:600;color:var(--accent);margin-bottom:.5rem}
+
 .muted{color:var(--muted)}
 footer{margin-top:2.5rem;padding-top:1rem;border-top:1px solid var(--line);font-size:.85rem;color:var(--muted)}
 @media (max-width:60rem){.grid{grid-template-columns:1fr}.side{position:static}.flow{grid-template-columns:repeat(3,1fr);row-gap:1.25rem}.flow li:nth-child(4)::before{display:none}}
@@ -155,12 +178,12 @@ footer{margin-top:2.5rem;padding-top:1rem;border-top:1px solid var(--line);font-
 <div class="badges"><span class="badge twin">Twin mode: AWS is simulated inside this page; no real AWS address can be reached</span><span class="badge">Every check runs in your browser</span><span class="badge">No server, no stored secrets</span><a class="badge" href="?example">See a finished example</a></div>
 
 <ol class="flow" id="flow" aria-label="The six steps">
-<li id="f1"><div class="node" aria-hidden="true">📝</div><strong>Request</strong><span>The agent commits what it needs and sends you a link</span></li>
-<li id="f2"><div class="node" aria-hidden="true">🔎</div><strong>Checks</strong><span>Your browser verifies the request, licence and keys</span></li>
-<li id="f3"><div class="node" aria-hidden="true">👤</div><strong>You</strong><span>Google confirms it is you, a person allowed to grant</span></li>
-<li id="f4"><div class="node" aria-hidden="true">🔑</div><strong>AWS STS</strong><span>Issues 15-minute credentials, limited to the task</span></li>
-<li id="f5"><div class="node" aria-hidden="true">🔒</div><strong>Sealed</strong><span>Encrypted to the agent's own key, then forgotten here</span></li>
-<li id="f6"><div class="node" aria-hidden="true">🤖</div><strong>Agent runs</strong><span>Only the agent's container can open them</span></li>
+<li id="f1"><em class="lane lane-agent">Agent</em><div class="node" aria-hidden="true">📝</div><strong>Request</strong><span>The agent commits what it needs and sends you a link</span></li>
+<li id="f2"><em class="lane lane-you">Your browser</em><div class="node" aria-hidden="true">🔎</div><strong>Checks</strong><span>Your browser verifies the request, licence and keys</span></li>
+<li id="f3"><em class="lane lane-google">Google</em><div class="node" aria-hidden="true">👤</div><strong>You</strong><span>Google confirms it is you, a person allowed to grant</span></li>
+<li id="f4"><em class="lane lane-aws">AWS</em><div class="node" aria-hidden="true">🔑</div><strong>AWS STS</strong><span>Issues 15-minute credentials, limited to the task</span></li>
+<li id="f5"><em class="lane lane-you">Your browser</em><div class="node" aria-hidden="true">🔒</div><strong>Sealed</strong><span>Encrypted to the agent's own key, then forgotten here</span></li>
+<li id="f6"><em class="lane lane-agent">Agent</em><div class="node" aria-hidden="true">🤖</div><strong>Agent runs</strong><span>Only the agent's container can open them</span></li>
 </ol>
 
 <div class="grid">
@@ -207,10 +230,10 @@ footer{margin-top:2.5rem;padding-top:1rem;border-top:1px solid var(--line);font-
 <p class="eyebrow">What came in your link</p>
 <div class="url" id="url">No request in this link.</div>
 <ul class="parts">
-<li class="l-repo"><strong>Repository</strong> where the agent committed its request. Only allowed repositories are accepted.</li>
-<li class="l-commit"><strong>Commit</strong> pinned in full, so the request cannot change after the link was sent.</li>
-<li class="l-path"><strong>Path</strong> to the request file, inside that agent's own area.</li>
-<li class="l-hash"><strong>Hash</strong> of the request. It is also the sign-in nonce, so Google's answer is tied to this exact request.</li>
+<li class="l-repo" data-part="repo" tabindex="0"><strong>Repository</strong> where the agent committed its request. Only allowed repositories are accepted.</li>
+<li class="l-commit" data-part="commit" tabindex="0"><strong>Commit</strong> pinned in full, so the request cannot change after the link was sent.</li>
+<li class="l-path" data-part="path" tabindex="0"><strong>Path</strong> to the request file, inside that agent's own area.</li>
+<li class="l-hash" data-part="hash" tabindex="0"><strong>Hash</strong> of the request. It is also the sign-in nonce, so Google's answer is tied to this exact request.</li>
 </ul>
 </section>
 <section class="card">
@@ -240,7 +263,8 @@ footer{margin-top:2.5rem;padding-top:1rem;border-top:1px solid var(--line);font-
 <h2>Every request this page made, and how the data links up</h2>
 <p class="muted">Nothing here is hidden from you: this is everything your browser fetched or was sent, in order, with what each one is for. Click a box in the graph or a row in the list to see exactly what was sent and received, and follow the links in the data. Secrets (your Google ID token, AWS secret keys, session tokens and signatures) are never shown; your Google account appears only as a hash.</p>
 <div id="xp-graph"></div>
-<div class="legend"><span><i style="background:var(--muted)"></i>this page's own code</span><span><i style="background:var(--c-path)"></i>fetched over the network</span><span><i style="background:var(--c-commit)"></i>from Google at sign-in</span><span><i style="background:var(--warn)"></i>answered by the AWS twin in this page</span><span><i style="background:var(--accent)"></i>made in your browser</span><span id="xp-count"></span></div>
+<div class="filters" role="group" aria-label="Show"><button type="button" data-filter="all">Everything</button><button type="button" data-filter="network">Fetched</button><button type="button" data-filter="code">Code steps</button><button type="button" data-filter="google">Google</button><button type="button" data-filter="twin">AWS</button><button type="button" data-filter="page">Page files</button></div>
+<div class="legend"><span><i style="background:var(--muted)"></i>this page's own code</span><span><i style="background:var(--c-path)"></i>fetched over the network</span><span><i style="background:var(--c-commit)"></i>from Google at sign-in</span><span><i style="background:var(--warn)"></i>answered by the AWS twin in this page</span><span><i style="background:var(--accent)"></i>made in your browser</span><span><i style="background:var(--fg)"></i>code steps</span><span id="xp-count"></span></div>
 <div class="xp-grid">
 <div><div class="xp-head"><span>What</span><span>Status</span><span>Where</span><span>Time</span><span>Waterfall</span></div><div id="xp-list"></div></div>
 <div id="xp-detail" class="card"><p class="muted">Select a request to see what it is.</p></div>
