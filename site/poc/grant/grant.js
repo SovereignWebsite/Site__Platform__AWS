@@ -16,6 +16,7 @@ const cfg = window.SITE_CONFIG || {};
 const REPOS = ['SovereignWebsite/Site__Agent__AWS'];
 const PATH_RE = /^site\/factory\/[\w-]+\/[\w-]+\/[\w-]+\/requests\/[\w.-]+\.json$/;
 let KEY = null;
+let REAL = null;   // PoC 6: { id, label } of a real account from this device, or null for the twin
 // The six steps along the top: done, active or stopped.
 let STEP = 1;
 const flow = (n, state = 'active') => { STEP = n; for (let i = 1; i <= 6; i++) { const li = $('f' + i); if (!li) continue;
@@ -150,7 +151,15 @@ async function main() {
   const checks = res.checks.filter(c => c.id !== 'C6');
   if (res.request) {
     checks.push(c5k(licence, key, res.request, { strict: true }));
-    checks.push(c7a(res.request));
+    // C7a: 'twin' is known to this page; any other label must be an account saved on this device by its owner (the
+    // main page's sealed 'accounts' list). The account number comes from here, never from the request (R2).
+    if (res.request.aws.account_label === 'twin') checks.push(c7a(res.request));
+    else {
+      let list = null; try { list = window.SealedStore && SealedStore.available() ? await SealedStore.open('accounts') : null; } catch { list = null; }
+      const hit = (list || []).find(a => a && a.label === res.request.aws.account_label && /^\d{12}$/.test(String(a.id)));
+      if (hit) { REAL = { id: String(hit.id), label: hit.label }; checks.push({ id: 'C7a', ok: true, level: 'pass', message: 'account "' + hit.label + '" is saved on this device (real AWS)' }); }
+      else checks.push({ id: 'C7a', ok: false, level: 'fail', message: 'no account labelled "' + res.request.aws.account_label + '" is saved on this device: add it on the main page first' });
+    }
     let c6 = { id: 'C6', ok: false, level: 'fail', message: 'key address is not pinned' };
     if (ref) {
       const api = async url => { const r = await fetch(url);
@@ -175,6 +184,7 @@ async function main() {
   $('source').href = 'https://github.com/' + repo + '/blob/' + commit + '/' + path; $('source').textContent = repo + ' @ ' + commit.slice(0, 7);
   $('request').hidden = false;
   KEY = key;
+  if (REAL) { const b = document.querySelector('.badge.twin'); if (b) { b.textContent = 'Real AWS: account "' + REAL.label + '" from this device; the page may reach only AWS STS'; b.classList.add('real'); } }
   flow(3);
   $('out').textContent = 'Every check passed. Signing you in with Google…';
   // Google's script is loaded only now, when sign-in is needed (design.b round 1); the example view never loads it.
@@ -231,7 +241,7 @@ async function main() {
     if (!pending) return;
     const t = pending; pending = null; clearTimeout(dropTimer);
     $('grant').hidden = true; $('summary').hidden = true; flow(4);
-    await grantTwin(r, t, h);
+    await (REAL ? grantReal(r, t, h) : grantTwin(r, t, h));
   };
   google.accounts.id.renderButton($('button'), { type: 'standard', theme: 'outline', size: 'large', text: 'signin_with' });
   note('code:google-prompt', JSON.stringify({ nonce: h, auto_select: true, client_id: cfg.googleClientId }, null, 2));
@@ -240,6 +250,40 @@ async function main() {
 
 // PoC 5, twin: AssumeRoleWithWebIdentity with the request's role, session name, session policy and 900 s, answered by
 // the twin in this page; then one call the session policy allows and one it does not; then seal for the agent.
+// PoC 6, real AWS: the same exchange against sts.amazonaws.com (the only AWS address this page may reach; R1). The
+// role ARN's account is the one saved on this device (R2). No other AWS call is made here: the agent makes its own,
+// with the sealed credentials, after checking their identity with STS from its container.
+async function grantReal(r, token, h) {
+  const roleArn = 'arn:aws:iam::' + REAL.id + ':role/' + r.aws.role;
+  const form = new URLSearchParams({ Action: 'AssumeRoleWithWebIdentity', Version: '2011-06-15', RoleArn: roleArn,
+    RoleSessionName: r.aws.role_session_name, WebIdentityToken: token, DurationSeconds: String(r.aws.duration_seconds), Policy: JSON.stringify(r.aws.session_policy) });
+  token = null;
+  let res, text;
+  try { res = await fetch('https://sts.amazonaws.com/', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: form.toString() }); text = await res.text(); }
+  catch (e) { return stop('could not reach AWS STS (' + (e && e.message) + ')'); }
+  const xml = new DOMParser().parseFromString(text, 'application/xml');
+  const tag = n => (xml.getElementsByTagName(n)[0] || {}).textContent;
+  if (!res.ok || !tag('AccessKeyId')) return stop('AWS STS refused: ' + (tag('Code') ? tag('Code') + ': ' : '') + (tag('Message') || res.status));
+  let creds = { AccessKeyId: tag('AccessKeyId'), SecretAccessKey: tag('SecretAccessKey'), SessionToken: tag('SessionToken'), Expiration: tag('Expiration') };
+  const arn = tag('Arn'), life = Math.round((Date.parse(creds.Expiration) - Date.now()) / 1000);
+  const end = new Date(Date.parse(creds.Expiration)).toISOString().slice(11, 16);
+  $('twin').innerHTML = `<div class="res ok"><span class="code">STS</span><div>Credentials issued by AWS for ${life} seconds<span class="tag real">real AWS</span><small>${esc(arn)}. Only lambda:ListFunctions, whatever the role allows. The agent makes the call itself.</small></div></div>`;
+  flow(5);
+  const env = await sealForAgent({ encryptPem: KEY.bundle.encrypt, toFingerprint: KEY.fingerprint, requestSha256: h, credentials: creds, assumedRoleArn: arn });
+  note('code:seal', JSON.stringify({ to_key: KEY.fingerprint, data_cipher: 'AES-256-GCM, fresh key and 12-byte IV', key_wrap: 'RSA-OAEP with SHA-256', inside: 'credentials, the expected identity and the request hash', credentials_forgotten_by_this_page: true }, null, 2));
+  creds = null;
+  note('local:envelope', JSON.stringify(env, null, 2)); selectFirst('sts');
+  $('envelope').value = JSON.stringify(env);
+  $('handback').hidden = false;
+  KEY = null;
+  const clear = () => { $('envelope').value = ''; $('handback').hidden = true; $('out').textContent = 'Handed back; the page has cleared the sealed credentials.'; flow(7); };
+  $('copy').onclick = async () => { try { await navigator.clipboard.writeText($('envelope').value); clear(); } catch { $('out').textContent = 'Could not copy: select the text and copy it by hand.'; } };
+  setTimeout(clear, Math.max(0, life) * 1000);
+  $('out').textContent = 'Granted on your AWS account. Hand the sealed credentials back to the agent.';
+  if ($('proof')) $('proof').textContent = '12 of 12 checks passed · a granter signed in · real AWS credentials sealed to the agent\'s key · they end at ' + end + ' UTC';
+  flow(6);
+}
+
 async function grantTwin(r, token, h) {
   const T = window.AwsTwin;
   if (!T) return stop('the twin is not loaded');
