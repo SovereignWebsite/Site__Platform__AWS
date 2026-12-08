@@ -1,0 +1,206 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  SovereignWebsite AWS platform v2.3b, bootstrap (the last console log-in). Two roles that
+  the account owner's own Google sign-in, in their browser on aws.platform.sovereignweb.site, may
+  assume through STS AssumeRoleWithWebIdentity for at most one hour. No IAM user, no
+  access key, nothing stored. Written by aws.c@SovereignWebsite.dinis, 22 Nov 2026; the site fills in both parameters.
+  v2.3 (8 Dec 2026, cl-2.aws.dev, at Dinis's word): a third role, sws-aws-platform-read-lambda, that the owner
+  grants to a licensed agent for 15 minutes from the Licence to Execute grant page; list Lambda functions only.
+  Applied in two steps (cl-2.aws.iam gen 2, IAM propagation): v2.3a gives the change role its one new right, v2.3b adds the role.
+
+Parameters:
+  GoogleClientId:
+    Type: String
+    Description: The OAuth client ID (Web) of the AWS platform site, ending .apps.googleusercontent.com
+    AllowedPattern: "^[0-9A-Za-z-]+\\.apps\\.googleusercontent\\.com$"
+  GoogleSub:
+    Type: String
+    Description: The owner's Google account subject (the numeric "sub" the site shows after sign-in; not a secret)
+    AllowedPattern: "^[0-9]{5,40}$"
+
+Resources:
+  PlatformRead:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: sws-aws-platform-read
+      Description: Read-only view of this account from the AWS platform site, the owner's Google sign-in only
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Federated: accounts.google.com }
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                accounts.google.com:aud: !Ref GoogleClientId
+                accounts.google.com:sub: !Ref GoogleSub
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/job-function/ViewOnlyAccess
+        - arn:aws:iam::aws:policy/SecurityAudit
+      Policies:
+        - PolicyName: costs-read
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: BudgetsAndCostExplorerRead
+                Effect: Allow
+                Action: [budgets:ViewBudget, budgets:DescribeBudgetAction, budgets:DescribeBudgetActionsForAccount, ce:GetCostAndUsage, ce:GetCostForecast, ce:GetDimensionValues]
+                Resource: "*"
+        # v2, 23 Nov 2026: the S3 browser. Dinis: the read role should "also open file[s]".
+        - PolicyName: s3-browse
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: S3ListAndOpen
+                Effect: Allow
+                Action: ["s3:Get*", "s3:List*"]
+                Resource: "*"
+              - Sid: CloudControlListBuckets
+                Effect: Allow
+                Action: [cloudformation:ListResources, cloudformation:GetResource]
+                Resource: "*"
+
+  PlatformChange:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: sws-aws-platform-change
+      Description: The changes the owner approves on the AWS platform site; grows only by a reviewed change to this template
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Federated: accounts.google.com }
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                accounts.google.com:aud: !Ref GoogleClientId
+                accounts.google.com:sub: !Ref GoogleSub
+      Policies:
+        - PolicyName: dns-role-trust-only
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: TheDnsRoleTrustPolicy
+                Effect: Allow
+                Action: [iam:GetRole, iam:UpdateAssumeRolePolicy]
+                Resource: !Sub arn:aws:iam::${AWS::AccountId}:role/sovereignwebsite-factory-dns
+        # v2, 23 Nov 2026: let a bucket answer this site (a CORS rule, added through Cloud Control).
+        - PolicyName: s3-cors
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: BucketCorsThroughCloudControl
+                Effect: Allow
+                Action: ["s3:Get*", "s3:List*", s3:PutBucketCORS, cloudformation:GetResource, cloudformation:ListResources, cloudformation:UpdateResource, cloudformation:GetResourceRequestStatus]
+                Resource: "*"
+        # v2.2, 28 Nov 2026: DNS from the site (Dinis: create a hosted zone; view a zone's records; add, change and
+        # delete NS, A, CNAME and TXT records). Each change is a plan the owner approves on the site. Public zones only
+        # (no VPC actions); no zone deletion; record changes limited to those four types and CREATE, UPSERT, DELETE.
+        - PolicyName: dns-zones
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: CreatePublicHostedZones
+                Effect: Allow
+                Action: route53:CreateHostedZone
+                Resource: "*"
+              - Sid: RecordsOfFourTypes
+                Effect: Allow
+                Action: route53:ChangeResourceRecordSets
+                Resource: arn:aws:route53:::hostedzone/*
+                Condition:
+                  ForAllValues:StringEquals:
+                    route53:ChangeResourceRecordSetsRecordTypes: [NS, A, CNAME, TXT]
+                    route53:ChangeResourceRecordSetsActions: [CREATE, UPSERT, DELETE]
+              - Sid: ReadBackWhatChanged
+                Effect: Allow
+                Action: [route53:GetChange, route53:GetHostedZone, route53:ListHostedZones, route53:ListResourceRecordSets]
+                Resource: "*"
+        # v2, 23 Nov 2026: this stack updates itself from the site, as a plan the owner approves, so no more
+        # console visits. Dinis: "for now [allow] a lot of updates on [the] CloudFormation stack. We'll tighten
+        # that a bit later." Broad on purpose: any IAM action on roles named sws-aws-platform-*.
+        - PolicyName: self-update
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: ThisStackOnly
+                Effect: Allow
+                Action: [cloudformation:DescribeStacks, cloudformation:DescribeStackEvents, cloudformation:GetTemplate, cloudformation:GetTemplateSummary, cloudformation:CreateChangeSet, cloudformation:DescribeChangeSet, cloudformation:ExecuteChangeSet, cloudformation:DeleteChangeSet]
+                Resource: !Sub arn:aws:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/sws-aws-platform/*
+              - Sid: ValidateTemplates
+                Effect: Allow
+                Action: cloudformation:ValidateTemplate
+                Resource: "*"
+              # v2.1, 23 Nov 2026: security.aws.c's R-001 (Critical): iam:* let this role make itself account admin
+              # directly. Now: only the actions CloudFormation needs to update these two roles, only when the call
+              # comes through CloudFormation (a change set the owner approved), no CreateRole, DeleteRole or
+              # PassRole, and only AWS's ViewOnlyAccess and SecurityAudit policies may be attached.
+              - Sid: ThePlatformRolesThroughCloudFormationOnly
+                Effect: Allow
+                Action: [iam:GetRole, iam:GetRolePolicy, iam:ListRolePolicies, iam:ListAttachedRolePolicies, iam:ListRoleTags,
+                  iam:UpdateRole, iam:UpdateRoleDescription, iam:PutRolePolicy, iam:DeleteRolePolicy, iam:DetachRolePolicy,
+                  iam:UpdateAssumeRolePolicy, iam:TagRole, iam:UntagRole]
+                Resource: !Sub arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-*
+                Condition:
+                  ForAnyValue:StringEquals:
+                    aws:CalledVia: cloudformation.amazonaws.com
+              # v2.3, 8 Dec 2026: CloudFormation may create (and on rollback or removal delete) exactly one more role,
+              # the Licence to Execute read role, and nothing else; no PassRole; only through a change set.
+              - Sid: TheLicenceToExecuteReadRoleThroughCloudFormationOnly
+                Effect: Allow
+                Action: [iam:CreateRole, iam:DeleteRole]
+                Resource: !Sub arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-read-lambda
+                Condition:
+                  ForAnyValue:StringEquals:
+                    aws:CalledVia: cloudformation.amazonaws.com
+              - Sid: AttachOnlyTheseManagedPolicies
+                Effect: Allow
+                Action: iam:AttachRolePolicy
+                Resource: !Sub arn:aws:iam::${AWS::AccountId}:role/sws-aws-platform-*
+                Condition:
+                  ForAnyValue:StringEquals:
+                    aws:CalledVia: cloudformation.amazonaws.com
+                  ArnEquals:
+                    iam:PolicyARN: [arn:aws:iam::aws:policy/job-function/ViewOnlyAccess, arn:aws:iam::aws:policy/SecurityAudit]
+
+  # v2.3, 8 Dec 2026: the Licence to Execute read role (proofs of concept 6 and 7). Dinis Cruz, in cl-2.aws.dev's
+  # session: "allow me to create that role from my main account ... where we use that web-based CloudFormation".
+  # Same trust as the two roles above (this site's Google client and the owner's Google account, nothing else).
+  # Each grant narrows it further with a session policy and lasts 900 seconds; the agent never holds a key.
+  PlatformReadLambda:
+    Type: AWS::IAM::Role
+    DependsOn: PlatformChange
+    Properties:
+      RoleName: sws-aws-platform-read-lambda
+      Description: Licence to Execute, the owner grants an agent 15 minutes of Lambda listing from the AWS platform site
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Federated: accounts.google.com }
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                accounts.google.com:aud: !Ref GoogleClientId
+                accounts.google.com:sub: !Ref GoogleSub
+      Policies:
+        - PolicyName: lambda-list-read
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              # cl-2.aws.iam gen 2: list only. GetFunctionConfiguration is left out (it returns a function's
+              # environment variables). Note ListFunctions' response also carries each function's Environment
+              # (Lambda API reference, ListFunctions response schema): the owner confirms before a grant that no
+              # function in the account keeps secrets in environment variables. ListFunctions has no resource type.
+              - Sid: ListFunctionsOnly
+                Effect: Allow
+                Action: lambda:ListFunctions
+                Resource: "*"
+
+Outputs:
+  ReadRoleArn: { Value: !GetAtt PlatformRead.Arn }
+  ChangeRoleArn: { Value: !GetAtt PlatformChange.Arn }
+  ReadLambdaRoleArn: { Value: !GetAtt PlatformReadLambda.Arn }
