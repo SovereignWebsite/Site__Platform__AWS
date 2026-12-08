@@ -65,23 +65,31 @@ const SECRET_KEYS = /^(SecretAccessKey|SessionToken|WebIdentityToken|SubjectFrom
 const HIDE = 'SecretAccessKey|SessionToken|AccessKeyId|SubjectFromWebIdentityToken|WebIdentityToken';
 export function redactText(t) {
   return String(t)
-    .replace(new RegExp(`<(${HIDE})>[^<]*</`, 'g'), (m, k) => `<${k}>[${k}: not shown]</`)
-    .replace(new RegExp(`("(?:${HIDE})"\\s*:\\s*")[^"]*"`, 'g'), '$1[not shown]"')
-    .replace(/eyJ[\w-]{5,}(?:\s*\.\s*[\w-]{5,}){1,2}/g, '[Google ID token: not shown]')
+    // X2: opening tags may carry attributes (xmlns and the like); X1: any letter case.
+    .replace(new RegExp(`(<(${HIDE})\\b[^>]*>)[^<]*(</)`, 'gi'), (m, open, k, close) => `${open}[${k}: not shown]${close}`)
+    .replace(new RegExp(`("(?:${HIDE})"\\s*:\\s*")[^"]*"`, 'gi'), '$1[not shown]"')
+    .replace(new RegExp(`((?:${HIDE})=)[^&\\s"]+`, 'gi'), '$1[not shown]')
+    // ID tokens, whole or split across lines, with plain or URL-encoded dots; then any lone part.
+    .replace(/eyJ[\w-]{5,}(?:\s*(?:\.|%2E)\s*[\w-]{5,}){1,2}/gi, '[Google ID token: not shown]')
     .replace(/eyJ[\w-]{20,}/g, '[token part: not shown]')
-    .replace(/\b(?:AKIA|ASIA)[A-Z0-9]{12,}\b/g, '[access key id: not shown]');
+    .replace(/\b(?:AKIA|ASIA)[A-Z0-9]{12,}\b/g, '[access key id: not shown]')
+    // Fallback: any long unbroken encoded run (the shape of a session token) is hidden.
+    .replace(/[A-Za-z0-9+/=_-]{200,}/g, '[long encoded value: not shown]');
 }
 export function redactForm(body) {
   try { const f = new URLSearchParams(body); const o = {}; for (const [k, v] of f) o[k] = SECRET_KEYS.test(k) ? `[${k}: not shown]` : (k === 'Policy' ? JSON.parse(v) : v); return o; }
   catch { return redactText(body); }
 }
 export function redactHeaders(h) {
-  const o = {}; for (const [k, v] of Object.entries(h || {})) o[k] = SECRET_KEYS.test(k) ? (k.toLowerCase() === 'authorization' ? String(v).replace(/Credential=[^/]+/, 'Credential=[access key id: not shown]').replace(/Signature=\w+/, 'Signature=[not shown]') : '[not shown]') : v;
+  // X3: plain objects, arrays of pairs and Headers objects are all normalised first.
+  const pairs = Array.isArray(h) ? h : (typeof Headers !== 'undefined' && h instanceof Headers) ? [...h] : Object.entries(h || {});
+  const o = {};
+  for (const [k, v] of pairs) o[k] = SECRET_KEYS.test(k) ? (k.toLowerCase() === 'authorization' ? String(v).replace(/Credential=[^/]+/, 'Credential=[access key id: not shown]').replace(/Signature=\w+/, 'Signature=[not shown]') : '[not shown]') : redactText(v);
   return o;
 }
 const pretty = t => { try { return JSON.stringify(JSON.parse(t), null, 2); } catch { return t; } };
 
-function add(e) { e.id = entries.length; e.kind = kindOf(e.url); entries.push(e); onChange(); return e; }
+function add(e) { e.id = entries.length; e.kind = kindOf(e.url); e.url = redactText(e.url); entries.push(e); onChange(); return e; }   // X4: the address too
 
 // Every fetch the page makes passes through here.
 const realFetch = typeof window !== 'undefined' ? window.fetch.bind(window) : null;
@@ -93,7 +101,7 @@ if (realFetch) window.fetch = async (input, init = {}) => {
     const text = await r.clone().text().catch(() => '');
     Object.assign(e, { end: performance.now() - T0, status: r.status, size: text.length, body: redactText(pretty(text)).slice(0, 40000) }); onChange();
     return r;
-  } catch (err) { Object.assign(e, { end: performance.now() - T0, status: 'error', body: String(err && err.message) }); onChange(); throw err; }
+  } catch (err) { Object.assign(e, { end: performance.now() - T0, status: 'error', body: redactText(String(err && err.message)) }); onChange(); throw err; }
 };
 
 // The twin answers AWS calls inside the page; record them the same way, marked as twin.

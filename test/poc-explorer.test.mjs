@@ -36,3 +36,22 @@ test('the STS request form and SigV4 headers', () => {
   const h = JSON.stringify(redactHeaders({ authorization: `AWS4-HMAC-SHA256 Credential=${AKID}/20261208/eu-west-2/lambda/aws4_request, SignedHeaders=host, Signature=${'a'.repeat(64)}`, 'x-amz-security-token': STOKEN, host: 'lambda' }));
   none(h, 'headers'); assert.ok(!h.includes('a'.repeat(64)), 'signature shown'); assert.match(h, /lambda/);
 });
+
+// cl-2.security gen 6 probes (Site__Agent__Security 0559361): X1 to X4 and the guidance.
+test('X1: any letter case in JSON field names', () => {
+  none(redactText(JSON.stringify({ sessionToken: STOKEN, secretAccessKey: SECRET, accessKeyId: AKID, subjectfromwebidentitytoken: SUB })), 'camelCase JSON');
+});
+test('X2: XML tags with attributes', () => {
+  none(redactText(`<SessionToken xmlns="x">${STOKEN}</SessionToken><SecretAccessKey a='1'>${SECRET}</SecretAccessKey><SubjectFromWebIdentityToken xmlns="y">${SUB}</SubjectFromWebIdentityToken>`), 'XML with attributes');
+});
+test('X3: headers as an object, an array of pairs and a Headers object', () => {
+  const auth = `AWS4-HMAC-SHA256 Credential=${AKID}/20261208/eu-west-2/lambda/aws4_request, SignedHeaders=host, Signature=${'b'.repeat(64)}`;
+  for (const h of [{ Authorization: auth, 'X-Amz-Security-Token': STOKEN }, [['authorization', auth], ['x-amz-security-token', STOKEN]], new Headers({ authorization: auth, 'x-amz-security-token': STOKEN })]) {
+    const out = JSON.stringify(redactHeaders(h)); none(out, 'headers'); assert.ok(!out.includes('b'.repeat(64)), 'signature shown');
+  }
+});
+test('X4 and guidance: query strings, URL-encoded dots, long encoded runs', () => {
+  none(redactText('https://sts.amazonaws.com/?Action=AssumeRoleWithWebIdentity&WebIdentityToken=' + JWT + '&x=1'), 'query string');
+  none(redactText('https://example/?token=' + JWT.replace(/\./g, '%2E')), 'encoded dots');
+  none(redactText('error: ' + STOKEN), 'bare session token');
+});
