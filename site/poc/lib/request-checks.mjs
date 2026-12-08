@@ -65,7 +65,9 @@ export function checkFormat(text) {
   // No @ either, so an email can never reach CloudTrail (security guidance).
   if (typeof req.aws.role_session_name !== 'string' || !/^[\w+=,.-]{2,64}$/.test(req.aws.role_session_name)) return [result('F', false, 'role_session_name does not match [\\w+=,.-]{2,64}'), null];
   // CloudTrail shows the session name: it must be the agent's own (iam review, point 2).
-  if (req.aws.role_session_name !== String(req.agent).split('@')[0]) return [result('F', false, 'role_session_name is not the agent name before the @'), null];
+  // Unique per grant, so one grant can be revoked alone (a deny on aws:userid = role-id:session name): the agent name
+  // before the @, a dot, and the first 8 hex of request_id (Dinis Cruz, 8 Dec 2026: "yes, use unique session names per grant").
+  if (req.aws.role_session_name !== String(req.agent).split('@')[0] + '.' + req.request_id.slice(0, 8)) return [result('F', false, 'role_session_name is not the agent name and the first 8 hex of request_id'), null];
   return [result('F', true, 'format ' + SCHEMA), req];
 }
 
