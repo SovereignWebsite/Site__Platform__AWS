@@ -94,7 +94,7 @@ function example() {
   $('envelope').value = '{"schema":"licence-to-execute/grant/0.1","example":"not a real envelope","alg":"sgit-v2: RSA-OAEP-256 + A256GCM","payload":"EXAMPLE...EXAMPLE"}';
   $('handback').hidden = false; $('copy').disabled = true;
   $('out').textContent = 'Example: granted. In a live grant you would now hand the sealed credentials back to the agent.';
-  $('proof').textContent = 'Example · 12 of 12 checks passed · a granter signed in · credentials sealed to the agent\'s key · they end after 15 minutes';
+  $('proof').textContent = 'Example · 12 of 12 checks passed · a granter signed in · sealed to the agent\'s key · ends in 15 minutes';
   flow(6, 'done'); for (let i = 1; i <= 6; i++) $('f' + i).className = 'done';
   mountExplorer();
   const ex = (url, where, start, end, body, status = 200, sent = '') => ({ url, where, start, end, body, status, sent });
