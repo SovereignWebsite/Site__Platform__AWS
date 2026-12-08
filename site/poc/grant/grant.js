@@ -2,7 +2,7 @@
 // An agent commits an AWS request (6.2) and sends a link; this page fetches it at that commit and runs every
 // check before anything is asked of Google or AWS: C1 (hash), the format, C2 to C8 (PoC 0), C5k (key named by the
 // licence), and C6 for real (the key's own commit chain). Twin mode: no sign-in and no AWS call yet (PoC 5).
-import { mount as mountExplorer, wrapTwin, note, selectFirst } from './explorer.mjs';   // first: it records every request
+import { mount as mountExplorer, wrapTwin, note, selectFirst, addExample } from './explorer.mjs';   // first: it records every request
 import { checkRequest, c3, c5k, c7a, LEDGER_URL, pinnedUrl, LICENCE_REPOS, KEY_REPOS } from '../lib/request-checks.mjs';
 import { c6Check, keyRef, apiUrl, rawUrl, historyUrl } from '../lib/c6.mjs';
 import { sealForAgent } from '../lib/envelope.mjs';   // PoC 4
@@ -58,7 +58,54 @@ function renderUrl(repo, commit, path, h) {
 }
 const getJson = async u => { const r = await fetch(u); if (!r.ok) throw new Error(r.status); return r.json(); };
 
+// The example view (/poc/grant/?example, design.b's ask): every step passed with clearly fake values, for design
+// checks and screenshots. It makes no request, asks Google nothing and touches no AWS, real or twin.
+function example() {
+  document.title = 'Example, not a live grant: ' + document.title;
+  $('exampleBanner').hidden = false;
+  const req = { agent: 'example.agent@team', task: 'Example: list the Lambda functions in eu-west-2, names and runtimes only',
+    aws: { role: 'example-read-lambda', region: 'eu-west-2', account_label: 'example', duration_seconds: 900, role_session_name: 'example.agent.1a2b3c4d', session_policy: { Statement: [{ Action: ['lambda:ListFunctions'] }] } } };
+  const H = '0000example0000example0000example0000example0000example00000000';
+  renderUrl('ExampleOrg/Example__Agents', '1111111111111111111111111111111111111111', 'site/factory/example/team/agent/requests/example.json', H);
+  const msg = { C1: 'request hash matches the link', F: 'format licence-to-execute/request/0.1', C2: 'request is live, under 15 minutes', C3: 'licence issued to example.agent@team gen 1',
+    C4: 'ledger: issued, no halt', C5: 'key sha256:example0key0 active', C5k: 'key is the one the licence names (same file, same commit)', C6: 'key published by a commit signed with that key',
+    C7: 'role and session policy within the read allowlist', C7a: 'account "example" is one this page knows', C8: 'duration 900 s', C9: 'a granter signed in (example)' };
+  renderChecks(Object.entries(msg).map(([id, m]) => ({ id, ok: true, level: 'pass', message: m })));
+  $('agent').textContent = req.agent; $('task').textContent = req.task; $('role').textContent = req.aws.role; $('sname').textContent = req.aws.role_session_name;
+  $('actions').innerHTML = '<span class="chip">lambda:ListFunctions</span>'; $('account').textContent = '"example", eu-west-2'; $('duration').textContent = '900 seconds (15 minutes)';
+  $('source').textContent = 'ExampleOrg/Example__Agents @ 1111111'; $('source').removeAttribute('href');
+  $('request').hidden = false;
+  const arn = 'arn:aws:sts::000000000000:assumed-role/example-read-lambda/example.agent.1a2b3c4d';
+  $('twin').innerHTML = [[true, 'STS', 'Credentials issued for 900 seconds', arn + ' (example)'], [true, '200', 'lambda:ListFunctions: in the session policy, so allowed', 'allowed'],
+    [false, '403', 'lambda:GetFunctionConfiguration: the role allows it, the session policy does not', 'refused: not authorized to perform: lambda:GetFunctionConfiguration']]
+    .map(([ok, c, t, d]) => `<div class="res ${ok ? 'ok' : 'no'}"><span class="code">${c}</span><div>${esc(t)}<small>${esc(d)}</small></div></div>`).join('');
+  $('envelope').value = '{"schema":"licence-to-execute/grant/0.1","example":"not a real envelope","alg":"sgit-v2: RSA-OAEP-256 + A256GCM","payload":"EXAMPLE...EXAMPLE"}';
+  $('handback').hidden = false; $('copy').disabled = true;
+  $('out').textContent = 'Example: granted. In a live grant you would now hand the sealed credentials back to the agent.';
+  $('proof').textContent = 'Example · 12 of 12 checks passed · a granter signed in · credentials sealed to the agent\'s key · they end after 15 minutes';
+  flow(6, 'done'); for (let i = 1; i <= 6; i++) $('f' + i).className = 'done';
+  mountExplorer();
+  const ex = (url, where, start, end, body, status = 200, sent = '') => ({ url, where, start, end, body, status, sent });
+  addExample([
+    ex('https://raw.githubusercontent.com/ExampleOrg/Example__Agents/1111111111111111111111111111111111111111/site/factory/example/team/agent/requests/example.json', 'network', 400, 520, JSON.stringify({ schema: 'licence-to-execute/request/0.1', agent: req.agent, task: req.task, aws: { account_label: 'example', role: req.aws.role, region: 'eu-west-2', session_policy: { Version: '2012-10-17', Statement: [{ Effect: 'Allow', Action: ['lambda:ListFunctions'], Resource: '*' }] }, duration_seconds: 900, role_session_name: req.aws.role_session_name }, request_id: '1a2b3c4d0000example', note: 'Example, not a live grant' }, null, 2)),
+    ex('https://raw.githubusercontent.com/ExampleOrg/Example__Licences/2222222222222222222222222222222222222222/site/factory/example/licences/example.agent/gen1/licence.json', 'network', 530, 640, JSON.stringify({ agent: req.agent, generation: 1, agent_key: { file: 'site/keys/example.agent.json', commit: '3333333' }, note: 'Example' }, null, 2)),
+    ex('https://raw.githubusercontent.com/ExampleOrg/Example__Licences/dev/ledger.json', 'network', 530, 650, JSON.stringify({ licences: [{ agent: req.agent, status: 'issued' }], halt: null, note: 'Example' }, null, 2)),
+    ex('https://raw.githubusercontent.com/ExampleOrg/Example__Agents/3333333333333333333333333333333333333333/site/keys/example.agent.json', 'network', 530, 660, JSON.stringify({ agent: req.agent, status: 'active', signing_fingerprint: 'sha256:example0key0', ssh: 'ecdsa-sha2-nistp256 AAAA...EXAMPLE', note: 'public keys only' }, null, 2)),
+    ex('https://api.github.com/repos/ExampleOrg/Example__Agents/commits/3333333333333333333333333333333333333333', 'network', 700, 760, JSON.stringify({ sha: '3333333', commit: { message: 'example.agent: publish my public key', verification: { verified: true, signature: '-----BEGIN SSH SIGNATURE-----EXAMPLE-----END SSH SIGNATURE-----' } } }, null, 2)),
+    ex('https://api.github.com/repos/ExampleOrg/Example__Agents/commits?path=site/keys/example.agent.json&sha=3333333', 'network', 770, 800, '[]'),
+    ex('https://www.googleapis.com/oauth2/v3/certs', 'network', 2100, 2160, JSON.stringify({ keys: [{ kty: 'RSA', alg: 'RS256', kid: 'example', n: 'EXAMPLE...', e: 'AQAB' }] }, null, 2)),
+    ex('google:id-token', 'google', 2170, 2171, JSON.stringify({ signature: "RS256, verified with Google's key", iss: 'https://accounts.google.com', aud: 'example.apps.googleusercontent.com', sub: 'sha256 example... (the granter, as a hash)', nonce: H + ' (= the request hash)' }, null, 2), 'ok'),
+    ex('https://sts.amazonaws.com/', 'twin', 4200, 4340, '<AssumeRoleWithWebIdentityResponse><AssumedRoleUser><Arn>' + arn + '</Arn></AssumedRoleUser><Credentials><AccessKeyId>[not shown]</AccessKeyId><SecretAccessKey>[not shown]</SecretAccessKey><SessionToken>[not shown]</SessionToken><Expiration>example</Expiration></Credentials></AssumeRoleWithWebIdentityResponse>', 200,
+      JSON.stringify({ Action: 'AssumeRoleWithWebIdentity', RoleArn: 'arn:aws:iam::000000000000:role/example-read-lambda', RoleSessionName: req.aws.role_session_name, WebIdentityToken: '[WebIdentityToken: not shown]', DurationSeconds: '900', Policy: { Version: '2012-10-17', Statement: [{ Effect: 'Allow', Action: ['lambda:ListFunctions'], Resource: '*' }] } }, null, 2)),
+    ex('https://lambda.eu-west-2.amazonaws.com/2015-03-31/functions/', 'twin', 4350, 4450, JSON.stringify({ Functions: [{ FunctionName: 'example-handler', Runtime: 'nodejs22.x' }] }, null, 2)),
+    ex('https://lambda.eu-west-2.amazonaws.com/2015-03-31/functions/example-handler/configuration', 'twin', 4460, 4470, JSON.stringify({ Message: 'User: ' + arn + ' is not authorized to perform: lambda:GetFunctionConfiguration' }, null, 2), 403),
+    ex('local:envelope', 'browser', 4500, 4501, $('envelope').value, 'ok'),
+  ]);
+  selectFirst('sts');
+}
+
 async function main() {
+  if (new URLSearchParams(location.search).has('example')) return example();
   const q = new URLSearchParams(location.hash.slice(1));
   const repo = q.get('repo'), commit = q.get('commit'), path = q.get('path'), h = q.get('h');
   renderChecks([]); mountExplorer();

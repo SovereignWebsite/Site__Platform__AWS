@@ -195,3 +195,5 @@ export function mount() {
   render();
 }
 export function selectFirst(node) { const m = entries.find(x => x.kind.node === node); if (m) selectId(m.id); }
+// The labelled example view (?example): synthetic entries, clearly fake, no network.
+export function addExample(list) { for (const e of list) add({ method: 'GET', status: 200, size: (e.body || '').length, sent: '', headers: {}, body: '', ...e }); }
