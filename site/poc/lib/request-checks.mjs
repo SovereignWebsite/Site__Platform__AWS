@@ -11,11 +11,16 @@ export const CLOCK_SKEW_MS = 2 * 60 * 1000;
 
 // Reads only in v1. Role -> actions the page allows in a session policy.
 // PoC values for cl-2.aws.iam to review; the real list comes with PoC 3.
+// Real accounts: only roles a reviewed template creates (cl-2.aws.iam gen 2 and cl-2.security gen 7, 8 Dec 2026:
+// an allowlist names only roles that exist and were reviewed; test/poc-allowlist.test.mjs checks each against the
+// platform template). PoC 6's first real call (Dinis Cruz, 8 Dec ~03:00 UTC: "List S3 bucket names"): names and
+// creation dates only, no contents and no secret-bearing fields.
 export const DEFAULT_ALLOWLIST = {
-  'sws-aws-platform-read-lambda': ['lambda:ListFunctions'],
-  // PoC 6's first real call (Dinis Cruz, 8 Dec ~03:00 UTC: "List S3 bucket names"): names and creation dates only,
-  // no contents and no secret-bearing fields (cl-2.aws.iam gen 2's suggestion; Lambda listing returns env vars).
   'sws-aws-platform-read-s3-list': ['s3:ListAllMyBuckets'],
+};
+// The twin only (account label 'twin'): its demo role, which exists in the twin, never on a real account.
+export const TWIN_ALLOWLIST = {
+  'sws-aws-platform-read-lambda': ['lambda:ListFunctions'],
 };
 
 // Where the page fetches from (cl-2.aws.iam's review of PoC 0, point 1): the licence and key
@@ -145,7 +150,7 @@ export function c6() {
   return result('C6', true, 'key commit signature not checked in the browser yet (PoC 3); relying on the repository Signers check', 'warn');
 }
 
-export function c7(req, allowlist = DEFAULT_ALLOWLIST) {
+export function c7(req, allowlist = req && req.aws && req.aws.account_label === 'twin' ? TWIN_ALLOWLIST : DEFAULT_ALLOWLIST) {
   // Own keys only: 'constructor' or '__proto__' must not reach the prototype (security, point 2).
   const allowed = Object.hasOwn(allowlist, req.aws.role) ? allowlist[req.aws.role] : null;
   if (!Array.isArray(allowed)) return result('C7', false, `role ${req.aws.role} is not on the allowlist`);
@@ -182,6 +187,6 @@ export async function checkRequest({ text, h, licence, ledger, key, now = Date.n
   const [format, req] = (() => { try { return checkFormat(text); } catch (e) { return [result('F', false, 'format threw'), null]; } })();
   const checks = [c1(await sha256Hex(String(text)), h), format];
   if (req) checks.push(safe('C2', () => c2(req, now)), safe('C3', () => c3(req, licence)), safe('C4', () => c4(licence, ledger)),
-    safe('C5', () => c5(req, key)), c6(), safe('C7', () => c7(req, allowlist)), safe('C8', () => c8(req)));
+    safe('C5', () => c5(req, key)), c6(), safe('C7', () => c7(req, allowlist || undefined)), safe('C8', () => c8(req)));
   return { ok: checks.every(c => c.ok), checks, request: req };
 }

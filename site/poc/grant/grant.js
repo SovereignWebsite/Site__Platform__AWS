@@ -323,7 +323,7 @@ async function grantReal(r, token, h) {
   let creds = { AccessKeyId: tag('AccessKeyId'), SecretAccessKey: tag('SecretAccessKey'), SessionToken: tag('SessionToken'), Expiration: tag('Expiration') };
   const arn = tag('Arn'), life = Math.round((Date.parse(creds.Expiration) - Date.now()) / 1000);
   const end = new Date(Date.parse(creds.Expiration)).toISOString().slice(11, 16);
-  $('twin').innerHTML = `<div class="res ok"><span class="code">STS</span><div>Credentials issued by AWS for ${life} seconds<span class="tag real">real AWS</span><small>${esc(arn)}. Only lambda:ListFunctions, whatever the role allows. The agent makes the call itself.</small></div></div>`;
+  $('twin').innerHTML = `<div class="res ok"><span class="code">STS</span><div>Credentials issued by AWS for ${life} seconds<span class="tag real">real AWS</span><small>${esc(arn)}. Only ${esc(r.aws.session_policy.Statement.flatMap(x => [].concat(x.Action)).join(', '))}, whatever the role allows. The agent makes the call itself.</small></div></div>`;
   flow(5);
   const env = await sealForAgent({ encryptPem: KEY.bundle.encrypt, toFingerprint: KEY.fingerprint, requestSha256: h, credentials: creds, assumedRoleArn: arn });
   note('code:seal', JSON.stringify({ to_key: KEY.fingerprint, data_cipher: 'AES-256-GCM, fresh key and 12-byte IV', key_wrap: 'RSA-OAEP with SHA-256', inside: 'credentials, the expected identity and the request hash', credentials_forgotten_by_this_page: true }, null, 2));
