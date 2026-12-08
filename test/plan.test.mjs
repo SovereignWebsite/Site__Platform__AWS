@@ -79,34 +79,13 @@ console.log("OK (plan same, IAM list of one)");
   console.log("OK (narrower change-set refusal)");
 }
 
-// Reviewed exceptions (Dinis, 8 Dec 2026, cl-2.aws.dev's session): only for the pinned v2.3a and v2.3b templates.
+// Reviewed exceptions: none stand (both v2.3 pins removed after v2.3b was applied, 8 Dec 2026). With none pinned, the
+// change that v2.3b made (adding a role) is refused again, under its own hash too.
 {
-  const tA = readFileSync(new URL("./fixtures/bootstrap-v2.3a.yaml", import.meta.url), "utf8");
-  const tB = readFileSync(new URL("../site/cloudformation/bootstrap.yaml", import.meta.url), "utf8");
-  const hA = await ctx.Plans.templateHash(tA), hB = await ctx.Plans.templateHash(tB);
-  if (!ctx.Plans.REVIEWED[hA] || !ctx.Plans.REVIEWED[hB]) fail("the reviewed templates' hashes are not pinned (a template changed after review?)");
-  const P = ['GoogleClientId', 'GoogleSub'];
-  const R = (t, c, h, keys = P) => ctx.Plans.refuseChangeSet(t, c, h, keys);
-  const pol = { action: "Modify", logicalId: "PlatformChange", physicalId: "sws-aws-platform-change", type: "AWS::IAM::Role", replacement: "False", details: [{ attribute: "Properties", name: "Policies" }] };
+  if (Object.keys(ctx.Plans.REVIEWED).length) fail("a reviewed exception is still pinned");
+  const t = readFileSync(new URL("../site/cloudformation/bootstrap.yaml", import.meta.url), "utf8");
+  const h = await ctx.Plans.templateHash(t);
   const add = { action: "Add", logicalId: "PlatformReadS3List", physicalId: "", type: "AWS::IAM::Role", replacement: "", details: [] };
-  if (R(tA, [pol], hA).length) fail("v2.3a: refused its reviewed change");
-  if (!R(tA, [pol], null).length) fail("v2.3a change allowed without the pinned hash");
-  if (!R(tA, [pol], "0".repeat(64)).length) fail("v2.3a change allowed under another hash");
-  if (!R(tA, [add], hA).length) fail("v2.3a allowed adding a role (only v2.3b may)");
-  if (R(tB, [pol, add], hB).length) fail("v2.3b: refused its reviewed changes");
-  if (R(tB, [add], hB).length) fail("v2.3b after v2.3a: refused adding the reviewed role");
-  if (!R(tB, [{ ...pol, details: [{ attribute: "Properties", name: "AssumeRolePolicyDocument" }] }], hB).length) fail("v2.3b allowed a trust change");
-  if (!R(tB, [{ ...pol, logicalId: "PlatformRead", physicalId: "sws-aws-platform-read" }], hB).length) fail("v2.3b allowed the read role's policies");
-  if (!R(tB, [{ ...pol, replacement: "True" }], hB).length) fail("v2.3b allowed a replacement");
-  if (!R(tB, [{ ...pol, details: [] }], hB).length) fail("v2.3b allowed an undetailed change");
-  if (!R(tB, [add, { ...add, logicalId: "Other" }], hB).length) fail("v2.3b allowed a second new role");
-  if (!R(tB, [add, { action: "Add", logicalId: "P", type: "AWS::IAM::Policy", details: [] }], hB).length) fail("v2.3b allowed another IAM resource");
-  // cl-2.aws.iam gen 2: the trust comes from parameters, so the exception needs every parameter kept as it was.
-  if (JSON.stringify(ctx.Plans.templateParameters(tB)) !== JSON.stringify(P)) fail("templateParameters did not read GoogleClientId and GoogleSub");
-  if (!R(tB, [add], hB, ['GoogleClientId']).length) fail("allowed the new role with GoogleSub not kept at its previous value");
-  if (!R(tB, [add], hB, []).length) fail("allowed the new role with no parameter kept");
-  const withDefault = tB.replace(/(\n  GoogleSub:\n    Type: String\n)/, "$1    Default: \"999\"\n");
-  if (withDefault === tB) fail("test could not add a Default line");
-  if (!R(withDefault, [add], await ctx.Plans.templateHash(withDefault)).length) fail("a template with a Default line kept the pinned exception");
-  console.log("OK (reviewed exceptions, pinned)");
+  if (!ctx.Plans.refuseChangeSet(t, [add], h, ["GoogleClientId", "GoogleSub"]).length) fail("adding a role is allowed again");
+  console.log("OK (no reviewed exception stands)");
 }

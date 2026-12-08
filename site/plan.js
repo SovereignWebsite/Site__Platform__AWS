@@ -119,13 +119,10 @@
   // (normalised as sameTemplate does); for any other template nothing changes. Each allows only the listed IAM
   // changes; every other rule above and below still applies, and anything not listed is refused as before.
   // Reviewed: template v2.3a/v2.3b by cl-2.aws.iam gen 2 and cl-2.security gen 7 (Site__Agent__Security 866e1c4).
-  var REVIEWED = {
-    // v2.3a: the change role may create and delete exactly role/sws-aws-platform-read-s3-list, via CloudFormation.
-    "e2f384e2965740f520dc7a557371b1df1a2a4254c3755bdc50a56eb263484058": [{ logicalId: "PlatformChange", action: "Modify", props: ["Policies"] }],
-    // v2.3b: v2.3a plus the role itself (s3:ListAllMyBuckets only; trust: this site's client and the owner's sub).
-    "3b626df0d3426cc54d2b64bf70194b32f2fe8b648168d6d46a4723ea35e8f58f": [{ logicalId: "PlatformChange", action: "Modify", props: ["Policies"] },
-      { logicalId: "PlatformReadS3List", action: "Add", type: "AWS::IAM::Role" }]
-  };
+  // Both pins removed once v2.3b was applied (Dinis ran v2.3a and v2.3b from this page, 8 Dec 2026 ~03:45 and ~03:58
+  // UTC; cl-2.security gen 7: "a pin that stays is a standing door"). Empty: the refusal applies to every template
+  // again. A future reviewed exception is added here with its own template hash, and removed once applied.
+  var REVIEWED = {};
   function allowedByReview(c, allow) {
     return (allow || []).some(function (a) {
       if (c.logicalId !== a.logicalId || c.action !== a.action) return false;
