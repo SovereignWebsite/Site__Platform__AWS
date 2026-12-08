@@ -2,6 +2,7 @@
 // An agent commits an AWS request (6.2) and sends a link; this page fetches it at that commit and runs every
 // check before anything is asked of Google or AWS: C1 (hash), the format, C2 to C8 (PoC 0), C5k (key named by the
 // licence), and C6 for real (the key's own commit chain). Twin mode: no sign-in and no AWS call yet (PoC 5).
+import { mount as mountExplorer, wrapTwin, note, selectFirst } from './explorer.mjs';   // first: it records every request
 import { checkRequest, c3, c5k, c7a, LEDGER_URL, pinnedUrl, LICENCE_REPOS, KEY_REPOS } from '../lib/request-checks.mjs';
 import { c6Check, keyRef, apiUrl, rawUrl, historyUrl } from '../lib/c6.mjs';
 import { sealForAgent } from '../lib/envelope.mjs';   // PoC 4
@@ -54,7 +55,7 @@ const getJson = async u => { const r = await fetch(u); if (!r.ok) throw new Erro
 async function main() {
   const q = new URLSearchParams(location.hash.slice(1));
   const repo = q.get('repo'), commit = q.get('commit'), path = q.get('path'), h = q.get('h');
-  renderChecks([]);
+  renderChecks([]); mountExplorer();
   if (!repo) { $('out').textContent = 'Open this page from a link an agent gives you.'; return; }
   renderUrl(repo, commit, path, h); flow(2);
   if (!REPOS.includes(repo)) return stop('the request is not in an allowed repository');
@@ -86,7 +87,7 @@ async function main() {
     checks.push(c6);
     checks.push({ id: 'C9', ok: true, level: 'warn', message: 'checked at sign-in: only a granter\'s Google account may grant' });
   }
-  renderChecks(checks);
+  renderChecks(checks); selectFirst('request');
   if (!checks.every(c => c.ok)) return stop('the request did not pass its checks; nothing is asked of Google or AWS');
   const r = res.request;
   $('agent').textContent = r.agent; $('task').textContent = r.task;
@@ -112,6 +113,8 @@ async function main() {
       const v = await verifyIdToken(token, { jwks, clientId: cfg.googleClientId, nonce: h });
       if (!v.ok) return stop('sign-in not accepted: ' + v.reason);
       const subHash = v.claims.sub_sha256;   // from the verified payload, never a second decode of the token
+      note('google:id-token', JSON.stringify({ signature: 'RS256, verified with Google\'s key', iss: v.claims.iss, aud: v.claims.aud, sub: 'sha256 ' + subHash.slice(0, 8) + '... (your Google account, as a hash)', nonce: h + ' (= the request hash)', iat: v.claims.iat, exp: v.claims.exp }, null, 2));
+      selectFirst('idtoken');
       if (!GRANTERS.includes(subHash)) {
         renderChecks(checks.map(c => c.id === 'C9' ? { id: 'C9', ok: false, level: 'fail', message: 'this Google account (' + subHash.slice(0, 8) + ') may not grant' } : c));
         google.accounts.id.disableAutoSelect();
@@ -143,6 +146,7 @@ async function main() {
 async function grantTwin(r, token, h) {
   const T = window.AwsTwin;
   if (!T) return stop('the twin is not loaded');
+  wrapTwin(T);
   const form = new URLSearchParams({ Action: 'AssumeRoleWithWebIdentity', Version: '2011-06-15', RoleArn: 'arn:aws:iam::' + T.account + ':role/' + r.aws.role,
     RoleSessionName: r.aws.role_session_name, WebIdentityToken: token, DurationSeconds: String(r.aws.duration_seconds), Policy: JSON.stringify(r.aws.session_policy) });
   const res = await T.handle('https://sts.amazonaws.com/', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: form.toString() });
@@ -168,6 +172,7 @@ async function grantTwin(r, token, h) {
   flow(5);
   const env = await sealForAgent({ encryptPem: KEY.bundle.encrypt, toFingerprint: KEY.fingerprint, requestSha256: h, credentials: creds, assumedRoleArn: arn });
   creds = null;
+  note('local:envelope', JSON.stringify(env, null, 2)); selectFirst('sts');
   $('envelope').value = JSON.stringify(env);
   $('handback').hidden = false;
   KEY = null;   // the page keeps the agent's key no longer than the grant
