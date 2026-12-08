@@ -113,14 +113,45 @@
   // details: [{ attribute, name }] }] from DescribeChangeSet. Returns the reasons; none means it may be offered.
   var V22_ROLES = { "sws-aws-platform-read": 1, "sws-aws-platform-change": 1, PlatformRead: 1, PlatformChange: 1 };
   var GUARDED = { Policies: 1, AssumeRolePolicyDocument: 1, ManagedPolicyArns: 1, PermissionsBoundary: 1 };
-  function refuseChangeSet(template, changes) {
-    var why = [], t = String(template || "");
+  // Reviewed exceptions (Dinis Cruz, 8 Dec 2026 ~03:25 UTC, in cl-2.aws.dev's session: change the page's guard so the
+  // Licence to Execute role is made from the site: "we need to be able to also make some of these changes for now on
+  // that main account. You don't want to be logging into the console"). Pinned by the SHA-256 of the exact template
+  // (normalised as sameTemplate does); for any other template nothing changes. Each allows only the listed IAM
+  // changes; every other rule above and below still applies, and anything not listed is refused as before.
+  // Reviewed: template v2.3a/v2.3b by cl-2.aws.iam gen 2 and cl-2.security gen 7 (Site__Agent__Security 866e1c4).
+  var REVIEWED = {
+    // v2.3a: the change role may create and delete exactly role/sws-aws-platform-read-s3-list, via CloudFormation.
+    "b1c59a913d3f1e245582da2aacd5ad91bd4b213c687b444a9f75a17cced487c4": [{ logicalId: "PlatformChange", action: "Modify", props: ["Policies"] }],
+    // v2.3b: v2.3a plus the role itself (s3:ListAllMyBuckets only; trust: this site's client and the owner's sub).
+    "049a3be045910a15d856bef9688da958311d608473cec33333222063d05ab2bf": [{ logicalId: "PlatformChange", action: "Modify", props: ["Policies"] },
+      { logicalId: "PlatformReadS3List", action: "Add", type: "AWS::IAM::Role" }]
+  };
+  function allowedByReview(c, allow) {
+    return (allow || []).some(function (a) {
+      if (c.logicalId !== a.logicalId || c.action !== a.action) return false;
+      if (a.type && c.type !== a.type) return false;
+      if (a.action === "Add") return true;
+      if (c.replacement && c.replacement !== "False") return false;
+      var d = c.details || [];
+      return d.length > 0 && d.every(function (x) { return x.attribute === "Properties" && a.props.indexOf(x.name) >= 0; });
+    });
+  }
+  // SHA-256 (hex) of a template as the page compares it: parameter Default lines dropped.
+  function templateHash(t) {
+    var n = String(t || "").replace(/\r/g, "").split("\n").filter(function (l) { return !/^    Default: /.test(l); }).join("\n").trim();
+    return globalThis.crypto.subtle.digest("SHA-256", new TextEncoder().encode(n)).then(function (b) {
+      return Array.prototype.map.call(new Uint8Array(b), function (x) { return x.toString(16).padStart(2, "0"); }).join("");
+    });
+  }
+  function refuseChangeSet(template, changes, hash) {
+    var why = [], t = String(template || ""), allow = hash && Object.prototype.hasOwnProperty.call(REVIEWED, hash) ? REVIEWED[hash] : null;
     if (/^Transform\s*:/m.test(t) || /"Transform"\s*:/.test(t)) why.push("the template has a Transform (a macro rewrites it before AWS runs it)");
     if (/AWS::CloudFormation::(CustomResource|Macro)|Custom::|AWS::Serverless::/.test(t)) why.push("the template has a custom resource or macro");
     (changes || []).forEach(function (c) {
       var type = String(c.type || ""), name = c.logicalId + " (" + type + ")";
       if (/^Custom::|^AWS::CloudFormation::(CustomResource|Macro)$/.test(type)) { why.push(name + " is a custom resource"); return; }
       if (!/^AWS::IAM::/.test(type)) return;
+      if (allow && allowedByReview(c, allow)) return;
       var platform = type === "AWS::IAM::Role" && (V22_ROLES[c.logicalId] || V22_ROLES[c.physicalId]);
       if (!platform) { why.push(name + ": " + (c.action || "a change") + " to an IAM resource"); return; }
       if (c.action !== "Modify") { why.push(name + ": " + (c.action || "an unknown action") + " of a platform role"); return; }
@@ -134,5 +165,5 @@
     return why;
   }
 
-  root.Plans = { apply: apply, same: same, lineDiff: lineDiff, corsPlan: corsPlan, sameTemplate: sameTemplate, refuseChangeSet: refuseChangeSet };
+  root.Plans = { apply: apply, same: same, lineDiff: lineDiff, corsPlan: corsPlan, sameTemplate: sameTemplate, refuseChangeSet: refuseChangeSet, templateHash: templateHash, REVIEWED: REVIEWED };
 })(typeof window !== "undefined" ? window : globalThis);

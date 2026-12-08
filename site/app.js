@@ -583,8 +583,8 @@
       return Promise.all([
         cfn(c, { Action: "GetTemplate", StackName: plan.stack, TemplateStage: "Original" }).then(function (d) { return xmlText(d, "TemplateBody"); }),
         fetch(new URL(plan.template, location.origin + "/").href).then(function (r) { return r.text(); })
-      ]).then(function (t) {
-        var before = t[0], after = t[1];
+      ]).then(function (t) { return Plans.templateHash(t[1]).then(function (hx) { return [t[0], t[1], hx]; }); }).then(function (t) {
+        var before = t[0], after = t[1], tplHash = t[2];
         if (Plans.sameTemplate(before, after)) return end("Nothing to do: " + plan.stack + " already runs this site's template.", "ok");
         out.appendChild(el("h4", { text: "The template: what changes (- removed, + added)" })); out.appendChild(diffView(before, after));
         var go = el("button", { type: "button", class: "approve", text: "1. Approve: ask AWS what this will change" });
@@ -605,7 +605,7 @@
             });
             out.appendChild(el("h4", { text: "AWS says this will change" })); out.appendChild(list);
             // The narrower refusal (security.aws.a, 2b.3): never offered while it touches either role's rights.
-            var refused = Plans.refuseChangeSet(after, changes);
+            var refused = Plans.refuseChangeSet(after, changes, tplHash);   // tplHash: a reviewed exception, if pinned (plan.js REVIEWED)
             // One page of changes only: a change set too long for one answer is refused, never judged in part.
             if (xmlText(d, "NextToken")) refused.push("AWS's change set has more changes than one answer holds; the page judges whole change sets only");
             if (refused.length) {

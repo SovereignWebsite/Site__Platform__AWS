@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
-const ctx = {}; ctx.globalThis = ctx;
+const ctx = { crypto: globalThis.crypto, TextEncoder }; ctx.globalThis = ctx;
 vm.runInNewContext(readFileSync(new URL("../site/plan.js", import.meta.url), "utf8"), ctx);
 const plan = JSON.parse(readFileSync(new URL("../site/plans/2026-11-22__iac-dns-trust.json", import.meta.url), "utf8"));
 const K = "token.actions.githubusercontent.com:sub";
@@ -77,4 +77,28 @@ console.log("OK (plan same, IAM list of one)");
   if (!R("{\"Transform\": \"X\", \"Resources\": {}}", []).length) fail("allowed a JSON Transform");
   if (!R("Resources:\n  X:\n    Type: AWS::CloudFormation::CustomResource\n", []).length) fail("allowed a custom resource in the template");
   console.log("OK (narrower change-set refusal)");
+}
+
+// Reviewed exceptions (Dinis, 8 Dec 2026, cl-2.aws.dev's session): only for the pinned v2.3a and v2.3b templates.
+{
+  const tA = readFileSync(new URL("../site/cloudformation/bootstrap.yaml", import.meta.url), "utf8");
+  const tB = readFileSync(new URL("../site/cloudformation/bootstrap-v2.3b-draft.yaml", import.meta.url), "utf8");
+  const hA = await ctx.Plans.templateHash(tA), hB = await ctx.Plans.templateHash(tB);
+  if (!ctx.Plans.REVIEWED[hA] || !ctx.Plans.REVIEWED[hB]) fail("the reviewed templates' hashes are not pinned (a template changed after review?)");
+  const R = (t, c, h) => ctx.Plans.refuseChangeSet(t, c, h);
+  const pol = { action: "Modify", logicalId: "PlatformChange", physicalId: "sws-aws-platform-change", type: "AWS::IAM::Role", replacement: "False", details: [{ attribute: "Properties", name: "Policies" }] };
+  const add = { action: "Add", logicalId: "PlatformReadS3List", physicalId: "", type: "AWS::IAM::Role", replacement: "", details: [] };
+  if (R(tA, [pol], hA).length) fail("v2.3a: refused its reviewed change");
+  if (!R(tA, [pol], null).length) fail("v2.3a change allowed without the pinned hash");
+  if (!R(tA, [pol], "0".repeat(64)).length) fail("v2.3a change allowed under another hash");
+  if (!R(tA, [add], hA).length) fail("v2.3a allowed adding a role (only v2.3b may)");
+  if (R(tB, [pol, add], hB).length) fail("v2.3b: refused its reviewed changes");
+  if (R(tB, [add], hB).length) fail("v2.3b after v2.3a: refused adding the reviewed role");
+  if (!R(tB, [{ ...pol, details: [{ attribute: "Properties", name: "AssumeRolePolicyDocument" }] }], hB).length) fail("v2.3b allowed a trust change");
+  if (!R(tB, [{ ...pol, logicalId: "PlatformRead", physicalId: "sws-aws-platform-read" }], hB).length) fail("v2.3b allowed the read role's policies");
+  if (!R(tB, [{ ...pol, replacement: "True" }], hB).length) fail("v2.3b allowed a replacement");
+  if (!R(tB, [{ ...pol, details: [] }], hB).length) fail("v2.3b allowed an undetailed change");
+  if (!R(tB, [add, { ...add, logicalId: "Other" }], hB).length) fail("v2.3b allowed a second new role");
+  if (!R(tB, [add, { action: "Add", logicalId: "P", type: "AWS::IAM::Policy", details: [] }], hB).length) fail("v2.3b allowed another IAM resource");
+  console.log("OK (reviewed exceptions, pinned)");
 }
