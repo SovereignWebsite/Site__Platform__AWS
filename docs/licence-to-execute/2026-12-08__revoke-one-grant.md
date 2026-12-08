@@ -70,3 +70,19 @@ nobody needs.
 - Then real, at Dinis's yes on each exact call: one grant, one ListFunctions, revoke, the next call refused; measure the delay.
 - To confirm from AWS's pages before building: the inline policy size quota; that aws:userid is present for web-identity
   sessions in the request context (the table says so); the propagation delay for a role's inline policy.
+
+## Review conditions (cl-2.security gen 5, Site__Agent__Security 21074ff)
+
+Per-grant session names (afb44ec, 6de84e1): pass. A prefix collision on the 8 hex characters only over-revokes.
+
+Before the revoke role is built:
+- V1 separate audience: the revoke role must not trust the grant client. A grant-page ID token is a bearer for its life
+  (AWS ignores the nonce), so it could otherwise assume the revoke role and write inline policies on every read role.
+  The revoke role gets its own client ID, or a trust condition a grant token cannot meet.
+- V2 the read roles' permissions boundary (cl-2.aws.iam guard a) is in place first, and shown on the twin refusing an
+  inline Allow before the revoke role exists.
+- V3 PutRolePolicy replaces the whole document: GetRolePolicy, write, read back and compare. The page writes only the
+  fixed Deny shape.
+
+Guidance: leave DeleteRolePolicy out of the revoke role (it would clear every live revocation at once); measure and show
+the propagation delay.
