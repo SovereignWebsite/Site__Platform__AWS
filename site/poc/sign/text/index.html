@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; frame-src https://accounts.google.com/gsi/; connect-src 'self' https://accounts.google.com/gsi/ https://www.googleapis.com/oauth2/v3/certs; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<title>Sign a text with Google: AWS Platform Sovereign Website</title>
+<meta name="description" content="Proof of concept: sign a statement with your Google sign-in; anyone can check the signature in the browser.">
+<meta name="robots" content="noindex">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="AWS Platform Sovereign Website">
+<meta property="og:locale" content="en_GB">
+<meta property="og:url" content="https://aws.platform.sovereignweb.site/poc/sign/text/">
+<meta property="og:title" content="Sign a text with Google: AWS Platform Sovereign Website">
+<meta property="og:description" content="Proof of concept: sign a statement with your Google sign-in; anyone can check the signature in the browser.">
+<meta property="og:image" content="https://aws.platform.sovereignweb.site/assets/share/card-1200x630.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="AWS Platform Sovereign Website">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Sign a text with Google: AWS Platform Sovereign Website">
+<meta name="twitter:description" content="Proof of concept: sign a statement with your Google sign-in; anyone can check the signature in the browser.">
+<meta name="twitter:image" content="https://aws.platform.sovereignweb.site/assets/share/card-1200x630.jpg">
+<link rel="canonical" href="https://aws.platform.sovereignweb.site/poc/sign/text/">
+<link rel="stylesheet" href="../sign.css">
+</head>
+<body>
+<main>
+<p class="muted"><a href="../verify/">Check a signature</a></p>
+<h1>Sign a text with Google</h1>
+<p class="muted">Proof of concept S1. Write a statement. The page hashes it (SHA-256) and asks Google to sign you in with that hash as the nonce. Google's signed token and your text together are the signature: anyone can check it on the <a href="../verify/">check page</a>, with Google's public keys. Nothing is sent to us or stored; the page uses the signing client, which opens nothing in AWS.</p>
+<label for="text">Statement</label>
+<textarea id="text" maxlength="20000" placeholder="I, the signer, agree that..."></textarea>
+<p class="muted">SHA-256 of what you will sign: <code id="hash">(type a statement)</code></p>
+<button id="go" type="button">Sign with Google</button>
+<div id="button"></div>
+<pre id="out" aria-live="polite"></pre>
+<section id="done" hidden>
+<h2>Signed</h2>
+<p>This file is your signature. It holds your Google email inside Google's token, so share it only with people who should see who signed. It proves only that you signed this text; it opens nothing.</p>
+<label for="bundle">Signed bundle</label>
+<textarea id="bundle" readonly></textarea>
+<button id="copy" type="button">Copy</button> <button id="save" type="button">Download .signed.json</button>
+</section>
+</main>
+<script src="../../../config.js"></script>
+<script src="https://accounts.google.com/gsi/client" async></script>
+<script type="module" src="text.js"></script>
+</body>
+</html>
