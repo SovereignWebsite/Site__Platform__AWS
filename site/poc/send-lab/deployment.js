@@ -1,14 +1,19 @@
 // A deterministic plan over synthetic regional releases. No account IDs or credentials.
 (function (root) {
   'use strict';
-  const { Plans } = root;
+  const { Plans, SendBytes } = root;
   const name = 'sg-send-user--dev';
   const runtime = 'python3.13';
   const stack = 'sws-send-dev';
   const regions = ['eu-west-2', 'eu-west-1', 'us-east-1'];
-  const releases = ['r17', 'r18', 'r19'];
-  const files = Object.fromEntries(releases.map(key => [key, 'OFFLINE fixture ' + key + ' / User Lambda']));
-  const hash = text => Plans.templateHash(text);
+  const planDomain = 'send-lab/plan/0.2';
+  const bucketFor = (account, region) => 'sws-send-' + account + '-' + region;
+  // Mock release catalogue. Pins are fixed independently of the bytes read at execution.
+  const pins = Object.freeze({
+    r17: 'abde55ae89c14ff254c2df120b05cbfbb884866d4b44105786902c65b196b19e',
+    r18: '95d26cbb5accf30b03a2fd1a84687145e3bf034eeca7bfa1e6e8f95a8aea1792',
+    r19: 'ebe2192beccae864a0daeeba013fa5cc84e0a8bd18c5c74da499edfebadf0c51'
+  });
   const freeze = value => {
     if (value && typeof value === 'object') {
       Object.values(value).forEach(freeze);
@@ -22,10 +27,16 @@
   function validate(account, region) {
     ensure(['twin-new', 'twin-dev'].includes(account) && regions.includes(region), 'Unknown deployment scope');
   }
-  async function release(key, region) {
-    ensure(releases.includes(key) && regions.includes(region), 'Unknown release or region');
+  function release(key, region) {
+    ensure(typeof key === 'string' && Object.hasOwn(pins, key) && regions.includes(region), 'Unknown release or region');
     return { release: key, key: 'releases/' + region + '/user/' + key + '.zip',
-      objectVersion: 'fixture-' + key, sha256: await hash(files[key]) };
+      objectVersion: 'fixture-' + key, sha256: pins[key] };
+  }
+  // Nine synthetic bytes per object, including CR, NUL and 0xff. No deployable code.
+  function readFixture(objectVersion) {
+    const version = { 'fixture-r17': 17, 'fixture-r18': 18, 'fixture-r19': 19 }[objectVersion];
+    ensure(Number.isInteger(version), 'Missing fixture version');
+    return Uint8Array.of(0x50, 0x4b, 3, 4, 0, 0xff, 13, 10, version);
   }
   const resource = (logicalId, type, action) => ({ logicalId, type: 'AWS::' + type, action });
   function changes(action, version) {
@@ -50,25 +61,27 @@
     ensure(['direct', 'pipeline'].includes(route) && [512, 1024, 1536].includes(memory), 'Unknown route or memory');
     ensure(rollback === undefined || typeof rollback === 'boolean', 'Invalid rollback flag');
     ensure(!rollback || previous, 'No previously healthy version');
-    const artifact = await release(rollback ? previous.artifact.release : key, region);
+    const artifact = release(rollback ? previous.artifact.release : key, region);
     const same = current && current.artifact.sha256 === artifact.sha256 && current.memory === memory;
     const action = rollback ? 'rollback' : !current ? 'install' : same ? 'unchanged' : 'update';
     const next = rollback ? previous : same ? current : { artifact, memory, version: String(serial + 1) };
-    const definition = { schema: 'send-lab/deployment/0.1', simulated: true, account, region, stack, name,
+    const bucket = bucketFor(account, region);
+    const definition = { schema: 'send-lab/deployment/0.2', simulated: true, account, region, stack, name,
       runtime, architecture: 'x86_64', urlAuth: 'AWS_IAM', alias: 'serving', storage: 'private-retained',
-      dependencies: 'regional-zip-loader', admin: 'separate-private-fixture', ...next };
+      bucket, dependencies: 'regional-zip-loader', artifact, memory: next.memory, version: next.version };
     const diff = changes(action, next.version);
     const blockers = Plans.refuseChangeSet('', diff);
-    if (!ready) blockers.push('Onboard the account first. A separate owner step supplies the roles, private Admin dependency and regional artefacts.');
+    if (!ready) blockers.push('Onboard the account first. A separate owner step supplies the roles and regional artefacts.');
+    if (current && inventory.bucket !== bucket) blockers.push('Review the existing regional storage binding before changing this stack.');
     const permissions = [
       [route === 'direct' ? 'Browser change role' : 'Pipeline role via OIDC', 'cloudformation:CreateChangeSet, DescribeChangeSet, ExecuteChangeSet, DescribeStacks, DescribeStackEvents on sws-send-dev. Pass only the dedicated stack role.'],
       ['Stack role', action === 'rollback' ? 'Read the retained version and update only the serving alias.' :
         'Manage the listed function, version, alias and IAM-only URL. Pass only its runtime role. Read the pinned build. Scope S3 and log setup to this stack.'],
-      ['Runtime role', 'Write function logs, read the pinned dependencies and use the dedicated app storage. Keep Admin data separate.'],
+      ['Runtime role', 'Write function logs, read the pinned dependencies and use only the private vault bucket ' + bucket + '.'],
       ['Smoke runner', 'Invoke this version and its IAM-only URL for synthetic checks. No deployment or IAM rights.']
     ];
     const details = { definition, action, route, inventoryRevision: revision, current, changes: diff, permissions, blockers };
-    return freeze({ ...details, id: await hash(JSON.stringify(details)) });
+    return freeze({ ...details, id: await SendBytes.digest(planDomain, details) });
   }
   // Browser route signs a real Query API request shape. No transport to AWS exists here.
   async function direct(plan, log) {
@@ -83,17 +96,28 @@
     await log('Browser signed ExecuteChangeSet locally with dummy inputs. Transport intercepted.');
     return { kind: 'direct', changeSet: 'review-' + plan.id };
   }
-  // Trusted-runner seam. Only a reviewed immutable plan reference crosses it.
+  // The dispatch carries a reference only. The simulated runner uses separately
+  // recorded inputs, fresh inventory and the pinned catalogue, never a sent plan.
   function job(plan) {
     return { workflow: 'send-lab-only', planId: plan.id, environment: plan.definition.account, region: plan.definition.region };
   }
-  async function pipeline(plan, log) {
-    const dispatch = job(plan);
-    await log('Queued a simulated job for the approved plan digest.');
-    const expected = await hash(JSON.stringify(Object.fromEntries(Object.entries(plan).filter(([k]) => k !== 'id'))));
-    ensure(dispatch.planId === expected, 'Runner rejected the plan digest');
-    await log('Runner matched the digest and simulated an OIDC exchange for the change role.');
-    return { kind: 'pipeline', dispatch };
+  async function rebuild(record, inspect, fault) {
+    const inventory = await inspect(record.account, record.region);
+    const rebuilt = await plan(inventory, record.selection);
+    ensure(!rebuilt.blockers.length && rebuilt.action !== 'unchanged' && rebuilt.id === record.id, 'Plan changed');
+    const { artifact } = rebuilt.definition;
+    const payload = readFixture(artifact.objectVersion);
+    if (fault === 'digest') payload[6] ^= 1;
+    ensure(await SendBytes.sha256(payload) === artifact.sha256, 'Artefact digest mismatch. Execution refused.');
+    return rebuilt;
+  }
+  async function pipeline(dispatch, record, inspect, fault, log) {
+    const rebuilt = await rebuild(record, inspect, fault);
+    const expected = job(rebuilt);
+    ensure(rebuilt.route === 'pipeline' && Object.keys(dispatch).length === Object.keys(expected).length &&
+      Object.keys(expected).every(k => dispatch[k] === expected[k]), 'Runner rejected the dispatch');
+    await log('Runner rebuilt the approved plan, verified raw bytes and simulated a change-role OIDC exchange.');
+    return { rebuilt, route: { kind: 'pipeline', dispatch } };
   }
   // A disposable byte round trip exercises the acceptance contract only. This is
   // intentionally independent of the SG/Send transport, encryption and vault store.
@@ -115,8 +139,8 @@
       const key = account + '/' + region;
       if (!states.has(key)) {
         const ready = account === 'twin-dev';
-        const current = ready ? { version: '17', artifact: await release('r17', region), memory: 512 } : null;
-        if (!states.has(key)) states.set(key, { account, region, ready, current, previous: null,
+        const current = ready ? { version: '17', artifact: release('r17', region), memory: 512 } : null;
+        states.set(key, { account, region, ready, current, previous: null, bucket: ready ? bucketFor(account, region) : null,
           serial: ready ? 17 : 0, revision: 0, busy: false });
       }
       return states.get(key);
@@ -132,33 +156,43 @@
       return freeze(structuredClone(s));
     }
     async function prepare(account, region, selection) {
+      const ref = freeze({ selection: structuredClone(selection), account, region });
       const inventory = await inspect(account, region);
-      const prepared = await plan(inventory, selection);
-      issued.set(prepared, { selection: structuredClone(selection), account, region });
+      const prepared = await plan(inventory, ref.selection);
+      issued.set(prepared, ref);
       return prepared;
     }
     async function execute(prepared, approval, fault = 'none', log = async () => {}) {
       const ref = issued.get(prepared);
       ensure(ref && approval === prepared.id, 'A fresh approval for this exact plan is required');
       ensure(!prepared.blockers.length && prepared.action !== 'unchanged', 'Plan cannot run');
-      ensure(['none', 'digest', 'health', 'denied', 'dependency'].includes(fault), 'Unknown test scenario');
+      ensure(['none', 'digest', 'health', 'denied', 'dependency'].includes(fault) ||
+        (fault === 'dispatch' && prepared.route === 'pipeline'), 'Unknown test scenario');
       issued.delete(prepared);
+      const record = Object.freeze({ ...ref, id: approval });
       const s = await state(ref.account, ref.region);
       ensure(!s.busy && s.revision === prepared.inventoryRevision, 'Inventory changed. Review again.');
       s.busy = true;
       try {
-        ensure((await plan(s, ref.selection)).id === prepared.id, 'Plan changed');
-        const d = prepared.definition;
-        const payload = files[d.artifact.release] + (fault === 'digest' ? 'changed' : '');
-        ensure(await hash(payload) === d.artifact.sha256, 'Artefact digest mismatch. Execution refused.');
-        await log('Verified the pinned fixture and inventory revision.');
-        const route = await (prepared.route === 'direct' ? direct : pipeline)(prepared, log);
+        let route, rebuilt;
+        if (prepared.route === 'pipeline') {
+          const dispatch = job(prepared);
+          await log('Queued a simulated job for the approved plan digest.');
+          if (fault === 'dispatch') dispatch.region = regions.find(region => region !== dispatch.region);
+          ({ route, rebuilt } = await pipeline(dispatch, record, inspect, fault, log));
+        } else {
+          rebuilt = await rebuild(record, inspect, fault);
+          await log('Verified the pinned fixture and inventory revision.');
+          route = await direct(rebuilt, log);
+        }
         ensure(fault !== 'denied', 'Change role refused execution. No promotion.');
-        if (prepared.action !== 'rollback') s.serial++;
+        const d = rebuilt.definition;
+        if (rebuilt.action !== 'rollback') s.serial++;
         await log('Staged v' + d.version + '. Existing traffic stays on its current version.');
         smoke(fault);
         await log('Health and append limits passed. Disposable append and read-back matched in memory.');
         s.previous = s.current;
+        s.bucket = d.bucket;
         s.current = { artifact: d.artifact, memory: d.memory, version: d.version };
         return { route, version: d.version, status: 'promoted' };
       } finally {
@@ -166,21 +200,28 @@
         s.busy = false;
       }
     }
-    async function observe(account, region, fault = 'none') {
+    async function observe(account, region, fault = 'none', profile = 'verify', version) {
+      ensure(['metadata', 'verify'].includes(profile), 'Unknown read profile');
       ensure(['none', 'errors', 'health', 'version'].includes(fault), 'Unknown observation');
-      const s = await inspect(account, region);
-      ensure(s.current, 'No serving version');
+      const s = await state(account, region);
+      const current = s.current;
+      ensure(current, 'No serving version');
+      ensure(version === undefined || version === current.version, 'Serving version changed. Review again.');
       // Exercise the platform parser. A real broker would project these fields before delivery.
-      const digest = s.current.artifact.sha256;
-      const code = btoa(String.fromCharCode(...digest.match(/../g).map(x => parseInt(x, 16))));
+      const code = SendBytes.hexToBase64(current.artifact.sha256);
+      const qualified = name + ':' + current.version;
       const api = root.LambdaApi(async req => {
-        ensure(req.region === region && req.method === 'GET' && req.url.endsWith('/' + name + '%3Aserving/configuration'), 'Unexpected request');
-        return Response.json({ FunctionName: name, Version: fault === 'version' ? '0' : s.current.version, Runtime: runtime, CodeSha256: code });
+        ensure(req.region === region && req.method === 'GET' &&
+          req.url.endsWith('/' + encodeURIComponent(qualified) + '/configuration'), 'Unexpected request');
+        return Response.json({ FunctionName: name, Version: fault === 'version' ? '0' : current.version, Runtime: runtime, CodeSha256: code });
       });
-      const fn = await api.function(region, name + ':serving');
-      return { account, region: fn.region, name: fn.name, runtime: fn.runtime, version: fn.version,
-        digest: [...atob(fn.codeSha256)].map(c => c.charCodeAt(0).toString(16).padStart(2, '0')).join(''),
-        stack: true, storage: true, health: fault === 'health' ? 'failed' : 'ok', limits: true, errors: fault === 'errors' ? 2 : 0 };
+      const fn = await api.function(region, qualified);
+      ensure(current === s.current, 'Serving version changed. Review again.');
+      const metadata = { account, region: fn.region, name: fn.name, runtime: fn.runtime, version: fn.version,
+        digest: SendBytes.base64ToHex(fn.codeSha256) };
+      if (profile === 'metadata') return metadata;
+      return { ...metadata, stack: true, storage: s.bucket === bucketFor(account, region),
+        health: fault === 'health' ? 'failed' : 'ok', limits: true, errors: fault === 'errors' ? 2 : 0 };
     }
     return { inspect, onboard, prepare, execute, observe };
   }

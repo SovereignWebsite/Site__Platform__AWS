@@ -1,6 +1,8 @@
 // Presentation and local clock. Deployment and verifier have no DOM dependency.
+import './verifier.js';
 (function () {
   'use strict';
+  document.getElementById('loading').hidden = true;
   const twin = SendDeployment.createTwin();
   const $ = id => document.getElementById(id);
   const value = id => $(id).value;
@@ -16,7 +18,7 @@
   const journal = [];
   const exports = { simulated: true, events: journal, plans: [], requests: [], reports: [] };
   let owner = false, running = false, offset = 0, sequence = 0;
-  let plan, inventory, request, grant, target, busy = false;
+  let plan, inventory, request, grant, target, session, signer, busy = false, opening = false;
   const now = () => Date.now() + offset;
   const scope = () => [value('account'), value('region')];
   const status = () => grant && SendVerifier.status(grant, now());
@@ -67,7 +69,7 @@
       SendVerifier.revoke(grant, now());
       event('Stopped ' + grant.request.request_id + ' before replanning.', target.account + '/' + target.region);
     }
-    grant = request = undefined;
+    session = grant = request = undefined;
     $('report').replaceChildren();
   }
   function displayInventory() {
@@ -76,9 +78,9 @@
     put('alias', current ? 'Serving v' + current.version : 'No alias');
     target = current && { account, region, name: 'sg-send-user--dev', version: current.version,
       digest: current.artifact.sha256, runtime: 'python3.13' };
-    put('inventory', !ready ? 'Missing roles, regional artefacts and a private Admin dependency.' :
+    put('inventory', !ready ? 'Missing setup roles and regional artefacts.' :
       (current ? current.artifact.release + ' · ' + current.memory + ' MB · Healthy fixture' : 'No stack yet') +
-      '   /   Roles, regional builds and private Admin fixture ready.');
+      '   /   Role and build fixtures ready.');
   }
   async function refresh(rollback = false) {
     if (running) return;
@@ -89,6 +91,8 @@
     $('accessTab').disabled = true;
     const [account, region] = scope();
     const route = document.querySelector('input[name="route"]:checked').value;
+    $('dispatchFault').disabled = route !== 'pipeline';
+    if (route !== 'pipeline' && value('fault') === 'dispatch') $('fault').value = 'none';
     const selected = { release: value('release'), memory: +value('memory'), route, rollback };
     const snapshot = await twin.inspect(account, region);
     const result = await twin.prepare(account, region, selected);
@@ -101,7 +105,7 @@
     put('method', route === 'direct' ? 'Local SigV4' : 'OIDC fixture');
     put('checksum', 'SHA-256  ' + plan.id.slice(0, 12));
     put('planTitle', ({ install: 'Fresh installation', update: 'Update release', unchanged: 'Already current', rollback: 'Rollback preview' })[plan.action]);
-    put('scope', [d.name, d.artifact.release, d.memory + ' MB', d.runtime, d.architecture, 'IAM-only URL'].join(' · '));
+    put('scope', [d.name, d.artifact.release, d.memory + ' MB', d.runtime, d.architecture, 'IAM-only URL', d.bucket].join(' · '));
     $('changes').replaceChildren();
     if (inventory.current) row('changes', 'Serving alias', 'v' + inventory.current.version + ' → v' + d.version);
     for (const item of plan.changes) row('changes', item.action, item.logicalId + '  ·  ' + item.type, 'good');
@@ -122,7 +126,8 @@
     put('gate', hint + (plan.blockers.join(' ') || (plan.action === 'unchanged' ?
       'No changes. Select a different build or review agent access.' :
       (rollback ? 'Restore the last healthy version. Stored data stays in place.' :
-        'Approval covers only this plan. The private Admin service is a prerequisite.'))));
+        'Approval covers this User Lambda plan only. Each region keeps its own bucket.'))));
+    if (!$('access').hidden) renderAccess();
     event('Inspected ' + plan.action + ' plan ' + plan.id.slice(0, 12) + ' via ' + route + '.');
   }
   async function run() {
@@ -167,16 +172,23 @@
     const pending = request && !grant && now() < Date.parse(request.expires_at);
     const active = state === 'active';
     put('grantState', state || (request ? (pending ? 'Pending' : 'Expired') : 'No grant'));
-    put('accessTarget', target ? [target.account, target.region, target.name + ':v' + target.version].join(' / ') : 'No serving version here.');
-    $('request').disabled = !target || active || !!pending;
-    $('agent').disabled = $('profile').disabled = active || !!pending;
+    const profile = value('profile');
+    const discovery = profile === 'inventory';
+    const selected = scope().concat(discovery ? 'sg-send-user--dev' : target ? target.name + ':v' + target.version : 'No serving version');
+    put('accessTarget', selected.join(' / '));
+    $('request').disabled = !inventory || (!target && !discovery) || active || !!pending || opening;
+    $('agent').disabled = $('profile').disabled = active || !!pending || opening;
+    show('preview', !request);
+    put('projection', discovery ? 'Approved name and regional counts only. A mismatch flags incomplete coverage. Tags stay behind the filter.' :
+      profile === 'metadata' ? 'Compare version, runtime and code digest for one published version.' :
+        'Check version, runtime, digest, stack, storage, health, append limits and aggregate errors.');
     show('decision', !!pending);
     show('active', active);
     show('raw', !!request);
     $('allow').disabled = $('deny').disabled = !owner;
     $('rights').replaceChildren();
     if (!request) {
-      put('instruction', target ? 'Create a request to inspect the exact permissions before deciding.' :
+      put('instruction', target || discovery ? 'Create a request to inspect the exact permissions before deciding.' :
         'Deploy a release first or select the existing development account.');
       return;
     }
@@ -184,11 +196,13 @@
       'No access to raw logs, environment variables, customer data or vault contents.');
     row('rights', 'Agent', request.agent);
     row('rights', 'Session', request.session);
-    row('rights', 'Duration', '900 seconds from approval');
+    row('rights', 'Session key', request.key_signing_fingerprint);
+    row('rights', 'Limit', 'One use within 900 seconds of approval');
     request.operations.forEach((op, i) => row('rights', op, request.resources[i]));
     put('requestJson', json(request));
     $('drift').querySelectorAll('option').forEach(option => {
-      option.disabled = request.profile === 'metadata' && ['health', 'errors'].includes(option.value);
+      option.disabled = option.value !== 'none' && (request.profile === 'inventory' ? option.value !== 'gap' :
+        option.value === 'gap' || (request.profile === 'metadata' && option.value !== 'version'));
     });
     if (active) updateClock();
   }
@@ -209,11 +223,28 @@
   }
   async function verify() {
     const issued = grant;
-    const observed = await twin.observe(...scope(), value('drift'));
-    const report = SendVerifier.verify(issued, issued.request.session, observed, now());
+    if (!issued || $('verify').disabled) return;
+    const drift = value('drift');
+    $('verify').disabled = true;
+    let report;
+    try {
+      const proof = await session.prove(issued);
+      report = await SendVerifier.verify(issued, proof, async (approved, profile) => {
+        const { account, region, version } = approved;
+        if (profile === 'inventory') {
+          const state = await twin.inspect(account, region);
+          return SendInventory.fixture(account, region, !!state.current, drift);
+        }
+        return twin.observe(account, region, drift, profile, version);
+      }, now);
+    } finally {
+      $('verify').disabled = false;
+      if (grant === issued) renderAccess();
+    }
+    if (grant !== issued) return;
     exports.reports.push(report);
     const heading = report.ok ? 'Checks passed' : 'Review required';
-    event(heading + ' for ' + report.request_id + '.');
+    event(heading + ' for ' + report.request_id + '. One use consumed.');
     $('report').replaceChildren(el('h3', heading));
     for (const check of report.checks) row('report', (check.ok ? 'Pass · ' : 'Fail · ') + check.name, check.detail, check.ok ? 'good' : 'bad');
     const button = el('button', 'View evidence', 'outline');
@@ -240,7 +271,7 @@
   on('accessTab', () => panel('access'));
   on('recordTab', () => panel('record'));
   on('return', () => panel('deployment'));
-  on('next', () => panel('access'));
+  on('next', () => { $('profile').value = 'verify'; panel('access'); });
   on('again', () => refresh());
   on('inspect', () => refresh());
   on('onboard', async () => {
@@ -256,14 +287,25 @@
   on('approve', run);
   for (const id of ['account', 'region', 'release', 'memory', 'fault']) on(id, () => refresh(), 'change');
   for (const input of document.querySelectorAll('[name=route]')) input.addEventListener('change', () => refresh().catch(e => note(e.message)));
-  on('request', () => {
-    $('report').replaceChildren();
+  for (const id of ['profile', 'agent']) on(id, () => { clearAccess(); renderAccess(); }, 'change');
+  on('request', async () => {
+    if (opening || running) return;
+    const tick = sequence;
+    const profile = value('profile');
+    const [account, region] = scope();
+    const chosen = profile === 'inventory' ? { account, region, name: 'sg-send-user--dev' } : target;
+    clearAccess();
     $('drift').value = 'none';
-    grant = undefined;
-    request = SendVerifier.request(target, value('agent'), value('profile'), now());
-    exports.requests.push(request);
-    event('Requested ' + request.profile + ' by ' + request.session + ' · ' + request.request_id);
+    opening = true;
     renderAccess();
+    try {
+      const fresh = await SendVerifier.openSession(value('agent'));
+      if (tick !== sequence || running) return;
+      session = fresh;
+      request = SendVerifier.request(chosen, session, profile, now());
+      exports.requests.push(request);
+      event('Requested ' + request.profile + ' by ' + request.session + ' · ' + request.request_id);
+    } finally { opening = false; renderAccess(); }
   });
   on('allow', () => decide(true));
   on('deny', () => decide(false));
@@ -274,7 +316,12 @@
     renderAccess();
   });
   on('expire', () => { offset += 900000; updateClock(); });
-  on('save', () => save('evidence', exports));
+  SendReceipt.create().then(key => {
+    signer = key;
+    put('pin', key.pin);
+    $('save').disabled = false;
+  }).catch(() => note('Could not initialise the disposable receipt key.'));
+  on('save', async () => save('evidence', await signer.seal(exports)));
   on('savePlan', () => save('plan', plan));
   on('saveRequest', () => save('request', request));
   setInterval(updateClock, 500);

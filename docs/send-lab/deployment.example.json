@@ -1,8 +1,8 @@
 {
-  "schema": "send-lab/deployment/0.1",
+  "schema": "send-lab/deployment/0.2",
   "simulated": true,
   "account": "twin-new",
-  "region": "eu-west-2",
+  "region": "us-east-1",
   "stack": "sws-send-dev",
   "name": "sg-send-user--dev",
   "runtime": "python3.13",
@@ -10,13 +10,13 @@
   "urlAuth": "AWS_IAM",
   "alias": "serving",
   "storage": "private-retained",
+  "bucket": "sws-send-twin-new-us-east-1",
   "dependencies": "regional-zip-loader",
-  "admin": "separate-private-fixture",
   "artifact": {
     "release": "r18",
-    "key": "releases/eu-west-2/user/r18.zip",
+    "key": "releases/us-east-1/user/r18.zip",
     "objectVersion": "fixture-r18",
-    "sha256": "7905956f451e7df44b4f436b2436349d7e308cb1214d5c087f89a0c0a5b12771"
+    "sha256": "95d26cbb5accf30b03a2fd1a84687145e3bf034eeca7bfa1e6e8f95a8aea1792"
   },
   "memory": 1024,
   "version": "1"
