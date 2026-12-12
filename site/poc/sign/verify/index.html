@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; frame-src https://accounts.google.com/gsi/; connect-src 'self' https://www.googleapis.com/oauth2/v3/certs; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<title>Check a signature: AWS Platform Sovereign Website</title>
+<meta name="description" content="Proof of concept: check a text signed with Google sign-in, in your browser, against Google's public keys.">
+<meta name="robots" content="noindex">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="AWS Platform Sovereign Website">
+<meta property="og:locale" content="en_GB">
+<meta property="og:url" content="https://aws.platform.sovereignweb.site/poc/sign/verify/">
+<meta property="og:title" content="Check a signature: AWS Platform Sovereign Website">
+<meta property="og:description" content="Proof of concept: check a text signed with Google sign-in, in your browser, against Google's public keys.">
+<meta property="og:image" content="https://aws.platform.sovereignweb.site/assets/share/card-1200x630.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="AWS Platform Sovereign Website">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Check a signature: AWS Platform Sovereign Website">
+<meta name="twitter:description" content="Proof of concept: check a text signed with Google sign-in, in your browser, against Google's public keys.">
+<meta name="twitter:image" content="https://aws.platform.sovereignweb.site/assets/share/card-1200x630.jpg">
+<link rel="canonical" href="https://aws.platform.sovereignweb.site/poc/sign/verify/">
+<link rel="stylesheet" href="../sign.css">
+</head>
+<body>
+<main>
+<p class="muted"><a href="../text/">Sign a text</a></p>
+<h1>Check a signature</h1>
+<p class="muted">Proof of concept S1. Paste a signed bundle, or choose a .signed.json file. The page recomputes the hash of the text and checks Google's signature on the token, that it was made for our signing client, and that it carries this exact hash. All in your browser; nothing is sent anywhere except a request for Google's public keys.</p>
+<label for="bundle">Signed bundle</label>
+<textarea id="bundle" placeholder='{"schema":"sign/bundle/0.1", ...}'></textarea>
+<p><label for="file">Or a file: </label><input id="file" type="file" accept=".json,application/json"></p>
+<button id="check" type="button">Check</button>
+<p id="banner" class="warn" hidden></p>
+<section id="result" hidden>
+<p id="verdict" class="verdict"></p>
+<dl id="details">
+<dt>Signed by</dt><dd id="email"></dd>
+<dt>Signed at</dt><dd id="when"></dd>
+<dt>Google account (SHA-256 of its id)</dt><dd><code id="sub"></code></dd>
+<dt>Hash signed</dt><dd><code id="hash"></code></dd>
+<dt>Google key used</dt><dd id="key"></dd>
+</dl>
+<h2>The text</h2>
+<pre id="text"></pre>
+</section>
+<pre id="out" aria-live="polite"></pre>
+</main>
+<script src="../../../config.js"></script>
+<script type="module" src="verify.js"></script>
+</body>
+</html>
