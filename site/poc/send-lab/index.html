@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>SG/Send inspection lab | AWS Platform</title>
+  <meta name="description" content="Rehearse a release and review a short-lived agent request entirely in a local simulation.">
+  <meta name="robots" content="noindex">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="AWS Platform Sovereign Website">
+  <meta property="og:locale" content="en_GB">
+  <meta property="og:url" content="https://aws.platform.sovereignweb.site/poc/send-lab/">
+  <meta property="og:title" content="SG/Send inspection lab | AWS Platform">
+  <meta property="og:description" content="Rehearse a release and review a short-lived agent request entirely in a local simulation.">
+  <meta property="og:image" content="https://aws.platform.sovereignweb.site/assets/share/card-1200x630.jpg">
+  <meta property="og:image:type" content="image/jpeg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="AWS Platform Sovereign Website">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="SG/Send inspection lab | AWS Platform">
+  <meta name="twitter:description" content="Rehearse a release and review a short-lived agent request entirely in a local simulation.">
+  <meta name="twitter:image" content="https://aws.platform.sovereignweb.site/assets/share/card-1200x630.jpg">
+  <link rel="canonical" href="https://aws.platform.sovereignweb.site/poc/send-lab/">
+  <link rel="stylesheet" href="lab.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to workspace</a>
+  <header class="bar">
+    <div class="shell row">
+      <span class="brand"><span class="mark" aria-hidden="true">λ</span> AWS Platform <span class="slash">/</span> <span class="sub">SG/Send</span></span>
+      <div class="row"><span class="tag">Offline twin</span><button id="reset" type="button" class="plain">Reset</button></div>
+    </div>
+  </header>
+  <main class="shell" id="main">
+    <div class="row heading">
+      <div><p class="eyebrow">Factory lab &nbsp; / &nbsp; Development</p>
+        <h1>Inspect the User Lambda</h1>
+        <p class="lede">Approve one filtered read. Compare results, then rehearse a regional release.</p></div>
+      <button id="login" type="button">Simulate Google sign-in</button>
+    </div>
+    <nav class="tabs" aria-label="Workspace">
+      <button id="accessTab" type="button" aria-current="page">01 &nbsp; Inspection</button>
+      <button id="deployTab" type="button">02 &nbsp; Deployment</button>
+      <button id="recordTab" type="button">03 &nbsp; Evidence</button>
+    </nav>
+    <p id="notice" role="status" hidden></p>
+    <div id="deployment" class="workspace" hidden>
+      <section class="card settings">
+        <h2>Target and build</h2>
+        <label for="account">Account</label>
+        <select id="account"><option value="twin-new">New account · empty</option><option value="twin-dev" selected>Development · existing</option></select>
+        <label for="region">Region</label>
+        <select id="region"><option value="eu-west-2">London · eu-west-2</option><option value="eu-west-1">Ireland · eu-west-1</option><option value="us-east-1" selected>N. Virginia · us-east-1</option></select>
+        <div class="pair">
+          <div><label for="release">Build fixture</label><select id="release"><option>r17</option><option selected>r18</option><option>r19</option></select></div>
+          <div><label for="memory">Memory</label><select id="memory"><option value="512">512 MB</option><option value="1024" selected>1024 MB</option><option value="1536">1536 MB</option></select></div>
+        </div>
+        <fieldset><legend>Execution path</legend>
+          <label class="route"><input type="radio" name="route" value="direct" checked><span><b>A &nbsp; Direct browser</b><small>SigV4 to CloudFormation</small></span></label>
+          <label class="route"><input type="radio" name="route" value="pipeline"><span><b>B &nbsp; Protected pipeline</b><small>Approved digest to runner</small></span></label>
+        </fieldset>
+        <label for="fault">Test scenario</label>
+        <select id="fault"><option value="none">Normal release</option><option value="health">Health check fails</option><option value="dependency">Append dependency missing</option><option value="digest">Artefact changed</option><option value="denied">IAM denies change</option><option id="dispatchFault" value="dispatch" disabled>Runner target changed</option></select>
+        <button id="inspect" type="button" class="outline full">Inspect and refresh plan</button>
+      </section>
+      <div class="stack">
+        <section class="map">
+          <div class="row"><span class="eyebrow">Regional infrastructure</span><span id="status"></span></div>
+          <div class="flow" role="group" aria-label="Proposed topology">
+            <div><span class="symbol" aria-hidden="true">↗︎</span><b id="source">Browser</b><small id="method">Local SigV4</small></div>
+            <i aria-hidden="true"></i><div><span class="symbol" aria-hidden="true">◇</span><b>Stack</b><small>sws-send-dev</small></div>
+            <i aria-hidden="true"></i><div><span class="symbol" aria-hidden="true">λ</span><b>User API</b><small id="alias">No alias</small></div>
+            <i aria-hidden="true"></i><div><span class="symbol" aria-hidden="true">≡</span><b>Storage</b><small>Private S3</small></div>
+          </div>
+          <p id="inventory"></p>
+        </section>
+        <section class="card" id="review">
+          <div class="row"><h2 id="planTitle">Review plan</h2><span id="checksum" class="mono"></span></div>
+          <p id="scope"></p>
+          <div id="changes"></div>
+          <details><summary>Review IAM permissions</summary><div id="permissions"></div></details>
+          <details><summary>Deployment definition and plan</summary><pre id="definition"></pre><button id="savePlan" type="button" class="outline">Save plan JSON</button></details>
+          <div id="gate" class="warning"></div>
+          <div class="actions">
+            <button id="onboard" type="button">Simulate onboarding</button>
+            <button id="approve" type="button" hidden>Approve simulated deployment</button>
+            <button id="rollback" class="outline" type="button" hidden>Review rollback</button>
+          </div>
+        </section>
+        <section class="card" id="progress" hidden>
+          <div class="row"><h2 id="runTitle">Deployment events</h2><span id="runState" class="tag"></span></div>
+          <ol id="events" aria-live="polite"></ol>
+          <div class="actions"><button type="button" id="next">Request verification</button><button type="button" id="again" class="outline">Plan another change</button></div>
+        </section>
+      </div>
+    </div>
+    <div id="access" class="workspace">
+      <section class="card settings">
+        <h2>Session request</h2>
+        <p id="accessTarget"></p>
+        <label for="agent">Simulated session</label><select id="agent"><option value="chatgpt">ChatGPT · AWS Conductor</option><option value="claude">Claude · AWS Dev</option></select>
+        <label for="profile">Permission profile</label><select id="profile"><option value="inventory">Regional discovery</option><option value="metadata">Version metadata</option><option value="verify">Deployment verifier</option></select>
+        <button id="request" type="button" class="full" disabled>Create request</button>
+        <p>One use within 15 minutes. The simulated broker checks the session key and returns filtered results. No AWS credentials are issued.</p>
+        <button id="return" type="button" class="outline">Choose target or plan release</button>
+      </section>
+      <section class="card">
+        <div class="row"><h2>Owner review</h2><span id="grantState" class="tag"></span></div>
+        <p id="instruction"></p>
+        <div id="preview" class="map">
+          <span class="eyebrow">Proposed read</span>
+          <div class="flow" role="group" aria-label="Access path">
+            <div><span class="symbol" aria-hidden="true">1</span><b>Owner</b><small>Reviews scope</small></div>
+            <i aria-hidden="true"></i><div><span class="symbol" aria-hidden="true">2</span><b>Broker</b><small>Checks key</small></div>
+            <i aria-hidden="true"></i><div><span class="symbol" aria-hidden="true">λ</span><b>Lambda</b><small>Local fixture</small></div>
+            <i aria-hidden="true"></i><div><span class="symbol" aria-hidden="true">✓</span><b>Agent</b><small>Filtered result</small></div>
+          </div>
+          <p id="projection"></p>
+        </div>
+        <div id="rights"></div>
+        <details id="raw" hidden><summary>Machine-readable request</summary><pre id="requestJson"></pre><button id="saveRequest" type="button" class="outline">Save request JSON</button></details>
+        <div class="actions" id="decision" hidden><button type="button" id="allow">Approve one simulated read</button><button type="button" class="outline" id="deny">Reject</button></div>
+        <div id="active" hidden>
+          <div class="row clock"><b>Time remaining</b><strong id="clock"></strong></div>
+          <label for="drift">Independent observation</label>
+          <select id="drift"><option value="none">Expected result</option><option value="gap">Regional count mismatch</option><option value="version">Version mismatch</option><option value="health">Unhealthy endpoint</option><option value="errors">Unexpected errors</option></select>
+          <div class="actions"><button id="verify" type="button">Run approved check</button><button type="button" class="outline" id="stop">Stop access</button><button type="button" class="outline" id="expire">Advance 15 min</button></div>
+        </div>
+        <div id="report"></div>
+      </section>
+    </div>
+    <section class="card" id="record" hidden>
+      <div class="row"><h2>Evidence journal</h2><button id="save" type="button" disabled>Save evidence JSON</button></div>
+      <p>Simulated events in UTC. The journal resets when this page closes. The export includes reviewed plans, filtered reports and a hash chain signed by a disposable key.</p>
+      <p>Record this public key fingerprint separately before download. It verifies this snapshot only. It cannot prove identity or live activity.</p>
+      <p class="mono" id="pin"></p>
+      <ol id="journal"></ol>
+    </section>
+  </main>
+  <footer class="shell">Simulation only. No Google, AWS, GitHub or SG/Send connections. No real account, grant or release.</footer>
+  <script src="../../plan.js"></script>
+  <script src="../../sigv4.js"></script>
+  <script src="../../api/lambda-api.js"></script>
+  <script src="bytes.js"></script>
+  <script src="receipt.js"></script>
+  <script src="inventory.js"></script>
+  <script src="deployment.js"></script>
+  <p id="loading" class="shell">Use the portable HTML file for offline review or serve the source directory on localhost to load modules.</p>
+  <script type="module" src="lab.js"></script>
+</body>
+</html>
